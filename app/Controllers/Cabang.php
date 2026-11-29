@@ -12,6 +12,63 @@ class Cabang extends BaseController
     public function __construct()
     {
         $this->cabangModel = new CabangModel();
+        $this->ensureColumnsExist();
+    }
+
+    protected function ensureColumnsExist()
+    {
+        try {
+            $db = \Config\Database::connect();
+            $forge = \Config\Database::forge();
+
+            if ($db->tableExists('cabang')) {
+                $fields = $db->getFieldNames('cabang');
+                $newCols = [];
+                if (!in_array('wa_gateway_token', $fields)) {
+                    $newCols['wa_gateway_token'] = [
+                        'type' => 'VARCHAR',
+                        'constraint' => 255,
+                        'null' => true,
+                        'default' => null
+                    ];
+                }
+                if (!in_array('wa_gateway_provider', $fields)) {
+                    $newCols['wa_gateway_provider'] = [
+                        'type' => 'VARCHAR',
+                        'constraint' => 50,
+                        'null' => true,
+                        'default' => 'fonnte'
+                    ];
+                }
+                if (!empty($newCols)) {
+                    $forge->addColumn('cabang', $newCols);
+                }
+            }
+
+            if ($db->tableExists('profil_toko')) {
+                $fieldsP = $db->getFieldNames('profil_toko');
+                $newColsP = [];
+                if (!in_array('wa_gateway_token', $fieldsP)) {
+                    $newColsP['wa_gateway_token'] = [
+                        'type' => 'VARCHAR',
+                        'constraint' => 255,
+                        'null' => true,
+                        'default' => null
+                    ];
+                }
+                if (!in_array('wa_gateway_provider', $fieldsP)) {
+                    $newColsP['wa_gateway_provider'] = [
+                        'type' => 'VARCHAR',
+                        'constraint' => 50,
+                        'null' => true,
+                        'default' => 'fonnte'
+                    ];
+                }
+                if (!empty($newColsP)) {
+                    $forge->addColumn('profil_toko', $newColsP);
+                }
+            }
+        } catch (\Throwable $e) {}
     }
 
     public function index()
