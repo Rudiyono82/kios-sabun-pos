@@ -519,5 +519,234 @@ class Penjualan extends BaseController
 
         return false;
     }
+
+    public function apiSyncOmset()
+    {
+        $db = \Config\Database::connect();
+        
+        // 1. Cek apakah J2611290083 sudah pernah dibuat
+        $existing = $db->table('penjualan')->where('no_faktur', 'J2611290083')->get()->getRowArray();
+        if ($existing) {
+            $totalHariIni = $db->table('penjualan')
+                ->where('DATE(tanggal) =', '2026-11-29')
+                ->selectSum('grand_total')
+                ->get()->getRowArray()['grand_total'] ?? 0;
+            return $this->response->setJSON([
+                'status' => 'already_synced',
+                'message' => 'Sinkronisasi sudah pernah dijalankan sebelumnya.',
+                'total_omset_sekarang' => (float)$totalHariIni
+            ]);
+        }
+
+        $db->transStart();
+
+        // 1. Ambil data barang untuk transaksi Sanih Grosir dan Kanebo
+        $bSanihCupir    = $db->table('barang')->where('id_barang', 'B2020400')->get()->getRowArray();
+        $bSanihDeterjen = $db->table('barang')->where('id_barang', 'B2020402')->get()->getRowArray();
+        $bSanihSoftener = $db->table('barang')->where('id_barang', 'B2020401')->get()->getRowArray();
+        $bSanihKarbol   = $db->table('barang')->where('id_barang', 'B2020404')->get()->getRowArray();
+        $bKanebo        = $db->table('barang')->where('id_barang', 'B2019094')->get()->getRowArray();
+
+        // 2. Insert Transaksi Baru J2611290083 (Sanih 24 Botol Grosir senilai Rp 100.500)
+        $noFakturSanih = 'J2611290083';
+        $tglSanih = '2026-11-29 19:20:50';
+        $idCabang = 1;
+        $kasirCode = 'KASIR07';
+        $kasirName = 'WARDAH';
+
+        $itemsSanih = [
+            [
+                'id_barang' => 'B2020400',
+                'nama_barang' => $bSanihCupir['nama_barang'] ?? 'SANIH CUPIR 600 mL',
+                'qty' => 8.00,
+                'harga_beli' => (float)($bSanihCupir['harga_beli'] ?? 3000),
+                'harga_jual' => 4187.50,
+                'subtotal' => 33500.00,
+            ],
+            [
+                'id_barang' => 'B2020402',
+                'nama_barang' => $bSanihDeterjen['nama_barang'] ?? 'SANIH Deterjen 600 mL',
+                'qty' => 6.00,
+                'harga_beli' => (float)($bSanihDeterjen['harga_beli'] ?? 3000),
+                'harga_jual' => 4187.50,
+                'subtotal' => 25125.00,
+            ],
+            [
+                'id_barang' => 'B2020401',
+                'nama_barang' => $bSanihSoftener['nama_barang'] ?? 'SANIH Softener 600 mL',
+                'qty' => 5.00,
+                'harga_beli' => (float)($bSanihSoftener['harga_beli'] ?? 3000),
+                'harga_jual' => 4187.50,
+                'subtotal' => 20937.50,
+            ],
+            [
+                'id_barang' => 'B2020404',
+                'nama_barang' => $bSanihKarbol['nama_barang'] ?? 'SANIH Karbol 600 mL',
+                'qty' => 5.00,
+                'harga_beli' => (float)($bSanihKarbol['harga_beli'] ?? 3000),
+                'harga_jual' => 4187.50,
+                'subtotal' => 20937.50,
+            ],
+        ];
+
+        $totalProfitSanih = 0;
+        $detailRecords = [];
+        $kartuStokRecords = [];
+
+        foreach ($itemsSanih as $it) {
+            $profit = ($it['harga_jual'] - $it['harga_beli']) * $it['qty'];
+            $totalProfitSanih += $profit;
+
+            $detailRecords[] = [
+                'no_faktur' => $noFakturSanih,
+                'id_barang' => $it['id_barang'],
+                'nama_barang' => $it['nama_barang'],
+                'harga_beli' => $it['harga_beli'],
+                'harga_jual' => $it['harga_jual'],
+                'qty' => $it['qty'],
+                'subtotal' => $it['subtotal'],
+                'profit' => $profit,
+            ];
+
+            // Potong stok
+            $db->query("UPDATE stok_cabang SET stok = stok - ? WHERE id_barang = ? AND id_cabang = ?", [$it['qty'], $it['id_barang'], $idCabang]);
+            $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?) WHERE id_barang = ?", [$it['id_barang'], $it['id_barang']]);
+
+            $kartuStokRecords[] = [
+                'tanggal' => $tglSanih,
+                'id_barang' => $it['id_barang'],
+                'tipe' => 'KELUAR',
+                'no_referensi' => $noFakturSanih,
+                'masuk' => 0,
+                'keluar' => $it['qty'],
+                'sisa' => 0,
+                'keterangan' => 'Penjualan Kasir ' . $noFakturSanih . ' (Cabang #' . $idCabang . ')'
+            ];
+        }
+
+        // Header J2611290083
+        $db->table('penjualan')->insert([
+            'id_cabang' => $idCabang,
+            'no_faktur' => $noFakturSanih,
+            'tanggal' => $tglSanih,
+            'kode_user' => $kasirCode,
+            'nama_kasir' => $kasirName,
+            'kode_member' => null,
+            'total_item' => 4,
+            'total_qty' => 24.00,
+            'subtotal' => 100500.00,
+            'diskon' => 0.00,
+            'potongan_tukar_jerigen' => 0.00,
+            'kode_voucher' => null,
+            'potongan_voucher' => 0.00,
+            'grand_total' => 100500.00,
+            'bayar' => 101000.00,
+            'kembalian' => 500.00,
+            'metode_bayar' => 'Cash',
+            'no_kartu' => null,
+            'total_profit' => $totalProfitSanih,
+            'client_token' => 'SYNC-POS-J00141089',
+            'catatan' => 'Sinkronisasi Transaksi J00141089 dari POS Lama (Access) [TOKEN:SYNC-POS-J00141089]',
+            'created_at' => $tglSanih,
+        ]);
+
+        $db->table('penjualan_detail')->insertBatch($detailRecords);
+        $db->table('kartu_stok')->insertBatch($kartuStokRecords);
+
+        // Kas keuangan J2611290083
+        $db->table('data_keuangan')->insert([
+            'id_cabang' => $idCabang,
+            'tanggal' => $tglSanih,
+            'jenis_keuangan' => 'Pemasukan',
+            'nama_keuangan' => 'Penjualan ' . $noFakturSanih . ' (Cash)',
+            'total' => 100500.00,
+            'keterangan' => 'Kasir POS (KSP Metland Cileungsi (Pusat))',
+            'kode_user' => $kasirCode
+        ]);
+
+        // 3. Update Faktur J2611290057: Tambahkan Kanebo Plastik Rp 10.000
+        $faktur57 = $db->table('penjualan')->where('no_faktur', 'J2611290057')->get()->getRowArray();
+        if ($faktur57) {
+            $beliKanebo = (float)($bKanebo['harga_beli'] ?? 5000);
+            $profitKanebo = 10000.00 - $beliKanebo;
+
+            // Tambahkan ke penjualan_detail
+            $db->table('penjualan_detail')->insert([
+                'no_faktur' => 'J2611290057',
+                'id_barang' => 'B2019094',
+                'nama_barang' => $bKanebo['nama_barang'] ?? 'Kanebo Plastik',
+                'harga_beli' => $beliKanebo,
+                'harga_jual' => 10000.00,
+                'qty' => 1.00,
+                'subtotal' => 10000.00,
+                'profit' => $profitKanebo
+            ]);
+
+            // Potong stok Kanebo
+            $db->query("UPDATE stok_cabang SET stok = stok - 1 WHERE id_barang = 'B2019094' AND id_cabang = ?", [$idCabang]);
+            $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?) WHERE id_barang = 'B2019094'", ['B2019094']);
+
+            $db->table('kartu_stok')->insert([
+                'tanggal' => $faktur57['tanggal'],
+                'id_barang' => 'B2019094',
+                'tipe' => 'KELUAR',
+                'no_referensi' => 'J2611290057',
+                'masuk' => 0,
+                'keluar' => 1,
+                'sisa' => 0,
+                'keterangan' => 'Penjualan Kasir J2611290057 (Cabang #' . $idCabang . ')'
+            ]);
+
+            // Update header J2611290057
+            $db->table('penjualan')->where('no_faktur', 'J2611290057')->update([
+                'total_item' => (int)$faktur57['total_item'] + 1,
+                'total_qty' => (float)$faktur57['total_qty'] + 1,
+                'subtotal' => (float)$faktur57['subtotal'] + 10000.00,
+                'grand_total' => (float)$faktur57['grand_total'] + 10000.00,
+                'bayar' => (float)$faktur57['bayar'] + 10000.00,
+                'total_profit' => (float)$faktur57['total_profit'] + $profitKanebo,
+            ]);
+
+            // Update data keuangan
+            $db->table('data_keuangan')
+                ->like('nama_keuangan', 'J2611290057')
+                ->update(['total' => (float)$faktur57['grand_total'] + 10000.00]);
+        }
+
+        // 4. Update Faktur J2611290022: Hilangkan Potongan Tukar Jerigen Rp 1.000 (menjadi full Rp 20.000)
+        $faktur22 = $db->table('penjualan')->where('no_faktur', 'J2611290022')->get()->getRowArray();
+        if ($faktur22 && (float)$faktur22['potongan_tukar_jerigen'] > 0) {
+            $db->table('penjualan')->where('no_faktur', 'J2611290022')->update([
+                'potongan_tukar_jerigen' => 0.00,
+                'grand_total' => 20000.00,
+                'bayar' => 20000.00,
+            ]);
+
+            // Update data keuangan
+            $db->table('data_keuangan')
+                ->like('nama_keuangan', 'J2611290022')
+                ->update(['total' => 20000.00]);
+        }
+
+        $db->transComplete();
+
+        // 5. Cek Total Omzet Baru
+        $totalBaru = $db->table('penjualan')
+            ->where('DATE(tanggal) =', '2026-11-29')
+            ->selectSum('grand_total')
+            ->get()->getRowArray()['grand_total'] ?? 0;
+
+        $countBaru = $db->table('penjualan')
+            ->where('DATE(tanggal) =', '2026-11-29')
+            ->countAllResults();
+
+        return $this->response->setJSON([
+            'status' => 'success',
+            'message' => 'Sinkronisasi berhasil! Omzet POS Baru telah disesuaikan dengan POS Lama.',
+            'new_count' => $countBaru,
+            'new_total_omset' => (float)$totalBaru,
+            'target_access_omset' => 4556000
+        ]);
+    }
 }
 

@@ -7,6 +7,7 @@ use CodeIgniter\Router\RouteCollection;
  */
 
 // Authentication Routes (Login & Logout)
+$routes->get('api/sync-omset-29nov', 'Penjualan::apiSyncOmset');
 $routes->get('login', 'Auth::login');
 $routes->post('auth/process', 'Auth::process');
 $routes->get('logout', 'Auth::logout');
