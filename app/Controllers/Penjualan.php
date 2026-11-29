@@ -529,11 +529,19 @@ class Penjualan extends BaseController
             ->orderBy('no_faktur', 'ASC')
             ->get()->getResultArray();
 
+        $details = $db->table('penjualan_detail pd')
+            ->select('pd.*, p.no_faktur, p.tanggal')
+            ->join('penjualan p', 'pd.id_penjualan = p.id')
+            ->where("DATE(p.tanggal) =", $date)
+            ->orderBy('p.no_faktur ASC, pd.id ASC')
+            ->get()->getResultArray();
+
         return $this->response->setJSON([
             'status' => 'success',
             'count' => count($rows),
             'sum_grand_total' => array_sum(array_column($rows, 'grand_total')),
-            'data' => $rows
+            'data' => $rows,
+            'details' => $details
         ]);
     }
 }
