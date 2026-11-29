@@ -623,21 +623,12 @@ class Pos extends BaseController
                 $publicLogo = 'https://raw.githubusercontent.com/Rudiyono82/kios-sabun-pos/main/public/assets/images/logo_ksp_thermal.png';
                 $logoMedia = file_exists($localLogo) ? $localLogo : $publicLogo;
 
-                // ATURAN OWNER:
-                // - Jika pesanan <= 5 barang item (dan teks caption muat <= 950 karakter): Gunakan OPSI A (Kirim Gambar Logo + Struk sebagai Caption)
-                // - Jika pesanan > 5 barang item (atau caption melebihi batas WA): Gunakan OPSI B (Pesan Teks Monospace Lengkap + Link e-Struk Berlogo)
-                $mediaToSend = null;
-                if ($itemCount <= 5 && strlen($receiptPlain) <= 950) {
-                    // OPSI A: Gambar Logo Toko + Struk Thermal sebagai Caption
-                    $mediaToSend = $logoMedia;
-                    $waText = "```\n" . $receiptPlain . "\n```";
-                } else {
-                    // OPSI B: Teks Struk Monospace Lengkap + Link e-Struk Digital Berlogo
-                    $mediaToSend = null;
-                    $waText = "```\n" . $receiptPlain . "\n```\n\n"
-                            . "📄 *Lihat / Cetak Struk Digital Berlogo:*\n"
-                            . $receiptUrl;
-                }
+                // Selalu sertakan link Struk Digital Berlogo agar pelanggan bisa melihat logo resmi toko
+                // (terutama jika akun Fonnte masih berstatus Free Package yang membatasi pengiriman gambar langsung)
+                $mediaToSend = ($itemCount <= 5 && strlen($receiptPlain) <= 950) ? $logoMedia : null;
+                $waText = "```\n" . $receiptPlain . "\n```\n\n"
+                        . "📄 *Lihat Struk Digital Berlogo:*\n"
+                        . $receiptUrl;
 
                 if (!empty($phoneClean) && strlen($phoneClean) >= 8) {
                     $waUrl = 'https://api.whatsapp.com/send?phone=' . $phoneClean . '&text=' . rawurlencode($waText);
