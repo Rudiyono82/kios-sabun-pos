@@ -331,6 +331,7 @@ class Pos extends BaseController
                 $itemHolders[] = [
                     'id_barang' => $item['id_barang'],
                     'nama_barang' => $barang['nama_barang'],
+                    'satuan' => $barang['satuan'] ?? 'PCS',
                     'harga_beli' => $hargaBeli,
                     'harga_jual' => $hargaJual,
                     'qty' => $qty,
@@ -553,6 +554,21 @@ class Pos extends BaseController
             // Catat ke Audit Trail
             \App\Models\AuditLogModel::log('TRANSAKSI_POS', 'POS', "Penjualan Faktur {$noFaktur} senilai Rp " . number_format($grandTotal, 0, ',', '.') . " (" . ($json['metode_bayar'] ?? 'Cash') . ") oleh " . (session()->get('nama_user') ?? 'Kasir'), null, ['no_faktur' => $noFaktur, 'grand_total' => $grandTotal, 'total_item' => $totalItem], $idCabang);
 
+            // Ambil profil cabang / toko untuk struk & WA
+            $cabang = $db->table('cabang')->where('id', $idCabang)->get()->getRowArray()
+                ?: $db->table('cabang')->where('is_pusat', 1)->get()->getRowArray();
+            $cabangTelp = trim((string)($cabang['telepon'] ?? ''));
+            if (empty($cabangTelp) || strpos($cabangTelp, '1115') !== false || strpos($cabangTelp, '9298') !== false) {
+                $cabangTelp = '0857-7748-8367';
+            }
+            $profil = [
+                'nama_toko'    => $cabang['nama_cabang'] ?? 'KSP Metland Cileungsi (Pusat)',
+                'alamat_1'     => $cabang['alamat'] ?? 'Jl. Metland Cileungsi, Blok BD.04, No.17',
+                'alamat_2'     => $cabang['kota'] ?? 'Cileungsi - Bogor',
+                'telepon'      => $cabangTelp,
+                'footer_struk' => $cabang['footer_struk'] ?? 'Terima Kasih Atas Kunjungan Anda!'
+            ];
+
             // Jika ada member, tambah point & total belanja dan siapkan data WA
             $memberData = null;
             $totalPoin = 0;
@@ -560,7 +576,6 @@ class Pos extends BaseController
             $waText = null;
             $waAutoSent = false;
             $waSendMsg = '';
-            $profil = $db->table('profil_toko')->get()->getRowArray() ?? ['nama_toko' => 'KIOS SABUN & PARFUM'];
 
             if (!empty($json['kode_member'])) {
                 $memberData = $db->table('member')->where('kode_member', $json['kode_member'])->get()->getRowArray();
@@ -571,57 +586,35 @@ class Pos extends BaseController
                     $pointTambah, $grandTotal, $json['kode_member']
                 ]);
 
-                // Susun pesan WhatsApp yang rapi
+                // Susun pesan WhatsApp dengan FORMAT STRUK THERMAL 100% IDENTIK DENGAN PRINT PREVIEW POS
                 $phoneRaw = $memberData['telepon'] ?? '';
                 $phoneClean = preg_replace('/[^0-9]/', '', $phoneRaw);
                 if (str_starts_with($phoneClean, '0')) {
                     $phoneClean = '62' . substr($phoneClean, 1);
                 }
 
-                $tokoNama = $profil['nama_toko'] ?? 'KIOS SABUN & PARFUM LAUNDRY';
-                $tokoAlamat = $profil['alamat'] ?? 'Metland Cileungsi';
-                $tokoTelp = $profil['telepon'] ?? '';
+                $txDataForReceipt = [
+                    'no_faktur'              => $noFaktur,
+                    'nama_kasir'             => session()->get('nama_user') ?? 'Kasir',
+                    'tanggal'                => date('Y-m-d H:i:s'),
+                    'total_item'             => $totalItem,
+                    'total_qty'              => $totalQty,
+                    'subtotal'               => $subtotal,
+                    'diskon'                 => $diskon,
+                    'potongan_tukar_jerigen' => $potonganJerigen,
+                    'potongan_voucher'       => $potonganVoucher,
+                    'grand_total'            => $grandTotal,
+                    'bayar'                  => $bayar,
+                    'kembalian'              => $kembalian >= 0 ? $kembalian : 0,
+                    'metode_bayar'           => $json['metode_bayar'] ?? 'Cash',
+                    'kode_member'            => $json['kode_member'],
+                ];
 
-                $msg = "*STRUK ELEKTRONIK RESMI*\n";
-                $msg .= "*" . strtoupper($tokoNama) . "*\n";
-                $msg .= $tokoAlamat . ($tokoTelp ? " | Telp/WA: " . $tokoTelp : "") . "\n";
-                $msg .= "----------------------------------------\n";
-                $msg .= "No. Nota   : *" . $noFaktur . "*\n";
-                $msg .= "Waktu      : " . date('d/m/Y H:i') . " WIB\n";
-                $msg .= "Kasir      : " . (session()->get('nama_user') ?? 'Kasir') . "\n";
-                $msg .= "Pelanggan  : *" . ($memberData['nama'] ?? 'Member') . "* (" . $json['kode_member'] . ")\n";
-                $msg .= "----------------------------------------\n";
-                $msg .= "*RINCIAN PEMBELIAN:*\n";
-                foreach ($detailRecords as $item) {
-                    $msg .= "• " . $item['nama_barang'] . "\n";
-                    $msg .= "   " . $item['qty'] . " x Rp " . number_format($item['harga_jual'], 0, ',', '.') . " = Rp " . number_format($item['subtotal'], 0, ',', '.') . "\n";
-                }
-                $msg .= "----------------------------------------\n";
-                $msg .= "Subtotal   : Rp " . number_format($subtotal, 0, ',', '.') . "\n";
-                if ($diskon > 0) {
-                    $msg .= "Diskon     : -Rp " . number_format($diskon, 0, ',', '.') . "\n";
-                }
-                if ($potonganJerigen > 0) {
-                    $msg .= "Tukar Jerigen 5L : -Rp " . number_format($potonganJerigen, 0, ',', '.') . "\n";
-                }
-                if ($potonganVoucher > 0) {
-                    $msg .= "Potongan Voucher (" . $kodeVoucher . ") : -Rp " . number_format($potonganVoucher, 0, ',', '.') . "\n";
-                }
-                if ($pembulatan != 0) {
-                    $msg .= "Pembulatan : " . ($pembulatan > 0 ? "+" : "") . "Rp " . number_format($pembulatan, 0, ',', '.') . "\n";
-                }
-                $msg .= "*TOTAL BAYAR : Rp " . number_format($grandTotal, 0, ',', '.') . "*\n";
-                $msg .= "Bayar (" . ($json['metode_bayar'] ?? 'Cash') . ") : Rp " . number_format($bayar, 0, ',', '.') . "\n";
-                $msg .= "Kembalian  : Rp " . number_format($kembalian > 0 ? $kembalian : 0, 0, ',', '.') . "\n";
-                $msg .= "----------------------------------------\n";
-                $msg .= "Total Poin Member: *" . number_format($totalPoin, 0, ',', '.') . " Poin* (+" . $pointTambah . ")\n";
-                $msg .= "\nTerima kasih telah berbelanja di toko kami! 🙏\n";
-                $msg .= "_Struk ini sah dan diterbitkan secara digital oleh Sistem POS Kios Sabun._";
-
-                $waText = $msg;
+                $receiptPlain = self::formatThermalText($txDataForReceipt, $itemHolders, $profil, ['point' => $totalPoin]);
+                $waText = "```\n" . $receiptPlain . "\n```";
 
                 if (!empty($phoneClean) && strlen($phoneClean) >= 8) {
-                    $waUrl = 'https://api.whatsapp.com/send?phone=' . $phoneClean . '&text=' . rawurlencode($msg);
+                    $waUrl = 'https://api.whatsapp.com/send?phone=' . $phoneClean . '&text=' . rawurlencode($waText);
 
                     // OTOMATIS KIRIM LANGSUNG VIA WHATSAPP GATEWAY (TANPA ACTION KASIR LAGI)
                     try {
@@ -719,6 +712,121 @@ class Pos extends BaseController
         ];
 
         return view('pos/struk', $data);
+    }
+
+    /**
+     * Membangun teks struk monospace thermal 32-karakter yang 100% identik dengan print preview POS & struk cetak
+     */
+    public static function formatThermalText($penjualan, $items, $profil, $member = null)
+    {
+        $lines = [];
+
+        $centerLine = function($text, $width = 32) {
+            $text = trim($text);
+            $len = strlen($text);
+            if ($len >= $width) return substr($text, 0, $width);
+            $left = (int)floor(($width - $len) / 2);
+            return str_repeat(' ', $left) . $text;
+        };
+
+        // 1. Header Profil Toko (Rata Tengah)
+        $namaToko = trim($profil['nama_toko'] ?? 'KSP Metland Cileungsi (Pusat)');
+        if (stripos($namaToko, 'kios') !== false && stripos($namaToko, 'metland') !== false) {
+            $namaToko = 'KSP Metland Cileungsi (Pusat)';
+        }
+        $lines[] = $centerLine($namaToko);
+        $lines[] = $centerLine("Jl. Metland Cileungsi,");
+        $lines[] = $centerLine("Blok BD.04, No.17");
+        $lines[] = $centerLine("Cileungsi - Bogor");
+
+        $waRaw = !empty($profil['telepon']) ? trim($profil['telepon']) : '0857-7748-8367';
+        if (strpos($waRaw, '1115') !== false || strpos($waRaw, '9298') !== false) {
+            $waRaw = '0857-7748-8367';
+        }
+        $waClean = preg_replace('/[^0-9\-]/', '', $waRaw);
+        $waLine = "WA." . ($waClean ?: '0857-7748-8367');
+        $lines[] = $centerLine($waLine);
+
+        $lines[] = "================================";
+
+        // 2. Metadata Transaksi
+        $lines[] = sprintf("No. Struk : %s", $penjualan['no_faktur']);
+        $lines[] = sprintf("Kasir     : %s", $penjualan['nama_kasir'] ?? 'WARDAH');
+        $lines[] = sprintf("Tanggal   : %s", date('d/m/Y H:i:s', strtotime($penjualan['tanggal'] ?? date('Y-m-d H:i:s'))));
+
+        $lines[] = "--------------------------------";
+        $lines[] = "Nama Item        Qty     Harga  ";
+        $lines[] = "--------------------------------";
+
+        // 3. Rincian Item Barang
+        $totalItem = 0;
+        $totalQty = 0;
+
+        foreach ($items as $it) {
+            $totalItem++;
+            $qty = (float)$it['qty'];
+            $totalQty += $qty;
+            $harga = (float)$it['harga_jual'];
+            $subtotal = (float)$it['subtotal'];
+
+            $namaBrg = strtoupper(trim($it['nama_barang']));
+            $wrappedName = explode("\n", wordwrap($namaBrg, 32, "\n", true));
+            foreach ($wrappedName as $wn) {
+                $lines[] = trim($wn);
+            }
+
+            $satuan = !empty($it['satuan']) ? str_replace('#', '', trim($it['satuan'])) : 'PCS';
+            $qtyStr = sprintf("   %s %s", $qty, $satuan);
+            if (strlen($qtyStr) > 10) $qtyStr = substr($qtyStr, 0, 10);
+            
+            $hrgStr = "@" . number_format($harga, 0, '.', ',');
+            $subStr = number_format($subtotal, 0, '.', ',');
+
+            $line2 = sprintf("%-10s%11s%11s", $qtyStr, $hrgStr, $subStr);
+            $lines[] = $line2;
+        }
+
+        $lines[] = "=============================(+)";
+
+        // 4. Rekap Total Transaksi
+        $lines[] = sprintf("%-16s: %14s", "TOTAL ITEM", $totalItem);
+        $lines[] = sprintf("%-16s: %14s", "TOTAL QTY", $totalQty);
+
+        if (!empty($penjualan['potongan_tukar_jerigen']) && (float)$penjualan['potongan_tukar_jerigen'] > 0) {
+            $lines[] = sprintf("%-16s: Rp.%11s", "TUKAR JERIGEN", "-" . number_format((float)$penjualan['potongan_tukar_jerigen'], 0, '.', ','));
+        }
+        if (!empty($penjualan['potongan_voucher']) && (float)$penjualan['potongan_voucher'] > 0) {
+            $lines[] = sprintf("%-16s: Rp.%11s", "POT. VOUCHER", "-" . number_format((float)$penjualan['potongan_voucher'], 0, '.', ','));
+        }
+        if (!empty($penjualan['diskon']) && (float)$penjualan['diskon'] > 0) {
+            $lines[] = sprintf("%-16s: Rp.%11s", "DISKON", "-" . number_format((float)$penjualan['diskon'], 0, '.', ','));
+        }
+
+        $metode = strtoupper($penjualan['metode_bayar'] ?? 'CASH');
+        $paymentLabel = $metode . " PAYMENT";
+        if (strlen($paymentLabel) > 16) $paymentLabel = substr($paymentLabel, 0, 16);
+
+        $lines[] = sprintf("%-16s: Rp.%11s", $paymentLabel, number_format((float)$penjualan['bayar'], 0, '.', ','));
+        $lines[] = sprintf("%-16s: Rp.%11s", "TOTAL PRICE", number_format((float)$penjualan['grand_total'], 0, '.', ','));
+
+        $lines[] = "=============================(-)";
+
+        $kembalian = (float)($penjualan['kembalian'] ?? 0);
+        $lines[] = sprintf("%-16s: Rp.%11s", "CHANGE", number_format($kembalian, 0, '.', ','));
+
+        if (!empty($penjualan['kode_member'])) {
+            $lines[] = "--------------------------------";
+            $lines[] = sprintf("Member    : %s", $penjualan['kode_member']);
+            $lines[] = sprintf("Poin      : %s Poin", number_format((float)($member['point'] ?? 0), 0, '.', ','));
+        }
+
+        // 5. Footer Struk
+        $lines[] = "";
+        $lines[] = "********* Terima Kasih *********";
+        $lines[] = "**** Selamat Datang Kembali ****";
+        $lines[] = "********************************";
+
+        return implode("\n", $lines);
     }
 }
 
