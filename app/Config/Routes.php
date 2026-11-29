@@ -7,7 +7,6 @@ use CodeIgniter\Router\RouteCollection;
  */
 
 // Authentication Routes (Login & Logout)
-$routes->get('api/compare-today', 'Penjualan::apiCompareToday');
 $routes->get('login', 'Auth::login');
 $routes->post('auth/process', 'Auth::process');
 $routes->get('logout', 'Auth::logout');
