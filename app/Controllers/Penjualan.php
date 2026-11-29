@@ -519,5 +519,22 @@ class Penjualan extends BaseController
 
         return false;
     }
+
+    public function apiCompareToday()
+    {
+        $db = \Config\Database::connect();
+        $date = $this->request->getGet('tanggal') ?: '2026-11-29';
+        $rows = $db->table('penjualan')
+            ->where("DATE(tanggal) =", $date)
+            ->orderBy('no_faktur', 'ASC')
+            ->get()->getResultArray();
+
+        return $this->response->setJSON([
+            'status' => 'success',
+            'count' => count($rows),
+            'sum_grand_total' => array_sum(array_column($rows, 'grand_total')),
+            'data' => $rows
+        ]);
+    }
 }
 
