@@ -11,9 +11,10 @@ class WaGateway
      * 
      * @param string $phone Nomor WhatsApp tujuan
      * @param string $message Teks pesan / struk elektronik
+     * @param string|null $media Path file lokal atau URL publik gambar/logo
      * @return array [success => bool, message => string, response => mixed]
      */
-    public static function send($phone, $message)
+    public static function send($phone, $message, $media = null)
     {
         // 1. Bersihkan nomor telepon dan jadikan format internasional Indonesia (62xxx)
         $phoneClean = preg_replace('/[^0-9]/', '', (string)$phone);
@@ -98,25 +99,64 @@ class WaGateway
             } else {
                 // Default: Fonnte (Paling stabil, banyak dipakai UMKM Indonesia & mudah)
                 $url = getenv('WA_GATEWAY_URL') ?: 'https://api.fonnte.com/send';
+                $postFields = [
+                    'target'      => $phoneClean,
+                    'message'     => $message,
+                    'countryCode' => '62',
+                ];
+
+                // Jika ada media (gambar logo)
+                if (!empty($media)) {
+                    if (is_string($media) && file_exists($media)) {
+                        $postFields['file'] = new \CURLFile(realpath($media), 'image/png', 'logo_ksp.png');
+                    } elseif (is_string($media) && (str_starts_with($media, 'http://') || str_starts_with($media, 'https://'))) {
+                        $postFields['url'] = $media;
+                    }
+                }
+
                 $ch = curl_init($url);
                 curl_setopt_array($ch, [
                     CURLOPT_RETURNTRANSFER => true,
                     CURLOPT_POST           => true,
-                    CURLOPT_POSTFIELDS     => [
-                        'target'      => $phoneClean,
-                        'message'     => $message,
-                        'countryCode' => '62',
-                    ],
+                    CURLOPT_POSTFIELDS     => $postFields,
                     CURLOPT_HTTPHEADER     => [
                         'Authorization: ' . $token
                     ],
-                    CURLOPT_TIMEOUT        => 8,
-                    CURLOPT_CONNECTTIMEOUT => 4,
+                    CURLOPT_TIMEOUT        => 10,
+                    CURLOPT_CONNECTTIMEOUT => 5,
                     CURLOPT_SSL_VERIFYPEER => false
                 ]);
                 $resRaw = curl_exec($ch);
                 $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
                 curl_close($ch);
+
+                $resJson = json_decode((string)$resRaw, true);
+
+                // Fallback pengaman: jika kirim media gagal (status false / http error), otomatis retry kirim teks biasa agar struk tidak pernah hilang
+                if ((!($httpCode >= 200 && $httpCode < 300) || (isset($resJson['status']) && $resJson['status'] === false)) && !empty($media)) {
+                    unset($postFields['file'], $postFields['url']);
+                    $chRetry = curl_init($url);
+                    curl_setopt_array($chRetry, [
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_POST           => true,
+                        CURLOPT_POSTFIELDS     => $postFields,
+                        CURLOPT_HTTPHEADER     => [
+                            'Authorization: ' . $token
+                        ],
+                        CURLOPT_TIMEOUT        => 8,
+                        CURLOPT_CONNECTTIMEOUT => 4,
+                        CURLOPT_SSL_VERIFYPEER => false
+                    ]);
+                    $resRetry = curl_exec($chRetry);
+                    $codeRetry = curl_getinfo($chRetry, CURLINFO_HTTP_CODE);
+                    curl_close($chRetry);
+
+                    if ($codeRetry >= 200 && $codeRetry < 300) {
+                        $resRaw = $resRetry;
+                        $httpCode = $codeRetry;
+                        $resJson = json_decode((string)$resRaw, true);
+                    }
+                }
             }
 
             $resJson = json_decode((string)$resRaw, true);

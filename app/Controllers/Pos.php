@@ -611,14 +611,40 @@ class Pos extends BaseController
                 ];
 
                 $receiptPlain = self::formatThermalText($txDataForReceipt, $itemHolders, $profil, ['point' => $totalPoin]);
-                $waText = "```\n" . $receiptPlain . "\n```";
+
+                $itemCount = count($itemHolders);
+                $receiptUrl = 'https://kios-sabun-parfum.up.railway.app/pos/cetak-struk/' . $noFaktur;
+                if (!empty($_SERVER['HTTP_HOST']) && strpos($_SERVER['HTTP_HOST'], 'railway') !== false) {
+                    $receiptUrl = base_url('pos/cetak-struk/' . $noFaktur);
+                }
+
+                // File logo gambar resmi untuk dikirim via WA
+                $localLogo = FCPATH . 'assets/images/logo_ksp_thermal.png';
+                $publicLogo = 'https://raw.githubusercontent.com/Rudiyono82/kios-sabun-pos/main/public/assets/images/logo_ksp_thermal.png';
+                $logoMedia = file_exists($localLogo) ? $localLogo : $publicLogo;
+
+                // ATURAN OWNER:
+                // - Jika pesanan <= 5 barang item (dan teks caption muat <= 950 karakter): Gunakan OPSI A (Kirim Gambar Logo + Struk sebagai Caption)
+                // - Jika pesanan > 5 barang item (atau caption melebihi batas WA): Gunakan OPSI B (Pesan Teks Monospace Lengkap + Link e-Struk Berlogo)
+                $mediaToSend = null;
+                if ($itemCount <= 5 && strlen($receiptPlain) <= 950) {
+                    // OPSI A: Gambar Logo Toko + Struk Thermal sebagai Caption
+                    $mediaToSend = $logoMedia;
+                    $waText = "```\n" . $receiptPlain . "\n```";
+                } else {
+                    // OPSI B: Teks Struk Monospace Lengkap + Link e-Struk Digital Berlogo
+                    $mediaToSend = null;
+                    $waText = "```\n" . $receiptPlain . "\n```\n\n"
+                            . "📄 *Lihat / Cetak Struk Digital Berlogo:*\n"
+                            . $receiptUrl;
+                }
 
                 if (!empty($phoneClean) && strlen($phoneClean) >= 8) {
                     $waUrl = 'https://api.whatsapp.com/send?phone=' . $phoneClean . '&text=' . rawurlencode($waText);
 
-                    // OTOMATIS KIRIM LANGSUNG VIA WHATSAPP GATEWAY (TANPA ACTION KASIR LAGI)
+                    // OTOMATIS KIRIM LANGSUNG VIA WHATSAPP GATEWAY (OPSI A / OPSI B)
                     try {
-                        $waSendResult = \App\Libraries\WaGateway::send($phoneClean, $waText);
+                        $waSendResult = \App\Libraries\WaGateway::send($phoneClean, $waText, $mediaToSend);
                         if (!empty($waSendResult['success'])) {
                             $waAutoSent = true;
                             $waSendMsg = 'Struk belanja telah otomatis terkirim langsung ke WhatsApp member (' . $phoneClean . ')!';
