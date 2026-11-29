@@ -64,6 +64,14 @@ class Cabang extends BaseController
         // Jika diset sebagai pusat, cabang lain otomatis bukan pusat
         if ($data['is_pusat'] == 1) {
             $this->cabangModel->where('id !=', $id ?: 0)->set(['is_pusat' => 0])->update();
+            // Sinkronkan juga token WA ke profil_toko pusat
+            try {
+                $db = \Config\Database::connect();
+                $db->table('profil_toko')->update([
+                    'wa_gateway_token'    => $data['wa_gateway_token'],
+                    'wa_gateway_provider' => $data['wa_gateway_provider'],
+                ]);
+            } catch (\Throwable $e) {}
         }
 
         if ($id) {

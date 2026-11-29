@@ -16,7 +16,9 @@ class ProfilTokoModel extends Model
         'alamat_2',
         'kota',
         'telepon',
-        'footer_struk'
+        'footer_struk',
+        'wa_gateway_token',
+        'wa_gateway_provider'
     ];
 }
 

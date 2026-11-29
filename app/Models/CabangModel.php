@@ -19,6 +19,9 @@ class CabangModel extends Model
         'footer_struk',
         'is_pusat',
         'status',
+        'is_aktif',
+        'wa_gateway_token',
+        'wa_gateway_provider',
         'created_at',
         'updated_at'
     ];

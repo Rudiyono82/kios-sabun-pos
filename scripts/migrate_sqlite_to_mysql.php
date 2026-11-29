@@ -300,7 +300,7 @@ try {
                 }
             }
 
-            // KASUS 2b: Tabel Cabang -> Pastikan kompatibilitas kolom is_aktif
+            // KASUS 2b: Tabel Cabang -> Pastikan kompatibilitas kolom is_aktif & WhatsApp Gateway
             if ($tableName === 'cabang') {
                 try {
                     $chkCol = $pdo->query("SHOW COLUMNS FROM `cabang` LIKE 'is_aktif'")->fetch();
@@ -311,6 +311,29 @@ try {
                     }
                 } catch (Exception $e) {
                     echo "[MIGRATION NOTICE] cabang is_aktif check: " . $e->getMessage() . "\n";
+                }
+
+                try {
+                    $chkWa = $pdo->query("SHOW COLUMNS FROM `cabang` LIKE 'wa_gateway_token'")->fetch();
+                    if (!$chkWa) {
+                        $pdo->exec("ALTER TABLE `cabang` ADD COLUMN `wa_gateway_token` VARCHAR(255) NULL AFTER `footer_struk`, ADD COLUMN `wa_gateway_provider` VARCHAR(50) DEFAULT 'fonnte' AFTER `wa_gateway_token`");
+                        echo "[MIGRATION] Added `wa_gateway_token` and `wa_gateway_provider` to MySQL `cabang`.\n";
+                    }
+                } catch (Exception $e) {
+                    echo "[MIGRATION NOTICE] cabang wa_gateway check: " . $e->getMessage() . "\n";
+                }
+            }
+
+            // KASUS 2c: Tabel profil_toko -> Pastikan kolom WhatsApp Gateway tersedia
+            if ($tableName === 'profil_toko') {
+                try {
+                    $chkWaP = $pdo->query("SHOW COLUMNS FROM `profil_toko` LIKE 'wa_gateway_token'")->fetch();
+                    if (!$chkWaP) {
+                        $pdo->exec("ALTER TABLE `profil_toko` ADD COLUMN `wa_gateway_token` VARCHAR(255) NULL AFTER `footer_struk`, ADD COLUMN `wa_gateway_provider` VARCHAR(50) DEFAULT 'fonnte' AFTER `wa_gateway_token`");
+                        echo "[MIGRATION] Added `wa_gateway_token` and `wa_gateway_provider` to MySQL `profil_toko`.\n";
+                    }
+                } catch (Exception $e) {
+                    echo "[MIGRATION NOTICE] profil_toko wa_gateway check: " . $e->getMessage() . "\n";
                 }
             }
 
