@@ -138,8 +138,8 @@ $pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
             print-color-adjust: exact !important;
         }
         @page {
-            margin: 0;
-            size: 58mm <?= $pageHeightMm ?>mm;
+            margin: 0mm !important;
+            size: 58mm auto;
         }
         html, body {
             width: 100%;
@@ -163,8 +163,19 @@ $pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
             background: #f1f5f9;
             border-bottom: 2px solid #cbd5e1;
             display: flex;
+            flex-wrap: wrap;
             gap: 8px;
             box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+        .action-bar-tip {
+            width: 100%;
+            font-size: 11px;
+            line-height: 1.35;
+            color: #1e293b;
+            background: #e2e8f0;
+            padding: 4px 8px;
+            border-radius: 4px;
+            text-align: center;
         }
         .btn-act {
             flex: 1;
@@ -200,8 +211,8 @@ $pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
             align-items: center;
         }
         .receipt-logo-img {
-            width: 21mm;
-            max-width: 80px;
+            width: 22mm;
+            max-width: 84px;
             height: auto;
             display: block;
             margin: 0 auto;
@@ -209,7 +220,7 @@ $pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
         .receipt-wrapper {
             width: 58mm;
             max-width: 58mm;
-            margin: 54px auto 24px auto; /* Memberikan ruang di atas agar tidak tertutup tombol fixed */
+            margin: 86px auto 24px auto; /* Memberikan ruang di atas agar tidak tertutup tombol fixed */
             background: #fff;
             padding: 8px 0 24px 0;
             box-shadow: 0 0 10px rgba(0,0,0,0.08);
@@ -233,30 +244,28 @@ $pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
                 display: none !important;
             }
             @page {
-                margin: 0;
-                size: 58mm <?= $pageHeightMm ?>mm;
+                margin: 0mm !important;
+                size: 58mm auto;
             }
             html, body {
                 width: 58mm !important;
                 max-width: 58mm !important;
                 height: auto !important;
-                min-height: <?= $pageHeightMm ?>mm !important;
-                margin: 0 !important;
-                padding: 0 !important;
+                margin: 0mm !important;
+                padding: 0mm !important;
                 background: #fff !important;
                 overflow: visible !important;
             }
             .receipt-logo {
                 text-align: center;
-                margin: 0 auto 2px auto !important;
+                margin: 0 auto !important;
+                padding-top: 1mm !important;
                 width: 100% !important;
-                display: flex !important;
-                justify-content: center !important;
-                align-items: center !important;
+                display: block !important;
             }
             .receipt-logo-img {
-                width: 21mm !important;
-                max-width: 80px !important;
+                width: 22mm !important;
+                max-width: 84px !important;
                 height: auto !important;
                 display: block !important;
                 margin: 0 auto !important;
@@ -287,54 +296,19 @@ $pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
         <button type="button" class="btn-act" onclick="window.close()">
             &#10005; TUTUP
         </button>
+        <div class="action-bar-tip">
+            &#128161; <b>Tips Cetak Bersih:</b> Di jendela cetak browser, <u>hilangkan centang <b>"Header dan footer"</b></u> agar link website POS &amp; tanggal tidak tercetak di kertas struk.
+        </div>
     </div>
     <div class="receipt-wrapper">
         <div class="receipt-logo">
-            <svg class="receipt-logo-img" viewBox="0 0 240 240" width="240" height="240" xmlns="http://www.w3.org/2000/svg">
-              <!-- Outer Ring & Wave Swoosh -->
-              <circle cx="120" cy="120" r="114" fill="none" stroke="#000" stroke-width="5" />
-              
-              <!-- Sweeping Detergent / Water Crest on Left & Bottom -->
-              <path d="M 50 35 C 36 48 24 65 19 84 C 13 108 16 138 28 162 C 42 190 68 215 100 228 C 130 239 166 238 196 224 C 178 232 153 235 128 234 C 93 233 61 216 40 190 C 24 170 19 142 20 116 C 21 90 32 62 50 35 Z" fill="#000" />
-              <path d="M 78 24 C 61 37 46 55 38 75 C 28 100 30 129 41 153 C 54 180 79 202 108 213 C 134 222 166 220 191 207 C 171 214 146 215 122 212 C 92 207 64 189 48 164 C 35 143 34 117 38 93 C 43 69 57 45 78 24 Z" fill="#000" />
-
-              <!-- Left Sparkle -->
-              <path d="M 54 104 Q 54 111 47 111 Q 54 111 54 118 Q 54 111 61 111 Q 54 111 54 104 Z" fill="#000" />
-              <!-- Right Sparkle -->
-              <path d="M 194 84 Q 194 92 185 92 Q 194 92 194 100 Q 194 92 203 92 Q 194 92 194 84 Z" fill="#000" />
-
-              <!-- Soap Bubbles -->
-              <circle cx="107" cy="44" r="5.5" fill="#000" />
-              <circle cx="118" cy="58" r="7" fill="#000" />
-              <circle cx="104" cy="62" r="4" fill="#000" />
-
-              <!-- Shopping Cart -->
-              <path d="M 64 64 L 73 64 L 86 100 L 130 100 L 140 71 L 79 71" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-              <line x1="91" y1="71" x2="95" y2="100" stroke="#000" stroke-width="2.2" />
-              <line x1="103" y1="71" x2="106" y2="100" stroke="#000" stroke-width="2.2" />
-              <line x1="115" y1="71" x2="117" y2="100" stroke="#000" stroke-width="2.2" />
-              <line x1="126" y1="71" x2="127" y2="100" stroke="#000" stroke-width="2.2" />
-              <line x1="82" y1="81" x2="136" y2="81" stroke="#000" stroke-width="2.2" />
-              <line x1="85" y1="90" x2="133" y2="90" stroke="#000" stroke-width="2.2" />
-              <circle cx="92" cy="109" r="4.5" fill="#000" />
-              <circle cx="124" cy="109" r="4.5" fill="#000" />
-
-              <!-- Spray Bottle -->
-              <path d="M 141 47 C 137 45 133 48 133 52 C 133 55 137 57 141 56 L 139 63 C 136 63 133 61 132 59 L 131 64 C 134 67 137 68 141 67 L 142 70 L 148 70 L 148 59 L 155 59 C 159 59 162 55 160 51 C 158 47 153 46 149 46 L 141 47 Z" fill="#000" />
-              <path d="M 144 70 C 141 74 137 80 136 87 L 136 109 C 136 113 139 115 142 115 L 164 115 C 168 115 171 113 171 109 L 171 87 C 170 80 166 74 163 70 Z" fill="#000" />
-              <!-- White highlight crescent on bottle -->
-              <path d="M 141 96 C 141 87 145 82 150 78 C 150 88 146 97 141 108 Z" fill="#fff" />
-
-              <!-- KSP Text -->
-              <text x="120" y="148" text-anchor="middle" font-family="'Arial Black', 'Impact', 'Trebuchet MS', sans-serif" font-weight="900" font-size="40" letter-spacing="1" fill="#000">KSP</text>
-
-              <!-- METLAND Text -->
-              <text x="120" y="172" text-anchor="middle" font-family="'Arial Black', 'Trebuchet MS', 'Segoe UI', sans-serif" font-weight="900" font-size="20" letter-spacing="1.8" fill="#000">METLAND</text>
-
-              <!-- CILEUNGSI Pill Badge -->
-              <rect x="68" y="179" width="104" height="23" rx="11.5" fill="#000" />
-              <text x="120" y="195" text-anchor="middle" font-family="'Arial Black', 'Trebuchet MS', 'Segoe UI', sans-serif" font-weight="900" font-size="12" letter-spacing="2.2" fill="#fff">CILEUNGSI</text>
-            </svg>
+            <?php
+            $logoThermalFile = FCPATH . 'assets/images/logo_ksp_thermal.png';
+            $logoThermalB64 = file_exists($logoThermalFile) 
+                ? base64_encode(file_get_contents($logoThermalFile)) 
+                : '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';
+            ?>
+            <img src="data:image/png;base64,<?= $logoThermalB64 ?>" class="receipt-logo-img" alt="Logo KSP">
         </div>
         <pre class="receipt-pre"><?= esc(implode("\n", $lines)) ?></pre>
     </div>
