@@ -530,10 +530,10 @@ class Penjualan extends BaseController
             ->get()->getResultArray();
 
         $details = $db->table('penjualan_detail pd')
-            ->select('pd.*, p.no_faktur, p.tanggal')
-            ->join('penjualan p', 'pd.id_penjualan = p.id')
+            ->select('pd.*, p.tanggal')
+            ->join('penjualan p', 'pd.no_faktur = p.no_faktur')
             ->where("DATE(p.tanggal) =", $date)
-            ->orderBy('p.no_faktur ASC, pd.id ASC')
+            ->orderBy('pd.no_faktur ASC, pd.id ASC')
             ->get()->getResultArray();
 
         return $this->response->setJSON([
