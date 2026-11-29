@@ -156,10 +156,10 @@ $lines[] = centerLine("Terima Kasih Kerjasamanya");
 $lines[] = centerLine("Tetap Semangat & Jaga Toko");
 $lines[] = "********************************";
 
-// Hitung tinggi kertas pas dalam millimeter (ditambah tinggi logo 34mm & buffer sobek kertas 10mm)
+// Hitung tinggi kertas pas dalam millimeter (ditambah tinggi logo 22mm & buffer sobek kertas 8mm)
 $lineCount = count($lines);
-$logoHeightMm = 34;
-$pageHeightMm = max(80, ceil($lineCount * 3.8 + 10 + $logoHeightMm));
+$logoHeightMm = 22;
+$pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -231,15 +231,15 @@ $pageHeightMm = max(80, ceil($lineCount * 3.8 + 10 + $logoHeightMm));
         }
         .receipt-logo {
             text-align: center;
-            margin: 0 auto 6px auto;
+            margin: 0 auto 3px auto;
             width: 100%;
             display: flex;
             justify-content: center;
             align-items: center;
         }
         .receipt-logo-img {
-            width: 32mm;
-            max-width: 125px;
+            width: 21mm;
+            max-width: 80px;
             height: auto;
             display: block;
             margin: 0 auto;
@@ -286,15 +286,15 @@ $pageHeightMm = max(80, ceil($lineCount * 3.8 + 10 + $logoHeightMm));
             }
             .receipt-logo {
                 text-align: center;
-                margin: 0 auto 4px auto !important;
+                margin: 0 auto 2px auto !important;
                 width: 100% !important;
                 display: flex !important;
                 justify-content: center !important;
                 align-items: center !important;
             }
             .receipt-logo-img {
-                width: 32mm !important;
-                max-width: 125px !important;
+                width: 21mm !important;
+                max-width: 80px !important;
                 height: auto !important;
                 display: block !important;
                 margin: 0 auto !important;
@@ -328,56 +328,50 @@ $pageHeightMm = max(80, ceil($lineCount * 3.8 + 10 + $logoHeightMm));
     </div>
     <div class="receipt-wrapper">
         <div class="receipt-logo">
-            <svg class="receipt-logo-img" viewBox="0 0 160 160" width="160" height="160" xmlns="http://www.w3.org/2000/svg">
-              <!-- Outer double ring -->
-              <circle cx="80" cy="80" r="76" fill="none" stroke="#000" stroke-width="3"/>
-              <circle cx="80" cy="80" r="70" fill="none" stroke="#000" stroke-width="1.2" stroke-dasharray="4,2"/>
+            <svg class="receipt-logo-img" viewBox="0 0 240 240" width="240" height="240" xmlns="http://www.w3.org/2000/svg">
+              <!-- Outer Ring & Wave Swoosh -->
+              <circle cx="120" cy="120" r="114" fill="none" stroke="#000" stroke-width="5" />
+              
+              <!-- Sweeping Detergent / Water Crest on Left & Bottom -->
+              <path d="M 50 35 C 36 48 24 65 19 84 C 13 108 16 138 28 162 C 42 190 68 215 100 228 C 130 239 166 238 196 224 C 178 232 153 235 128 234 C 93 233 61 216 40 190 C 24 170 19 142 20 116 C 21 90 32 62 50 35 Z" fill="#000" />
+              <path d="M 78 24 C 61 37 46 55 38 75 C 28 100 30 129 41 153 C 54 180 79 202 108 213 C 134 222 166 220 191 207 C 171 214 146 215 122 212 C 92 207 64 189 48 164 C 35 143 34 117 38 93 C 43 69 57 45 78 24 Z" fill="#000" />
 
-              <!-- Top curved text path -->
-              <path id="curveTop" d="M 22,80 A 58,58 0 0,1 138,80" fill="none"/>
-              <text font-family="'Arial Black', sans-serif" font-weight="bold" font-size="10.5" fill="#000" letter-spacing="2.5">
-                <textPath href="#curveTop" startOffset="50%" text-anchor="middle">
-                  KIOS SABUN &amp; PARFUM
-                </textPath>
-              </text>
+              <!-- Left Sparkle -->
+              <path d="M 54 104 Q 54 111 47 111 Q 54 111 54 118 Q 54 111 61 111 Q 54 111 54 104 Z" fill="#000" />
+              <!-- Right Sparkle -->
+              <path d="M 194 84 Q 194 92 185 92 Q 194 92 194 100 Q 194 92 203 92 Q 194 92 194 84 Z" fill="#000" />
 
-              <!-- Center Icon: Perfume spray + Bubbles -->
-              <g transform="translate(56, 44)">
-                <!-- Bubbles -->
-                <circle cx="6" cy="10" r="5" fill="none" stroke="#000" stroke-width="1.8"/>
-                <circle cx="5" cy="9" r="1.5" fill="#000"/>
-                <circle cx="42" cy="8" r="4" fill="none" stroke="#000" stroke-width="1.5"/>
-                <circle cx="41" cy="7" r="1" fill="#000"/>
+              <!-- Soap Bubbles -->
+              <circle cx="107" cy="44" r="5.5" fill="#000" />
+              <circle cx="118" cy="58" r="7" fill="#000" />
+              <circle cx="104" cy="62" r="4" fill="#000" />
 
-                <!-- Spray Mist -->
-                <path d="M 8 18 Q 4 14 0 12" stroke="#000" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-                <path d="M 8 20 Q 3 20 0 21" stroke="#000" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-                <path d="M 8 22 Q 4 25 1 27" stroke="#000" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+              <!-- Shopping Cart -->
+              <path d="M 64 64 L 73 64 L 86 100 L 130 100 L 140 71 L 79 71" fill="none" stroke="#000" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+              <line x1="91" y1="71" x2="95" y2="100" stroke="#000" stroke-width="2.2" />
+              <line x1="103" y1="71" x2="106" y2="100" stroke="#000" stroke-width="2.2" />
+              <line x1="115" y1="71" x2="117" y2="100" stroke="#000" stroke-width="2.2" />
+              <line x1="126" y1="71" x2="127" y2="100" stroke="#000" stroke-width="2.2" />
+              <line x1="82" y1="81" x2="136" y2="81" stroke="#000" stroke-width="2.2" />
+              <line x1="85" y1="90" x2="133" y2="90" stroke="#000" stroke-width="2.2" />
+              <circle cx="92" cy="109" r="4.5" fill="#000" />
+              <circle cx="124" cy="109" r="4.5" fill="#000" />
 
-                <!-- Atomizer Nozzle -->
-                <polygon points="12,20 20,18 20,22" fill="#000"/>
-                <rect x="20" y="17" width="8" height="6" rx="1" fill="#000"/>
-                <rect x="22" y="23" width="4" height="4" fill="#000"/>
+              <!-- Spray Bottle -->
+              <path d="M 141 47 C 137 45 133 48 133 52 C 133 55 137 57 141 56 L 139 63 C 136 63 133 61 132 59 L 131 64 C 134 67 137 68 141 67 L 142 70 L 148 70 L 148 59 L 155 59 C 159 59 162 55 160 51 C 158 47 153 46 149 46 L 141 47 Z" fill="#000" />
+              <path d="M 144 70 C 141 74 137 80 136 87 L 136 109 C 136 113 139 115 142 115 L 164 115 C 168 115 171 113 171 109 L 171 87 C 170 80 166 74 163 70 Z" fill="#000" />
+              <!-- White highlight crescent on bottle -->
+              <path d="M 141 96 C 141 87 145 82 150 78 C 150 88 146 97 141 108 Z" fill="#fff" />
 
-                <!-- Perfume Bottle -->
-                <path d="M 14 27 L 34 27 L 38 48 C 38 52, 35 55, 30 55 L 18 55 C 13 55, 10 52, 10 48 Z" fill="none" stroke="#000" stroke-width="2.5"/>
-                <!-- Liquid fill -->
-                <path d="M 12 39 C 18 37, 26 41, 36 39 L 37 48 C 37 51, 34 53, 30 53 L 18 53 C 14 53, 11 51, 11 48 Z" fill="#000"/>
-              </g>
+              <!-- KSP Text -->
+              <text x="120" y="148" text-anchor="middle" font-family="'Arial Black', 'Impact', 'Trebuchet MS', sans-serif" font-weight="900" font-size="40" letter-spacing="1" fill="#000">KSP</text>
 
-              <!-- Central Ribbon / Banner: KSP -->
-              <g transform="translate(0, 104)">
-                <rect x="36" y="0" width="88" height="22" rx="3" fill="#000"/>
-                <text x="80" y="16" font-family="'Arial Black', sans-serif" font-weight="900" font-size="16" fill="#fff" text-anchor="middle" letter-spacing="4">KSP</text>
-              </g>
+              <!-- METLAND Text -->
+              <text x="120" y="172" text-anchor="middle" font-family="'Arial Black', 'Trebuchet MS', 'Segoe UI', sans-serif" font-weight="900" font-size="20" letter-spacing="1.8" fill="#000">METLAND</text>
 
-              <!-- Bottom text -->
-              <path id="curveBottom" d="M 138,80 A 58,58 0 0,1 22,80" fill="none"/>
-              <text font-family="'Arial', sans-serif" font-weight="bold" font-size="9" fill="#000" letter-spacing="2">
-                <textPath href="#curveBottom" startOffset="50%" text-anchor="middle">
-                  ★ METLAND CILEUNGSI ★
-                </textPath>
-              </text>
+              <!-- CILEUNGSI Pill Badge -->
+              <rect x="68" y="179" width="104" height="23" rx="11.5" fill="#000" />
+              <text x="120" y="195" text-anchor="middle" font-family="'Arial Black', 'Trebuchet MS', 'Segoe UI', sans-serif" font-weight="900" font-size="12" letter-spacing="2.2" fill="#fff">CILEUNGSI</text>
             </svg>
         </div>
         <pre class="receipt-pre"><?= esc(implode("\n", $lines)) ?></pre>
