@@ -292,7 +292,9 @@ class Pos extends BaseController
                         'pembulatan' => 0,
                         'bayar' => (float)$tokenMatch['bayar'],
                         'kembalian' => (float)$tokenMatch['kembalian'],
-                        'is_member' => !empty($tokenMatch['kode_member'])
+                        'is_member' => !empty($tokenMatch['kode_member']),
+                        'wa_auto_sent' => false,
+                        'wa_send_msg' => ''
                     ]);
                 }
             }
@@ -394,7 +396,9 @@ class Pos extends BaseController
                         'pembulatan' => 0,
                         'bayar' => (float)$lastTx['bayar'],
                         'kembalian' => (float)$lastTx['kembalian'],
-                        'is_member' => !empty($lastTx['kode_member'])
+                        'is_member' => !empty($lastTx['kode_member']),
+                        'wa_auto_sent' => false,
+                        'wa_send_msg' => ''
                     ]);
                 }
             }
@@ -554,6 +558,8 @@ class Pos extends BaseController
             $totalPoin = 0;
             $waUrl = null;
             $waText = null;
+            $waAutoSent = false;
+            $waSendMsg = '';
             $profil = $db->table('profil_toko')->get()->getRowArray() ?? ['nama_toko' => 'KIOS SABUN & PARFUM'];
 
             if (!empty($json['kode_member'])) {
@@ -613,20 +619,23 @@ class Pos extends BaseController
                 $msg .= "_Struk ini sah dan diterbitkan secara digital oleh Sistem POS Kios Sabun._";
 
                 $waText = $msg;
-                $waAutoSent = false;
-                $waSendMsg = '';
 
                 if (!empty($phoneClean) && strlen($phoneClean) >= 8) {
                     $waUrl = 'https://api.whatsapp.com/send?phone=' . $phoneClean . '&text=' . rawurlencode($msg);
 
                     // OTOMATIS KIRIM LANGSUNG VIA WHATSAPP GATEWAY (TANPA ACTION KASIR LAGI)
-                    $waSendResult = \App\Libraries\WaGateway::send($phoneClean, $waText);
-                    if (!empty($waSendResult['success'])) {
-                        $waAutoSent = true;
-                        $waSendMsg = 'Struk belanja telah otomatis terkirim langsung ke WhatsApp member (' . $phoneClean . ')!';
-                    } else {
+                    try {
+                        $waSendResult = \App\Libraries\WaGateway::send($phoneClean, $waText);
+                        if (!empty($waSendResult['success'])) {
+                            $waAutoSent = true;
+                            $waSendMsg = 'Struk belanja telah otomatis terkirim langsung ke WhatsApp member (' . $phoneClean . ')!';
+                        } else {
+                            $waAutoSent = false;
+                            $waSendMsg = $waSendResult['message'] ?? 'WhatsApp Gateway belum terhubung.';
+                        }
+                    } catch (\Throwable $e) {
                         $waAutoSent = false;
-                        $waSendMsg = $waSendResult['message'] ?? 'WhatsApp Gateway belum terhubung.';
+                        $waSendMsg = 'Koneksi Gateway bermasalah: ' . $e->getMessage();
                     }
                 }
             }
