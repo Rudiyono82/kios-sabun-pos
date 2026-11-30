@@ -5,29 +5,23 @@
 <style>
 /* Freeze Table Header untuk Data Barang Akan & Sudah Habis (Perlu Restock) */
 .table-responsive-kritis {
-    max-height: 440px;
+    max-height: 440px !important;
     overflow-y: auto !important;
     overflow-x: auto !important;
-    position: relative;
+    position: relative !important;
     border-radius: 8px;
 }
 
 #table-stok-menipis {
     border-collapse: separate !important;
     border-spacing: 0 !important;
-    overflow: visible !important;
-}
-
-#table-stok-menipis thead {
-    position: sticky !important;
-    top: 0 !important;
-    z-index: 25 !important;
+    width: 100% !important;
 }
 
 #table-stok-menipis thead tr th {
     position: sticky !important;
     top: 0 !important;
-    z-index: 25 !important;
+    z-index: 30 !important;
     background: #0f172a !important;
     background-color: #0f172a !important;
     color: #ffffff !important;
@@ -300,9 +294,9 @@
             </div>
 
             <!-- Tabel Data -->
-            <div class="table-responsive rounded-3 border table-responsive-kritis" style="max-height: 440px; overflow-y: auto;">
+            <div class="table-responsive rounded-3 border table-responsive-kritis">
                 <table class="table table-hover align-middle mb-0" id="table-stok-menipis" style="font-size: 0.85rem;">
-                    <thead class="table-dark sticky-top small text-uppercase fw-bold" style="position: sticky; top: 0; z-index: 25;">
+                    <thead class="table-dark small text-uppercase fw-bold">
                         <tr>
                             <th style="width: 50px;" class="text-center">No</th>
                             <th style="width: 55px;" class="text-center">Foto</th>
