@@ -27,6 +27,15 @@ class Dashboard extends BaseController
         $topMember = $memberModel->getTopMember(5);
         $ringkasanKas = $keuanganModel->getRingkasanHariIni($cabangFilter);
 
+        // Ambil data antrean pending stok (status: Belum Setuju & masih aktif eksekusi)
+        $pendingModel = new \App\Models\BarangPendingStokModel();
+        $pendingStok = $pendingModel->select('barang_pending_stok.*, barang.satuan')
+            ->join('barang', 'barang.id_barang = barang_pending_stok.id_barang', 'left')
+            ->where('barang_pending_stok.status_eksekusi', 1)
+            ->where('barang_pending_stok.status_persetujuan', 'Belum Setuju')
+            ->orderBy('barang_pending_stok.id', 'DESC')
+            ->findAll(100);
+
         // Data total master
         $totalBarang = $barangModel->countAllResults();
         $totalMember = $memberModel->countAllResults();
@@ -46,6 +55,7 @@ class Dashboard extends BaseController
             'grafik' => $grafik7Hari,
             'topProduk' => $topProduk,
             'stokMenipis' => $stokMenipis,
+            'pendingStok' => $pendingStok,
             'topMember' => $topMember,
             'kas' => $ringkasanKas,
             'totalBarang' => $totalBarang,

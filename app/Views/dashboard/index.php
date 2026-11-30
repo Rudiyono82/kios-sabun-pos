@@ -139,37 +139,40 @@
         </div>
     </div>
 
-    <!-- Alert Stok Kritis / Menipis (Card Ringkasan Cepat) -->
+    <!-- Card Pending Update Stok (Menunggu Approval) -->
     <div class="col-12 col-lg-4">
         <div class="card-modern p-4 h-100 d-flex flex-column justify-content-between">
             <div>
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <div>
-                        <h5 class="fw-bold mb-1 text-danger"><i class="bi bi-exclamation-octagon-fill"></i> Perlu Restock</h5>
-                        <small class="text-muted">Barang &le; batas minimum stok</small>
+                        <h5 class="fw-bold mb-1 text-warning-emphasis"><i class="bi bi-hourglass-split text-warning"></i> Pending Update Stok</h5>
+                        <small class="text-muted">Menunggu persetujuan / verifikasi</small>
                     </div>
-                    <span class="badge bg-danger text-white rounded-pill px-3 py-1 fs-6"><?= count($stokMenipis) ?> Item</span>
+                    <?php if (!empty($pendingStok) && count($pendingStok) > 0): ?>
+                        <span class="badge bg-warning text-dark rounded-pill px-3 py-1 fs-6"><?= count($pendingStok) ?> Item</span>
+                    <?php else: ?>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 fs-6">0 Item</span>
+                    <?php endif; ?>
                 </div>
 
-                <?php if (empty($stokMenipis)): ?>
+                <?php if (empty($pendingStok)): ?>
                     <div class="text-center py-5 text-muted">
                         <i class="bi bi-check-circle-fill text-success fs-1"></i>
-                        <p class="mt-2 mb-0">Semua stok barang dalam kondisi aman!</p>
+                        <p class="mt-2 mb-0 fw-semibold text-dark">Tidak Ada Pending Stok</p>
+                        <small class="text-muted">Semua update stok &amp; harga baru dalam kondisi aman / telah disetujui.</small>
                     </div>
                 <?php else: ?>
                     <div class="list-group list-group-flush overflow-auto" style="max-height: 250px;">
-                        <?php foreach (array_slice($stokMenipis, 0, 8) as $item): ?>
+                        <?php foreach (array_slice($pendingStok, 0, 8) as $item): ?>
                             <div class="list-group-item px-0 py-2 border-0 d-flex justify-content-between align-items-center">
-                                <div>
-                                    <div class="fw-semibold text-dark small text-truncate" style="max-width: 175px;"><?= esc($item['nama_barang']) ?></div>
-                                    <small class="text-muted"><?= esc($item['id_barang']) ?> &bull; Min: <?= $item['min_stok'] ?> <?= esc($item['satuan']) ?></small>
+                                <div class="me-2 text-truncate">
+                                    <div class="fw-semibold text-dark small text-truncate" style="max-width: 180px;"><?= esc($item['nama_barang']) ?></div>
+                                    <small class="text-muted"><?= esc($item['id_barang']) ?> &bull; Ref: <?= esc($item['ref_id']) ?></small>
                                 </div>
-                                <div class="text-end">
-                                    <?php if ((float)$item['stok'] <= 0): ?>
-                                        <span class="badge bg-danger fw-bold fs-6">0</span>
-                                    <?php else: ?>
-                                        <span class="badge bg-warning text-dark fw-bold fs-6"><?= $item['stok'] ?></span>
-                                    <?php endif; ?>
+                                <div class="text-end text-nowrap">
+                                    <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-bold fs-6">
+                                        +<?= (float)$item['stok_pending'] ?> <?= esc($item['satuan'] ?? 'Pcs') ?>
+                                    </span>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -178,8 +181,8 @@
             </div>
 
             <div class="pt-3 border-top mt-2">
-                <a href="#section-tabel-stok-menipis" class="btn btn-outline-danger btn-sm w-100 fw-bold">
-                    <i class="bi bi-table me-1"></i> Lihat Tabel Lengkap Stok Menipis (<?= count($stokMenipis) ?>)
+                <a href="<?= base_url('pending-stok?status=belum_setuju') ?>" class="btn btn-outline-warning text-dark btn-sm w-100 fw-bold d-flex align-items-center justify-content-center gap-1 shadow-sm">
+                    <i class="bi bi-box-arrow-up-right me-1"></i> Buka Layar Pending Update Stok (<?= count($pendingStok ?? []) ?>)
                 </a>
             </div>
         </div>
