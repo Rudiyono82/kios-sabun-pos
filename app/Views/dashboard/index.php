@@ -2,6 +2,25 @@
 
 <?= $this->section('content') ?>
 
+<style>
+/* Freeze Table Header untuk Data Barang Akan & Sudah Habis (Perlu Restock) */
+#table-stok-menipis {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+}
+
+#table-stok-menipis thead th {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 10 !important;
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
+    color: #ffffff !important;
+    border-bottom: 2px solid #0284c7 !important;
+    border-top: none !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+}
+</style>
+
 <!-- Banner Status Cabang Aktif -->
 <div class="card-modern p-3 mb-4 bg-white border d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
     <div class="d-flex align-items-center gap-3">

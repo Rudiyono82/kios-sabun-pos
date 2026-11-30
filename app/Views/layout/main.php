@@ -462,6 +462,15 @@
             padding: 13px 14px !important;
         }
 
+        /* Sticky / Freeze Table Header Support */
+        thead.sticky-top,
+        thead.sticky-top th,
+        .table thead.sticky-top th {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 10 !important;
+        }
+
         .table thead tr th:first-child {
             border-top-left-radius: 8px;
         }
