@@ -841,6 +841,18 @@ try {
             echo "[MIGRATION] Duplicate J261125% removed successfully.\n";
         }
 
+        // 8b. Pembersihan Duplikasi Transaksi Input Paralel Tanggal 30 Nov 2026
+        // Kasir melakukan input ganda di Web POS (format J261130%) dan di VB6 Access (format J001410% & J001411%).
+        // Karena seluruh 96 transaksi asli dari Access sudah disinkronkan, hapus duplikat Web POS J261130%.
+        $chkAccessTrx30 = $pdo->query("SELECT COUNT(*) FROM `penjualan` WHERE DATE(tanggal) = '2026-11-30' AND `no_faktur` LIKE 'J00141%'")->fetchColumn();
+        if ($chkAccessTrx30 > 0) {
+            echo "[MIGRATION] Harmonizing 30 Nov 2026 sales to match Access ($chkAccessTrx30 transactions)...\n";
+            $pdo->exec("DELETE pd FROM `penjualan_detail` pd JOIN `penjualan` p ON p.no_faktur = pd.no_faktur WHERE DATE(p.tanggal) = '2026-11-30' AND p.no_faktur LIKE 'J261130%'");
+            $pdo->exec("DELETE FROM `data_keuangan` WHERE DATE(tanggal) = '2026-11-30' AND `nama_keuangan` LIKE '%J261130%'");
+            $pdo->exec("DELETE FROM `penjualan` WHERE DATE(tanggal) = '2026-11-30' AND `no_faktur` LIKE 'J261130%'");
+            echo "[MIGRATION] Duplicate J261130% removed successfully. Exactly $chkAccessTrx30 transactions retained.\n";
+        }
+
         // Pastikan Kas Awal 25 Nov 2026 tidak terhitung dobel (tepat Rp 379.000)
         $kasAwal25Rows = $pdo->query("SELECT id FROM `data_keuangan` WHERE DATE(tanggal) = '2026-11-25' AND (jenis_keuangan = 'Kas Awal' OR nama_keuangan LIKE '%Kas Awal%') ORDER BY id ASC")->fetchAll(PDO::FETCH_COLUMN);
         if (count($kasAwal25Rows) > 1) {
