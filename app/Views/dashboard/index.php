@@ -143,10 +143,10 @@
     <div class="col-12 col-lg-4">
         <div class="card-modern p-4 h-100 d-flex flex-column justify-content-between">
             <div>
-                <div class="d-flex justify-content-between align-items-center mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
                     <div>
                         <h5 class="fw-bold mb-1 text-primary"><i class="bi bi-hourglass-split text-warning"></i> Pending Update Stok</h5>
-                        <small class="text-muted">Menunggu approval &amp; stok habis</small>
+                        <small class="text-muted">Status: Belum &amp; Sudah Approval</small>
                     </div>
                     <?php if (!empty($pendingStok) && count($pendingStok) > 0): ?>
                         <span class="badge bg-primary text-white rounded-pill px-3 py-1 fs-6"><?= count($pendingStok) ?> Item</span>
@@ -154,6 +154,17 @@
                         <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-1 fs-6">0 Item</span>
                     <?php endif; ?>
                 </div>
+
+                <?php if (!empty($pendingStok)): ?>
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-1 px-2" style="font-size: 0.70rem;">
+                            <i class="bi bi-clock-history me-1"></i><?= $countPendingBelumSetuju ?? 0 ?> Belum Approval
+                        </span>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle py-1 px-2" style="font-size: 0.70rem;">
+                            <i class="bi bi-check-circle-fill me-1"></i><?= $countPendingSetuju ?? 0 ?> Menunggu Stok Habis
+                        </span>
+                    </div>
+                <?php endif; ?>
 
                 <?php if (empty($pendingStok)): ?>
                     <div class="text-center py-5 text-muted">
@@ -163,26 +174,29 @@
                     </div>
                 <?php else: ?>
                     <div class="list-group list-group-flush overflow-auto" style="max-height: 250px;">
-                        <?php foreach (array_slice($pendingStok, 0, 8) as $item): 
-                            $isBelum = (($item['status_persetujuan'] ?? '') === 'Belum Setuju');
+                        <?php foreach (array_slice($pendingStok, 0, 10) as $item): 
+                            $statusPersetujuan = trim($item['status_persetujuan'] ?? 'Belum Setuju');
+                            $isBelum = ($statusPersetujuan === 'Belum Setuju');
+                            $stokToko = (float)($item['stok_master_saat_ini'] ?? 0);
                         ?>
-                            <div class="list-group-item px-0 py-2 border-0 d-flex justify-content-between align-items-center">
+                            <div class="list-group-item px-0 py-2 border-bottom d-flex justify-content-between align-items-center">
                                 <div class="me-2 text-truncate">
-                                    <div class="fw-semibold text-dark small text-truncate" style="max-width: 175px;"><?= esc($item['nama_barang']) ?></div>
+                                    <div class="fw-semibold text-dark small text-truncate" style="max-width: 175px;" title="<?= esc($item['nama_barang']) ?>"><?= esc($item['nama_barang']) ?></div>
                                     <div class="d-flex align-items-center gap-1 mt-1">
                                         <?php if ($isBelum): ?>
                                             <span class="badge bg-warning text-dark py-0 px-1" style="font-size: 0.65rem;">Belum Setuju</span>
                                         <?php else: ?>
-                                            <span class="badge bg-success-subtle text-success border border-success-subtle py-0 px-1" style="font-size: 0.65rem;">Setuju &bull; Tunggu Habis</span>
+                                            <span class="badge bg-success text-white py-0 px-1" style="font-size: 0.65rem;">Setuju</span>
+                                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle py-0 px-1" style="font-size: 0.65rem;">Tunggu Habis</span>
                                         <?php endif; ?>
-                                        <small class="text-muted font-monospace" style="font-size: 0.68rem;">Ref: <?= esc($item['ref_id']) ?></small>
+                                        <small class="text-muted font-monospace" style="font-size: 0.68rem;"><?= esc($item['id_barang']) ?></small>
                                     </div>
                                 </div>
                                 <div class="text-end text-nowrap">
                                     <span class="badge bg-primary text-white fw-bold fs-7">
                                         +<?= (float)$item['stok_pending'] ?> <?= esc($item['satuan'] ?? 'Pcs') ?>
                                     </span>
-                                    <div class="text-muted mt-1" style="font-size: 0.68rem;">Sisa: <?= (float)($item['stok_master_saat_ini'] ?? 0) ?></div>
+                                    <div class="text-muted mt-1" style="font-size: 0.68rem;">Sisa Toko: <strong><?= $stokToko ?></strong></div>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -197,191 +211,6 @@
             </div>
         </div>
     </div>
-</div>
-
-<!-- ========================================================================= -->
-<!-- TABEL MONITORING PENDING UPDATE STOK & EKSEKUSI MASTER (SOP OPSI 3)       -->
-<!-- ========================================================================= -->
-<div class="row g-4 mb-4" id="section-tabel-pending-stok">
-    <div class="col-12">
-        <div class="card-modern p-4 border shadow-sm rounded-4 bg-white">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3 pb-3 border-bottom">
-                <div>
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="badge bg-warning p-2 rounded-3 text-dark shadow-xs">
-                            <i class="bi bi-hourglass-split fs-6"></i>
-                        </span>
-                        <div>
-                            <div class="d-flex align-items-center gap-2">
-                                <h5 class="fw-bold mb-0 text-dark">Monitoring Pending Update Stok &amp; Eksekusi Master</h5>
-                                <?php if (!empty($countPendingBelumSetuju)): ?>
-                                    <span class="badge bg-warning text-dark px-2 py-1 fs-7">
-                                        <?= $countPendingBelumSetuju ?> Menunggu Approval
-                                    </span>
-                                <?php endif; ?>
-                                <?php if (!empty($countPendingSetuju)): ?>
-                                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 fs-7">
-                                        <?= $countPendingSetuju ?> Menunggu Stok Habis
-                                    </span>
-                                <?php endif; ?>
-                            </div>
-                            <small class="text-muted">
-                                Pantau barang dengan harga baru dari supplier yang menunggu approval Admin atau menunggu sisa stok toko habis terjual sebelum harga aktif otomatis di kasir.
-                            </small>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-2">
-                    <a href="<?= base_url('pending-stok') ?>" class="btn btn-sm btn-outline-primary fw-bold text-nowrap shadow-xs">
-                        <i class="bi bi-box-arrow-up-right me-1"></i> Buka Layar Penuh
-                    </a>
-                </div>
-            </div>
-
-            <!-- Tabel Data Pending Stok (Sesuai Layout Layar Pending Stok) -->
-            <div class="table-responsive rounded-3 border" style="max-height: 400px; overflow-y: auto;">
-                <table class="table table-hover align-middle mb-0" id="table-dashboard-pending-stok" style="font-size: 0.84rem;">
-                    <thead class="table-light sticky-top small text-uppercase fw-bold" style="z-index: 2;">
-                        <tr>
-                            <th style="width: 45px;" class="text-center">No</th>
-                            <th style="width: 140px;">Info Belanja &amp; Ref</th>
-                            <th>Barang</th>
-                            <th class="text-center" style="width: 100px;">Sisa Stok Toko</th>
-                            <th class="text-center" style="width: 100px;">Stok Pending</th>
-                            <th style="width: 140px;">Harga Beli (Modal)</th>
-                            <th style="width: 140px;">Harga Jual (Eceran)</th>
-                            <th style="width: 150px;">Paket Grosir</th>
-                            <th class="text-center" style="width: 130px;">Status Persetujuan</th>
-                            <th class="text-center" style="width: 140px;">Eksekusi Master</th>
-                            <th class="text-center pe-3" style="width: 110px;">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (empty($pendingStok)): ?>
-                            <tr>
-                                <td colspan="11" class="text-center py-4 text-muted">
-                                    <i class="bi bi-check-circle-fill text-success fs-2 d-block mb-1"></i>
-                                    <strong>Tidak Ada Pending Stok Aktif!</strong>
-                                    <div class="small">Semua harga barang dan restock telah sesuai atau telah selesai dieksekusi ke master.</div>
-                                </td>
-                            </tr>
-                        <?php else: ?>
-                            <?php 
-                            $no = 1; 
-                            foreach ($pendingStok as $row): 
-                                $statusPersetujuan = trim($row['status_persetujuan'] ?? 'Belum Setuju');
-                                $isApproved = str_contains($statusPersetujuan, 'Setuju') && ($statusPersetujuan !== 'Belum Setuju');
-                                $isBelumSetuju = ($statusPersetujuan === 'Belum Setuju');
-                                $isSetujuUbah = ($statusPersetujuan === 'Setuju dengan Perubahan');
-                                $isSelesai = ($row['status_eksekusi'] == 0);
-                                $stokToko = (float)($row['stok_master_saat_ini'] ?? 0);
-                            ?>
-                                <tr class="<?= $isBelumSetuju ? 'table-warning-subtle' : '' ?>">
-                                    <td class="text-center text-muted fw-semibold"><?= $no++ ?></td>
-                                    <td>
-                                        <div class="fw-bold text-dark font-monospace small"><?= esc($row['ref_id'] ?: '-') ?></div>
-                                        <div class="text-muted" style="font-size: 0.72rem;">
-                                            <i class="bi bi-clock me-1"></i><?= date('d/m/Y H:i', strtotime($row['tgl_input'] ?: $row['created_at'])) ?>
-                                        </div>
-                                        <div class="text-muted" style="font-size: 0.72rem;">
-                                            <i class="bi bi-person me-1"></i>Oleh: <strong><?= esc($row['user_input']) ?></strong>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="fw-bold text-primary"><?= esc($row['nama_barang']) ?></div>
-                                        <div class="small text-muted font-monospace"><?= esc($row['id_barang']) ?></div>
-                                        <span class="badge bg-light text-dark border py-0 px-1" style="font-size: 0.68rem;"><?= esc($row['satuan'] ?? 'Pcs/Ltr') ?></span>
-                                    </td>
-                                    <td class="text-center">
-                                        <span class="badge <?= $stokToko <= 0 ? 'bg-danger text-white' : 'bg-success-subtle text-success border border-success-subtle' ?> px-2 py-1 fs-7">
-                                            <?= number_format($stokToko, 0, ',', '.') ?>
-                                        </span>
-                                        <?php if ($stokToko <= 0 && !$isSelesai): ?>
-                                            <div class="text-danger fw-bold mt-1" style="font-size: 0.70rem;">Stok Habis!</div>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="text-center">
-                                        <span class="badge bg-primary text-white px-2 py-1 fs-7">
-                                            +<?= number_format((float)$row['stok_pending'], 0, ',', '.') ?>
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <div class="small text-muted text-decoration-line-through">Lama: Rp <?= number_format((float)$row['harga_beli_lama'], 0, ',', '.') ?></div>
-                                        <div class="fw-bold text-danger">Baru: Rp <?= number_format((float)$row['harga_beli'], 0, ',', '.') ?></div>
-                                    </td>
-                                    <td>
-                                        <div class="small text-muted text-decoration-line-through">Lama: Rp <?= number_format((float)$row['harga_jual_lama'], 0, ',', '.') ?></div>
-                                        <div class="fw-bold text-success">Baru: Rp <?= number_format((float)$row['harga_jual'], 0, ',', '.') ?></div>
-                                    </td>
-                                    <td>
-                                        <div style="font-size: 0.72rem;">
-                                            <?php if ($row['qty_paket_a'] > 0): ?>
-                                                <span class="badge bg-light text-dark border py-0 px-1 mb-1">Pkt A: ≥<?= $row['qty_paket_a'] ?> @ Rp <?= number_format((float)$row['harga_paket_a'], 0, ',', '.') ?></span><br>
-                                            <?php endif; ?>
-                                            <?php if ($row['qty_paket_b'] > 0): ?>
-                                                <span class="badge bg-light text-dark border py-0 px-1 mb-1">Pkt B: ≥<?= $row['qty_paket_b'] ?> @ Rp <?= number_format((float)$row['harga_paket_b'], 0, ',', '.') ?></span><br>
-                                            <?php endif; ?>
-                                            <?php if ($row['qty_paket_c'] > 0): ?>
-                                                <span class="badge bg-light text-dark border py-0 px-1">Pkt C: ≥<?= $row['qty_paket_c'] ?> @ Rp <?= number_format((float)$row['harga_paket_c'], 0, ',', '.') ?></span>
-                                            <?php endif; ?>
-                                            <?php if ($row['qty_paket_a'] <= 0 && $row['qty_paket_b'] <= 0 && $row['qty_paket_c'] <= 0): ?>
-                                                <span class="text-muted">-</span>
-                                            <?php endif; ?>
-                                        </div>
-                                    </td>
-                                    <td class="text-center">
-                                        <?php if ($isBelumSetuju): ?>
-                                            <span class="badge bg-warning text-dark px-2 py-1 fs-7">
-                                                <i class="bi bi-clock-history me-1"></i> Belum Setuju
-                                            </span>
-                                        <?php elseif ($isSetujuUbah): ?>
-                                            <span class="badge bg-info text-dark px-2 py-1 fs-7">
-                                                <i class="bi bi-pencil-square me-1"></i> Setuju dgn Perubahan
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="badge bg-success text-white px-2 py-1 fs-7">
-                                                <i class="bi bi-check-circle-fill me-1"></i> Setuju
-                                            </span>
-                                        <?php endif; ?>
-
-                                        <?php if ($row['user_approved']): ?>
-                                            <div class="text-muted mt-1" style="font-size: 0.70rem;">
-                                                Oleh: <strong><?= esc($row['user_approved']) ?></strong>
-                                            </div>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="text-center">
-                                        <?php if ($isSelesai): ?>
-                                            <span class="badge bg-secondary text-white px-2 py-1 fs-7">
-                                                <i class="bi bi-check2-all me-1"></i> Sudah Masuk Master
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="badge bg-light text-danger border border-danger px-2 py-1" style="font-size: 0.72rem;">
-                                                <i class="bi bi-hourglass-split me-1"></i> Menunggu Stok Habis
-                                            </span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="text-center pe-3">
-                                        <?php if ($isBelumSetuju && session()->get('role') === 'admin'): ?>
-                                            <a href="<?= base_url('pending-stok?status=belum_setuju') ?>" class="btn btn-sm btn-primary py-0 px-2 fw-semibold" style="font-size: 0.75rem;" title="Buka Layar Approval">
-                                                <i class="bi bi-shield-check me-1"></i> Approval
-                                            </a>
-                                        <?php else: ?>
-                                            <span class="badge bg-light text-secondary border px-2 py-1" style="font-size: 0.70rem;">
-                                                <i class="bi bi-eye me-1"></i> Monitoring Kasir
-                                            </span>
-                                        <?php endif; ?>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-</div>
 </div>
 
 <!-- ========================================================================= -->
