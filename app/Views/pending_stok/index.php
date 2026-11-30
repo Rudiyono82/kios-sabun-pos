@@ -158,7 +158,7 @@
 
     <!-- Data Table Card -->
     <div class="card border-0 shadow-sm rounded-3">
-        <div class="card-body p-0">
+        <div class="card-body p-3">
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" id="table-pending-stok">
                     <thead class="table-light border-bottom text-uppercase fs-7 text-secondary">
@@ -460,11 +460,41 @@
         </div>
     </div>
 </div>
+<?php endif; ?>
 
 <script>
 $(document).ready(function() {
-    // 1. Admin Setujui Langsung
-    $('.btn-approve-direct').on('click', function() {
+    // 1. Inisialisasi DataTables Pagination & Pencarian Tabel
+    if ($.fn.DataTable) {
+        $('#table-pending-stok').DataTable({
+            language: {
+                search: "Filter Data:",
+                searchPlaceholder: "Ketik untuk filter cepat...",
+                lengthMenu: "Tampilkan _MENU_ data",
+                info: "Menampilkan _START_ - _END_ dari _TOTAL_ data",
+                infoEmpty: "Menampilkan 0 data",
+                infoFiltered: "(difilter dari _MAX_ total data)",
+                paginate: { first: "«", last: "»", next: "›", previous: "‹" },
+                emptyTable: "Tidak ada data pending update stok barang yang cocok."
+            },
+            pageLength: 25,
+            lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "Semua"]],
+            order: [], // Pertahankan urutan dari server (ID DESC)
+            columnDefs: [
+                { orderable: false, targets: [0, 10] } // Kolom No dan Aksi tidak dapat di-sort
+            ],
+            dom: "<'row mb-3 align-items-center'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6 text-md-end'f>>" +
+                 "<'row'<'col-12'tr>>" +
+                 "<'row mt-3 align-items-center'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7 text-md-end'p>>"
+        });
+    }
+
+    // Modal Edit Admin (Jika ada)
+    const modalEditEl = document.getElementById('modalEditPendingHarga');
+    const modalEdit = modalEditEl ? new bootstrap.Modal(modalEditEl) : null;
+
+    // 2. Event Delegation: Admin Setujui Langsung (Berfungsi di Semua Halaman Pagination)
+    $(document).on('click', '.btn-approve-direct', function() {
         const id = $(this).data('id');
         const nama = $(this).data('nama');
 
@@ -503,10 +533,9 @@ $(document).ready(function() {
         });
     });
 
-    // 2. Buka Modal Edit & Setujui
-    const modalEdit = new bootstrap.Modal(document.getElementById('modalEditPendingHarga'));
-
-    $('.btn-open-modal-edit').on('click', function() {
+    // 3. Event Delegation: Buka Modal Edit & Setujui
+    $(document).on('click', '.btn-open-modal-edit', function() {
+        if (!modalEdit) return;
         const d = $(this).data();
         $('#edit-pending-id').val(d.id);
         $('#edit-display-nama').text(d.nama);
@@ -528,7 +557,7 @@ $(document).ready(function() {
         modalEdit.show();
     });
 
-    // 3. Simpan Revisi Harga & Setujui (Status: Setuju dengan Perubahan)
+    // 4. Simpan Revisi Harga & Setujui (Status: Setuju dengan Perubahan)
     $('#form-edit-pending-harga').on('submit', function(e) {
         e.preventDefault();
         const id = $('#edit-pending-id').val();
@@ -543,7 +572,7 @@ $(document).ready(function() {
             success: function(resp) {
                 $('#global-save-loading').fadeOut(150);
                 if (resp.status === 'success') {
-                    modalEdit.hide();
+                    if (modalEdit) modalEdit.hide();
                     Swal.fire({
                         title: 'Disetujui dengan Perubahan!',
                         text: resp.message,
@@ -562,8 +591,8 @@ $(document).ready(function() {
         });
     });
 
-    // 4. Batalkan Antrean Pending
-    $('.btn-reject').on('click', function() {
+    // 5. Event Delegation: Batalkan Antrean Pending
+    $(document).on('click', '.btn-reject', function() {
         const id = $(this).data('id');
         const nama = $(this).data('nama');
 
@@ -603,7 +632,6 @@ $(document).ready(function() {
     });
 });
 </script>
-<?php endif; ?>
 
 <style>
 .hover-card {
@@ -615,6 +643,15 @@ $(document).ready(function() {
 }
 .fs-7 { font-size: 0.82rem; }
 .fs-8 { font-size: 0.75rem; }
+
+#table-pending-stok thead th {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 10 !important;
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
+    color: #ffffff !important;
+    border-bottom: 2px solid #0284c7 !important;
+}
 </style>
 <?= $this->endSection() ?>
 
