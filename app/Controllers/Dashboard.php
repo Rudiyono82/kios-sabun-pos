@@ -27,14 +27,23 @@ class Dashboard extends BaseController
         $topMember = $memberModel->getTopMember(5);
         $ringkasanKas = $keuanganModel->getRingkasanHariIni($cabangFilter);
 
-        // Ambil data antrean pending stok (status: Belum Setuju & masih aktif eksekusi)
+        // Ambil data antrean pending stok aktif (status_eksekusi = 1: Belum Setuju & Setuju Menunggu Stok Habis)
         $pendingModel = new \App\Models\BarangPendingStokModel();
-        $pendingStok = $pendingModel->select('barang_pending_stok.*, barang.satuan')
+        $pendingStok = $pendingModel->select('barang_pending_stok.*, barang.stok as stok_master_saat_ini, barang.satuan')
             ->join('barang', 'barang.id_barang = barang_pending_stok.id_barang', 'left')
             ->where('barang_pending_stok.status_eksekusi', 1)
-            ->where('barang_pending_stok.status_persetujuan', 'Belum Setuju')
             ->orderBy('barang_pending_stok.id', 'DESC')
             ->findAll(100);
+
+        $countPendingBelumSetuju = 0;
+        $countPendingSetuju = 0;
+        foreach ($pendingStok as $ps) {
+            if (($ps['status_persetujuan'] ?? '') === 'Belum Setuju') {
+                $countPendingBelumSetuju++;
+            } else {
+                $countPendingSetuju++;
+            }
+        }
 
         // Data total master
         $totalBarang = $barangModel->countAllResults();
@@ -56,6 +65,8 @@ class Dashboard extends BaseController
             'topProduk' => $topProduk,
             'stokMenipis' => $stokMenipis,
             'pendingStok' => $pendingStok,
+            'countPendingBelumSetuju' => $countPendingBelumSetuju,
+            'countPendingSetuju' => $countPendingSetuju,
             'topMember' => $topMember,
             'kas' => $ringkasanKas,
             'totalBarang' => $totalBarang,
