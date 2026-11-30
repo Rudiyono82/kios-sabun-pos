@@ -1313,9 +1313,14 @@
         const hrgA = parseFloat(currentQtyItem.hrg_paket_a) || 0;
         const qtyB = parseFloat(currentQtyItem.qty_paket_b) || 0;
         const hrgB = parseFloat(currentQtyItem.hrg_paket_b) || 0;
+        const qtyC = parseFloat(currentQtyItem.qty_paket_c) || 0;
+        const hrgC = parseFloat(currentQtyItem.hrg_paket_c) || 0;
 
         let tierText = '';
-        if (qtyB > 0 && hrgB > 0 && qty >= qtyB) {
+        if (qtyC > 0 && hrgC > 0 && qty >= qtyC) {
+            hargaPakai = hrgC;
+            tierText = `Harga Grosir Paket C Aktif (>= ${qtyC} ${currentQtyItem.satuan}): Rp ${new Intl.NumberFormat('id-ID').format(hrgC)}/unit`;
+        } else if (qtyB > 0 && hrgB > 0 && qty >= qtyB) {
             hargaPakai = hrgB;
             tierText = `Harga Grosir Paket B Aktif (>= ${qtyB} ${currentQtyItem.satuan}): Rp ${new Intl.NumberFormat('id-ID').format(hrgB)}/unit`;
         } else if (qtyA > 0 && hrgA > 0 && qty >= qtyA) {
@@ -1397,6 +1402,8 @@
                 hrg_paket_a: parseFloat(item.hrg_paket_a) || 0,
                 qty_paket_b: parseFloat(item.qty_paket_b) || 0,
                 hrg_paket_b: parseFloat(item.hrg_paket_b) || 0,
+                qty_paket_c: parseFloat(item.qty_paket_c) || 0,
+                hrg_paket_c: parseFloat(item.hrg_paket_c) || 0,
                 satuan: item.satuan,
                 stok: parseFloat(item.stok_cabang !== undefined ? item.stok_cabang : item.stok),
                 gambar: item.gambar || '',
@@ -1407,11 +1414,13 @@
         renderCart();
     }
 
-    // Hitung diskon harga grosir bertingkat (Paket A & Paket B)
+    // Hitung diskon harga grosir bertingkat (Paket A, Paket B, & Paket C)
     function applyTieredPricing() {
         cart.forEach(item => {
             let hargaPakai = item.harga_normal;
-            if (item.qty_paket_b > 0 && item.hrg_paket_b > 0 && item.qty >= item.qty_paket_b) {
+            if (item.qty_paket_c > 0 && item.hrg_paket_c > 0 && item.qty >= item.qty_paket_c) {
+                hargaPakai = item.hrg_paket_c;
+            } else if (item.qty_paket_b > 0 && item.hrg_paket_b > 0 && item.qty >= item.qty_paket_b) {
                 hargaPakai = item.hrg_paket_b;
             } else if (item.qty_paket_a > 0 && item.hrg_paket_a > 0 && item.qty >= item.qty_paket_a) {
                 hargaPakai = item.hrg_paket_a;
@@ -1441,13 +1450,26 @@
         cart.forEach((item, idx) => {
             const subtotal = item.qty * item.harga_jual;
             const stokBadge = (item.stok !== null && item.stok !== undefined && !isNaN(item.stok)) ? ` &bull; Stok: ${item.stok}` : '';
+            
+            let tierBadge = '';
+            if (item.qty_paket_c > 0 && item.hrg_paket_c > 0 && item.qty >= item.qty_paket_c) {
+                tierBadge = `<span class="badge bg-warning-subtle text-dark border border-warning-subtle ms-1" style="font-size:0.65rem;">Paket C (≥${item.qty_paket_c})</span>`;
+            } else if (item.qty_paket_b > 0 && item.hrg_paket_b > 0 && item.qty >= item.qty_paket_b) {
+                tierBadge = `<span class="badge bg-success-subtle text-success border border-success-subtle ms-1" style="font-size:0.65rem;">Paket B (≥${item.qty_paket_b})</span>`;
+            } else if (item.qty_paket_a > 0 && item.hrg_paket_a > 0 && item.qty >= item.qty_paket_a) {
+                tierBadge = `<span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1" style="font-size:0.65rem;">Paket A (≥${item.qty_paket_a})</span>`;
+            }
+
             const tr = $(`
                 <tr>
                     <td>
-                        <div class="fw-semibold text-dark">${item.nama_barang}</div>
+                        <div class="fw-semibold text-dark">${item.nama_barang} ${tierBadge}</div>
                         <small class="text-muted">${item.id_barang}${stokBadge}</small>
                     </td>
-                    <td class="text-end fw-semibold">Rp ${new Intl.NumberFormat('id-ID').format(item.harga_jual)}</td>
+                    <td class="text-end fw-semibold">
+                        ${item.harga_jual < item.harga_normal ? `<small class="text-muted text-decoration-line-through d-block" style="font-size: 0.72rem;">Rp ${new Intl.NumberFormat('id-ID').format(item.harga_normal)}</small>` : ''}
+                        Rp ${new Intl.NumberFormat('id-ID').format(item.harga_jual)}
+                    </td>
                     <td class="text-center">
                         <div class="input-group input-group-sm justify-content-center" style="width: 105px; margin: auto;">
                             <button class="btn btn-outline-secondary btn-minus" type="button"><i class="bi bi-dash"></i></button>
