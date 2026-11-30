@@ -80,6 +80,7 @@ class Pembelian extends BaseController
             'suppliers' => $db->table('supplier')->orderBy('nama_supplier', 'ASC')->get()->getResultArray(),
             // Hanya barang yang sudah disetujui (bukan Pending) yang dapat dibeli dari supplier
             'barangs' => $db->table('barang')->where('status !=', 'Pending')->orderBy('nama_barang', 'ASC')->get()->getResultArray(),
+            'isAdmin' => (strtolower((string)session()->get('role')) === 'admin'),
         ];
 
         return view('pembelian/tambah', $data);
@@ -141,9 +142,16 @@ class Pembelian extends BaseController
             }
 
             $qty = (float) $item['qty'];
-            // Harga beli item yang diinput pada keranjang
-            $hargaBeliInput = isset($item['harga_beli']) ? (float)$item['harga_beli'] : (float)$barang['harga_beli'];
             $hargaBeliMaster = (float) $barang['harga_beli'];
+            $isKasir = ($userRole === 'kasir');
+
+            // SOP GEMINI.md: Untuk Kasir, harga_beli MURNI LOOKUP OTOMATIS (READ-ONLY) dari Master Barang
+            // Kasir DILARANG KERAS menginput atau mengubah harga beli di Form Transaksi Pembelian atau Retur
+            if ($isKasir) {
+                $hargaBeliInput = $hargaBeliMaster;
+            } else {
+                $hargaBeliInput = isset($item['harga_beli']) ? (float)$item['harga_beli'] : $hargaBeliMaster;
+            }
             
             $subtotal = $qty * $hargaBeliInput;
             $totalBiaya += $subtotal;
@@ -176,25 +184,29 @@ class Pembelian extends BaseController
                 'keterangan' => 'Pembelian Nota ' . $noBeli . ' dari ' . ($json['nama_supplier'] ?? 'Supplier')
             ];
 
-            // SOP MULTI-TIER (OPSI 3): Cek apakah harga beli, harga jual, atau paket grosir diubah kasir
-            $inputHargaJual = isset($item['harga_jual']) && (float)$item['harga_jual'] > 0 ? (float)$item['harga_jual'] : (float)$barang['harga_jual'];
-            $inputQtyA = isset($item['qty_paket_a']) ? (int)$item['qty_paket_a'] : (int)($barang['qty_paket_a'] ?? 0);
-            $inputHrgA = isset($item['harga_paket_a']) ? (float)$item['harga_paket_a'] : (float)($barang['hrg_paket_a'] ?? 0);
-            $inputQtyB = isset($item['qty_paket_b']) ? (int)$item['qty_paket_b'] : (int)($barang['qty_paket_b'] ?? 0);
-            $inputHrgB = isset($item['harga_paket_b']) ? (float)$item['harga_paket_b'] : (float)($barang['hrg_paket_b'] ?? 0);
-            $inputQtyC = isset($item['qty_paket_c']) ? (int)$item['qty_paket_c'] : (int)($barang['qty_paket_c'] ?? 0);
-            $inputHrgC = isset($item['harga_paket_c']) ? (float)$item['harga_paket_c'] : (float)($barang['hrg_paket_c'] ?? 0);
+            // SOP MULTI-TIER (OPSI 3): Cek apakah harga beli, harga jual, atau paket grosir diubah (HANYA BERLAKU UNTUK ADMIN)
+            if (!$isKasir) {
+                $inputHargaJual = isset($item['harga_jual']) && (float)$item['harga_jual'] > 0 ? (float)$item['harga_jual'] : (float)$barang['harga_jual'];
+                $inputQtyA = isset($item['qty_paket_a']) ? (int)$item['qty_paket_a'] : (int)($barang['qty_paket_a'] ?? 0);
+                $inputHrgA = isset($item['harga_paket_a']) ? (float)$item['harga_paket_a'] : (float)($barang['hrg_paket_a'] ?? 0);
+                $inputQtyB = isset($item['qty_paket_b']) ? (int)$item['qty_paket_b'] : (int)($barang['qty_paket_b'] ?? 0);
+                $inputHrgB = isset($item['harga_paket_b']) ? (float)$item['harga_paket_b'] : (float)($barang['hrg_paket_b'] ?? 0);
+                $inputQtyC = isset($item['qty_paket_c']) ? (int)$item['qty_paket_c'] : (int)($barang['qty_paket_c'] ?? 0);
+                $inputHrgC = isset($item['harga_paket_c']) ? (float)$item['harga_paket_c'] : (float)($barang['hrg_paket_c'] ?? 0);
 
-            $isPriceChanged = (
-                ($hargaBeliInput > 0 && abs($hargaBeliInput - $hargaBeliMaster) > 0.01) ||
-                abs($inputHargaJual - (float)$barang['harga_jual']) > 0.01 ||
-                abs($inputHrgA - (float)($barang['hrg_paket_a'] ?? 0)) > 0.01 ||
-                abs($inputHrgB - (float)($barang['hrg_paket_b'] ?? 0)) > 0.01 ||
-                abs($inputHrgC - (float)($barang['hrg_paket_c'] ?? 0)) > 0.01 ||
-                $inputQtyA !== (int)($barang['qty_paket_a'] ?? 0) ||
-                $inputQtyB !== (int)($barang['qty_paket_b'] ?? 0) ||
-                $inputQtyC !== (int)($barang['qty_paket_c'] ?? 0)
-            );
+                $isPriceChanged = (
+                    ($hargaBeliInput > 0 && abs($hargaBeliInput - $hargaBeliMaster) > 0.01) ||
+                    abs($inputHargaJual - (float)$barang['harga_jual']) > 0.01 ||
+                    abs($inputHrgA - (float)($barang['hrg_paket_a'] ?? 0)) > 0.01 ||
+                    abs($inputHrgB - (float)($barang['hrg_paket_b'] ?? 0)) > 0.01 ||
+                    abs($inputHrgC - (float)($barang['hrg_paket_c'] ?? 0)) > 0.01 ||
+                    $inputQtyA !== (int)($barang['qty_paket_a'] ?? 0) ||
+                    $inputQtyB !== (int)($barang['qty_paket_b'] ?? 0) ||
+                    $inputQtyC !== (int)($barang['qty_paket_c'] ?? 0)
+                );
+            } else {
+                $isPriceChanged = false;
+            }
 
             if ($isPriceChanged) {
                 // Semua input harga baru dari restock masuk antrean pending 'Belum Setuju' untuk diapprove owner
