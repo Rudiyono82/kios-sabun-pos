@@ -139,15 +139,14 @@
                 <!-- 3. Harga Beli Modal -->
                 <div class="col-6 col-md-3">
                     <label class="form-label small fw-bold mb-1 text-truncate" style="height: 22px; line-height: 22px;">
-                        Harga Modal / Beli <?= !$isAdmin ? '<i class="bi bi-lock-fill text-muted ms-1" title="Terkunci dari Master Barang (Read-Only untuk Kasir)"></i>' : '' ?>
+                        Harga Modal / Beli
                     </label>
                     <div class="input-group restock-ctrl">
                         <span class="input-group-text bg-light text-muted fw-bold py-0 px-2 restock-ctrl" style="font-size: 0.75rem;">Rp</span>
                         <input type="text" inputmode="numeric" id="input-harga-beli" 
-                            class="form-control text-end fw-bold input-currency restock-ctrl <?= !$isAdmin ? 'bg-secondary-subtle text-muted' : '' ?>" 
+                            class="form-control text-end fw-bold input-currency restock-ctrl" 
                             placeholder="0" 
-                            <?= !$isAdmin ? 'readonly tabindex="-1"' : '' ?>
-                            title="<?= !$isAdmin ? 'Harga modal terkunci otomatis dari Master Barang (Read-Only untuk Kasir)' : 'Harga modal dapat disesuaikan oleh Admin jika ada perubahan harga dari supplier' ?>">
+                            title="Input harga modal baru sesuai nota fisik supplier jika ada kenaikan/perubahan harga">
                     </div>
                 </div>
 
@@ -160,12 +159,11 @@
                 </div>
             </div>
 
-            <?php if ($isAdmin): ?>
-            <!-- Panel Opsi 3: Penyesuaian Harga Jual & Paket Grosir Baru (Khusus Admin / Owner) -->
+            <!-- Panel Opsi 3: Penyesuaian Harga Jual & Paket Grosir Baru (Jika Ada Perubahan dari Supplier) -->
             <div class="mt-2 border rounded-3 p-2 bg-light-subtle" id="panel-penyesuaian-harga" style="display: none;">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <span class="small fw-bold text-primary" style="font-size: 0.75rem;">
-                        <i class="bi bi-tags-fill me-1"></i>Penyesuaian Harga Jual & Paket Grosir Baru (Jika Ada Perubahan)
+                        <i class="bi bi-tags-fill me-1"></i>Penyesuaian Harga Jual &amp; Paket Grosir Baru (Jika Ada Perubahan)
                     </span>
                     <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-0 px-1" style="font-size: 0.65rem;">
                         <i class="bi bi-shield-check me-1"></i>Opsi 3: Pending Approval Owner
@@ -210,14 +208,13 @@
                 </div>
                 <div class="d-flex justify-content-between align-items-center mt-1">
                     <small class="text-muted" style="font-size: 0.68rem;">
-                        <i class="bi bi-info-circle me-1"></i>Penyesuaian harga baru dari nota supplier.
+                        <i class="bi bi-info-circle me-1"></i>Kasir menginput harga baru dari nota fisik supplier. Perubahan otomatis masuk antrean Pending Approval Owner.
                     </small>
                     <div id="badge-harga-berubah-status" class="small fw-semibold text-secondary" style="font-size: 0.68rem;">
                         (Harga Sesuai Master)
                     </div>
                 </div>
             </div>
-            <?php endif; ?>
 
             <!-- Baris Keterangan & Status (Di Bawah Input agar Seluruh Box Sejajar) -->
             <div class="row mt-1 g-1 align-items-center">
@@ -448,10 +445,8 @@
                 $('#input-qty-c').val(qtyC > 0 ? qtyC : '');
                 $('#input-hrg-c').val(hrgC > 0 ? formatRupiah(hrgC) : '');
 
-                if (isAdmin) {
-                    $('#panel-penyesuaian-harga').slideDown(150);
-                    checkPriceDifferenceBadge();
-                }
+                $('#panel-penyesuaian-harga').slideDown(150);
+                checkPriceDifferenceBadge();
                 $('#input-qty-beli').focus().select();
             } else {
                 $('#input-harga-beli').val('');
@@ -462,9 +457,7 @@
                 $('#input-hrg-b').val('');
                 $('#input-qty-c').val('');
                 $('#input-hrg-c').val('');
-                if (isAdmin) {
-                    $('#panel-penyesuaian-harga').slideUp(150);
-                }
+                $('#panel-penyesuaian-harga').slideUp(150);
             }
         }
 
@@ -568,16 +561,16 @@
             const masterQtyC = parseInt($opt.data('qtypaketc'), 10) || 0;
             const masterHrgC = parseFloat($opt.data('hrgpaketc')) || 0;
 
-            const hargaBeli = !isAdmin ? masterBeli : (unformatRupiah($('#input-harga-beli').val()) || masterBeli);
-            const inputJual = !isAdmin ? masterJual : (unformatRupiah($('#input-harga-jual').val()) || masterJual);
-            const inputQtyA = !isAdmin ? masterQtyA : (parseInt($('#input-qty-a').val(), 10) || 0);
-            const inputHrgA = !isAdmin ? masterHrgA : (unformatRupiah($('#input-hrg-a').val()) || 0);
-            const inputQtyB = !isAdmin ? masterQtyB : (parseInt($('#input-qty-b').val(), 10) || 0);
-            const inputHrgB = !isAdmin ? masterHrgB : (unformatRupiah($('#input-hrg-b').val()) || 0);
-            const inputQtyC = !isAdmin ? masterQtyC : (parseInt($('#input-qty-c').val(), 10) || 0);
-            const inputHrgC = !isAdmin ? masterHrgC : (unformatRupiah($('#input-hrg-c').val()) || 0);
+            const hargaBeli = unformatRupiah($('#input-harga-beli').val()) || masterBeli;
+            const inputJual = unformatRupiah($('#input-harga-jual').val()) || masterJual;
+            const inputQtyA = parseInt($('#input-qty-a').val(), 10) || 0;
+            const inputHrgA = unformatRupiah($('#input-hrg-a').val()) || 0;
+            const inputQtyB = parseInt($('#input-qty-b').val(), 10) || 0;
+            const inputHrgB = unformatRupiah($('#input-hrg-b').val()) || 0;
+            const inputQtyC = parseInt($('#input-qty-c').val(), 10) || 0;
+            const inputHrgC = unformatRupiah($('#input-hrg-c').val()) || 0;
 
-            const isPriceChanged = isAdmin ? (
+            const isPriceChanged = (
                 Math.abs(hargaBeli - masterBeli) > 0.01 ||
                 Math.abs(inputJual - masterJual) > 0.01 ||
                 Math.abs(inputHrgA - masterHrgA) > 0.01 ||
@@ -586,7 +579,7 @@
                 inputQtyA !== masterQtyA ||
                 inputQtyB !== masterQtyB ||
                 inputQtyC !== masterQtyC
-            ) : false;
+            );
 
             // Cek apakah item sudah ada di keranjang
             const existing = keranjangBeli.find(x => x.id_barang === idBarang);
