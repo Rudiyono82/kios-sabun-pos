@@ -4,20 +4,36 @@
 
 <style>
 /* Freeze Table Header untuk Data Barang Akan & Sudah Habis (Perlu Restock) */
+.table-responsive-kritis {
+    max-height: 440px;
+    overflow-y: auto !important;
+    overflow-x: auto !important;
+    position: relative;
+    border-radius: 8px;
+}
+
 #table-stok-menipis {
     border-collapse: separate !important;
     border-spacing: 0 !important;
+    overflow: visible !important;
 }
 
-#table-stok-menipis thead th {
+#table-stok-menipis thead {
     position: sticky !important;
     top: 0 !important;
-    z-index: 10 !important;
-    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
+    z-index: 25 !important;
+}
+
+#table-stok-menipis thead tr th {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 25 !important;
+    background: #0f172a !important;
+    background-color: #0f172a !important;
     color: #ffffff !important;
     border-bottom: 2px solid #0284c7 !important;
     border-top: none !important;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25) !important;
+    box-shadow: inset 0 -2px 0 #0284c7, 0 3px 6px rgba(0, 0, 0, 0.25) !important;
 }
 </style>
 
@@ -284,9 +300,9 @@
             </div>
 
             <!-- Tabel Data -->
-            <div class="table-responsive rounded-3 border" style="max-height: 420px; overflow-y: auto;">
+            <div class="table-responsive rounded-3 border table-responsive-kritis" style="max-height: 440px; overflow-y: auto;">
                 <table class="table table-hover align-middle mb-0" id="table-stok-menipis" style="font-size: 0.85rem;">
-                    <thead class="table-light sticky-top small text-uppercase fw-bold" style="z-index: 2;">
+                    <thead class="table-dark sticky-top small text-uppercase fw-bold" style="position: sticky; top: 0; z-index: 25;">
                         <tr>
                             <th style="width: 50px;" class="text-center">No</th>
                             <th style="width: 55px;" class="text-center">Foto</th>

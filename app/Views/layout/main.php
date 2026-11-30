@@ -499,7 +499,6 @@
             border-collapse: separate;
             border-spacing: 0;
             border-radius: 10px;
-            overflow: hidden;
             border: 1px solid #e2e8f0;
         }
 
