@@ -1086,7 +1086,11 @@
             $isMasterActive = (!str_contains($uri, 'laporan') && (str_contains($uri, 'barang') || str_contains($uri, 'kategori') || str_contains($uri, 'satuan') || str_contains($uri, 'supplier') || str_contains($uri, 'member') || str_contains($uri, 'barcode')));
             $isTransaksiActive = (!str_contains($uri, 'laporan') && (str_contains($uri, 'pos') || str_contains($uri, 'penjualan') || str_contains($uri, 'pembelian') || str_contains($uri, 'pending-stok') || str_contains($uri, 'retur') || str_contains($uri, 'produksi') || str_contains($uri, 'keuangan') || str_contains($uri, 'stok-opname') || str_contains($uri, 'transfer-stok')));
             $isLaporanActive = (str_contains($uri, 'laporan') || str_contains($uri, 'owner'));
-            $isConfigActive = (str_contains($uri, 'karyawan') || str_contains($uri, 'cabang') || str_contains($uri, 'profile') || str_contains($uri, 'audit-trail') || str_contains($uri, 'live-kasir') || str_contains($uri, 'monitoring-kasir'));
+            $isConfigActive = (str_contains($uri, 'karyawan') || str_contains($uri, 'cabang') || str_contains($uri, 'profile') || str_contains($uri, 'audit-trail') || str_contains($uri, 'system-errors') || str_contains($uri, 'live-kasir') || str_contains($uri, 'monitoring-kasir'));
+            $countErrorBaru = 0;
+            if (session()->get('role') === 'admin') {
+                $countErrorBaru = (new \App\Models\SystemErrorModel())->countBaru();
+            }
         ?>
 
         <div class="sidebar-menu-wrapper">
@@ -1350,6 +1354,19 @@
                                 <a href="<?= base_url('audit-trail') ?>" class="nav-link <?= str_contains($uri, 'audit-trail') ? 'active' : '' ?>">
                                     <i class="bi bi-shield-check text-success"></i>
                                     <span>Audit Trail & Jejak Aktivitas</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="<?= base_url('system-errors') ?>" class="nav-link <?= str_contains($uri, 'system-errors') ? 'active' : '' ?> d-flex align-items-center justify-content-between">
+                                    <div>
+                                        <i class="bi bi-bug-fill text-danger"></i>
+                                        <span>Monitoring Error Sistem</span>
+                                    </div>
+                                    <?php if ($countErrorBaru > 0): ?>
+                                        <span class="badge bg-danger text-white rounded-pill px-2 py-0" style="font-size: 0.68rem;">
+                                            <?= (int)$countErrorBaru ?>
+                                        </span>
+                                    <?php endif; ?>
                                 </a>
                             </li>
                             <?php endif; ?>

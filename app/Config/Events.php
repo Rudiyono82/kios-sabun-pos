@@ -53,3 +53,16 @@ Events::on('pre_system', static function (): void {
         }
     }
 });
+
+// Tangkap seluruh query SQL yang gagal (termasuk di dalam transaksi database) dan flush saat request selesai
+if (ENVIRONMENT !== 'testing') {
+    Events::on('DBQuery', static function (\CodeIgniter\Database\Query $query): void {
+        if ($query->hasError()) {
+            \App\Models\SystemErrorModel::captureDbQueryError($query);
+        }
+    });
+
+    Events::on('post_system', static function (): void {
+        \App\Models\SystemErrorModel::flush();
+    });
+}

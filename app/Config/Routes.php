@@ -97,6 +97,13 @@ $routes->group('transfer-stok', ['filter' => 'auth'], function($routes) {
 // Audit Trail & Jejak Aktivitas Keamanan
 $routes->get('audit-trail', 'AuditTrail::index', ['filter' => 'admin']);
 
+// Monitoring Error Backend (Eksklusif Admin)
+$routes->group('system-errors', ['filter' => 'admin'], function($routes) {
+    $routes->get('/', 'SystemErrors::index');
+    $routes->post('update-status/(:num)', 'SystemErrors::updateStatus/$1');
+    $routes->post('clear-resolved', 'SystemErrors::clearResolved');
+});
+
 // Pembelian / Restock
 $routes->group('pembelian', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'Pembelian::index');

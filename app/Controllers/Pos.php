@@ -469,6 +469,7 @@ class Pos extends BaseController
                                 }
                             } catch (\Throwable $promEx) {
                                 log_message('error', 'Auto promote failed for ' . $item['id_barang'] . ': ' . $promEx->getMessage());
+                                \App\Models\SystemErrorModel::captureException($promEx, 500, 'POS');
                             }
                         } else {
                             // Status BELUM disetujui Admin:
@@ -653,6 +654,7 @@ class Pos extends BaseController
             $db->transComplete();
 
             if ($db->transStatus() === false) {
+                \App\Models\SystemErrorModel::capture('ERROR', 'CONTROLLER', 'POS', 'Transaksi penjualan POS gagal disimpan dan di-rollback oleh database.', ['payload' => $json]);
                 return $this->response->setStatusCode(500)->setJSON([
                     'status' => 'error',
                     'message' => 'Gagal memproses transaksi penjualan!'
