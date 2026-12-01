@@ -489,8 +489,8 @@ foreach ($targetDatabases as $sqlitePath) {
             total_selisih_plus, total_selisih_minus, total_nilai_selisih,
             status, keterangan, created_at
         ) VALUES (
-            'NOSTO2611', '2026-11-30 21:06:30', 'ADMIN', 'Admin / Kasir Toko',
-            517, 0, 0, 0, 'Selesai', 'STOK OPNAME PER TANGGAL 30/11/2026', '2026-11-30 21:06:30'
+            'NOSTO2611', '2026-11-02 14:55:56', 'ADMIN', 'Admin / Kasir Toko',
+            517, 0, 0, 0, 'Selesai', 'STOK OPNAME PER TANGGAL 02/11/2026', '2026-11-02 14:55:56'
         )");
         $stmtInsSto->execute();
         $stoId = $db->lastInsertId();

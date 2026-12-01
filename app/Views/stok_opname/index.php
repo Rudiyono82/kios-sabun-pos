@@ -91,7 +91,7 @@
                             <td>
                                 <strong class="font-monospace text-primary"><?= esc($s['no_sto']) ?></strong>
                             </td>
-                            <td class="small text-muted"><?= date('d/m/Y H:i', strtotime($s['tanggal'])) ?></td>
+                            <td class="small text-muted" data-order="<?= esc($s['tanggal']) ?>"><?= date('d/m/Y H:i', strtotime($s['tanggal'])) ?></td>
                             <td>
                                 <strong class="text-dark d-block"><?= esc($s['nama_petugas']) ?></strong>
                                 <small class="text-muted font-monospace"><?= esc($s['kode_user'] ?? 'KASIR') ?></small>

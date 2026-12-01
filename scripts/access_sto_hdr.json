@@ -1,0 +1,666 @@
+﻿[
+    {
+        "ID":  1,
+        "NO_STO":  "NOSTO1901",
+        "TGL_STO_START":  "2019-01-25 00:00:00",
+        "TGL_STO_END":  "2019-01-31 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 25/01/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  2,
+        "NO_STO":  "NOSTO1902",
+        "TGL_STO_START":  "2019-02-28 00:00:00",
+        "TGL_STO_END":  "2019-02-28 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 28/02/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  3,
+        "NO_STO":  "NOSTO1903",
+        "TGL_STO_START":  "2019-03-31 00:00:00",
+        "TGL_STO_END":  "2019-03-31 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 31/03/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  4,
+        "NO_STO":  "NOSTO1904",
+        "TGL_STO_START":  "2019-04-30 00:00:00",
+        "TGL_STO_END":  "2019-04-30 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 30/04/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  5,
+        "NO_STO":  "NOSTO1905",
+        "TGL_STO_START":  "2019-05-31 00:00:00",
+        "TGL_STO_END":  "2019-05-31 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 31/05/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  6,
+        "NO_STO":  "NOSTO1906",
+        "TGL_STO_START":  "2019-06-30 00:00:00",
+        "TGL_STO_END":  "2019-06-30 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 30/06/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  7,
+        "NO_STO":  "NOSTO1907",
+        "TGL_STO_START":  "2019-07-31 00:00:00",
+        "TGL_STO_END":  "2019-07-31 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 31/07/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  8,
+        "NO_STO":  "NOSTO1908",
+        "TGL_STO_START":  "2019-08-31 00:00:00",
+        "TGL_STO_END":  "2019-08-31 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 31/08/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  9,
+        "NO_STO":  "NOSTO1909",
+        "TGL_STO_START":  "2019-09-30 00:00:00",
+        "TGL_STO_END":  "2019-09-30 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 30/09/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  10,
+        "NO_STO":  "NOSTO1910",
+        "TGL_STO_START":  "2019-10-31 00:00:00",
+        "TGL_STO_END":  "2019-10-31 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 31/10/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  11,
+        "NO_STO":  "NOSTO1911",
+        "TGL_STO_START":  "2019-11-30 00:00:00",
+        "TGL_STO_END":  "2019-11-30 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 30/11/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  12,
+        "NO_STO":  "NOSTO1912",
+        "TGL_STO_START":  "2019-12-31 00:00:00",
+        "TGL_STO_END":  "2019-12-31 00:00:00",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 31/12/2019",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  13,
+        "NO_STO":  "NOSTO2102",
+        "TGL_STO_START":  "2021-02-14 19:41:01",
+        "TGL_STO_END":  "2021-02-26 08:51:19",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 14/02/2021",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  14,
+        "NO_STO":  "NOSTO2103",
+        "TGL_STO_START":  "2021-03-04 19:31:34",
+        "TGL_STO_END":  "2021-03-30 18:02:33",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 04/03/2021",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  15,
+        "NO_STO":  "NOSTO2104",
+        "TGL_STO_START":  "2021-04-04 19:47:37",
+        "TGL_STO_END":  "2021-04-29 16:54:34",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 04/04/2021",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  16,
+        "NO_STO":  "NOSTO2105",
+        "TGL_STO_START":  "2021-05-08 12:10:35",
+        "TGL_STO_END":  "2021-05-28 20:31:01",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 08/05/2021",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  17,
+        "NO_STO":  "NOSTO2106",
+        "TGL_STO_START":  "2021-06-02 20:52:48",
+        "TGL_STO_END":  "2021-06-28 10:05:57",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/06/2021",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  18,
+        "NO_STO":  "NOSTO2107",
+        "TGL_STO_START":  "2021-07-05 11:55:21",
+        "TGL_STO_END":  "2021-07-25 15:54:45",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 05/07/2021",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  19,
+        "NO_STO":  "NOSTO2108",
+        "TGL_STO_START":  "2021-08-14 16:16:42",
+        "TGL_STO_END":  "2021-08-24 15:18:43",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 14/08/2021",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  20,
+        "NO_STO":  "NOSTO2110",
+        "TGL_STO_START":  "2021-10-12 09:22:22",
+        "TGL_STO_END":  "2021-10-21 16:18:37",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 12/10/2021",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  21,
+        "NO_STO":  "NOSTO2111",
+        "TGL_STO_START":  "2021-11-03 13:41:56",
+        "TGL_STO_END":  "2021-11-24 21:05:29",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 03/11/2021",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  22,
+        "NO_STO":  "NOSTO2112",
+        "TGL_STO_START":  "2021-12-01 10:16:18",
+        "TGL_STO_END":  "2021-12-31 20:11:44",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/12/2021",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  23,
+        "NO_STO":  "NOSTO2201",
+        "TGL_STO_START":  "2022-01-03 10:23:35",
+        "TGL_STO_END":  "2022-01-31 20:25:51",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 03/01/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  24,
+        "NO_STO":  "NOSTO2202",
+        "TGL_STO_START":  "2022-02-02 10:28:20",
+        "TGL_STO_END":  "2022-02-28 21:08:15",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/02/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  25,
+        "NO_STO":  "NOSTO2203",
+        "TGL_STO_START":  "2022-03-20 12:03:10",
+        "TGL_STO_END":  "2022-03-28 17:46:22",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 20/03/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  26,
+        "NO_STO":  "NOSTO2204",
+        "TGL_STO_START":  "2022-04-03 15:31:45",
+        "TGL_STO_END":  "2022-04-28 17:36:34",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 03/04/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  27,
+        "NO_STO":  "NOSTO2205",
+        "TGL_STO_START":  "2022-05-16 19:21:02",
+        "TGL_STO_END":  "2022-05-31 21:26:09",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 16/05/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  28,
+        "NO_STO":  "NOSTO2206",
+        "TGL_STO_START":  "2022-06-20 20:01:11",
+        "TGL_STO_END":  "2022-06-30 19:37:56",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 20/06/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  29,
+        "NO_STO":  "NOSTO2207",
+        "TGL_STO_START":  "2022-07-20 08:17:18",
+        "TGL_STO_END":  "2022-07-31 21:17:16",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 20/07/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  30,
+        "NO_STO":  "NOSTO2208",
+        "TGL_STO_START":  "2022-08-02 12:34:57",
+        "TGL_STO_END":  "2022-08-31 13:14:09",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/08/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  31,
+        "NO_STO":  "NOSTO2209",
+        "TGL_STO_START":  "2022-09-23 13:57:27",
+        "TGL_STO_END":  "2022-09-30 19:59:44",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 23/09/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  32,
+        "NO_STO":  "NOSTO2210",
+        "TGL_STO_START":  "2022-10-11 20:50:44",
+        "TGL_STO_END":  "2022-10-31 23:50:17",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 11/10/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  33,
+        "NO_STO":  "NOSTO2211",
+        "TGL_STO_START":  "2022-11-14 12:09:40",
+        "TGL_STO_END":  "2022-11-30 20:49:15",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 14/11/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  34,
+        "NO_STO":  "NOSTO2212",
+        "TGL_STO_START":  "2022-12-28 08:43:35",
+        "TGL_STO_END":  "2022-12-31 21:33:27",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 28/12/2022",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  35,
+        "NO_STO":  "NOSTO2301",
+        "TGL_STO_START":  "2023-01-17 14:15:45",
+        "TGL_STO_END":  "2023-01-31 21:14:17",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 17/01/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  36,
+        "NO_STO":  "NOSTO2302",
+        "TGL_STO_START":  "2023-02-26 21:27:45",
+        "TGL_STO_END":  "2023-02-28 21:22:27",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 26/02/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  37,
+        "NO_STO":  "NOSTO2303",
+        "TGL_STO_START":  "2023-03-27 12:59:36",
+        "TGL_STO_END":  "2023-03-31 20:41:08",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 27/03/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  38,
+        "NO_STO":  "NOSTO2304",
+        "TGL_STO_START":  "2023-04-15 13:06:57",
+        "TGL_STO_END":  "2023-04-17 14:31:27",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 15/04/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  39,
+        "NO_STO":  "NOSTO2305",
+        "TGL_STO_START":  "2023-05-02 10:07:53",
+        "TGL_STO_END":  "2023-05-12 11:15:51",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/05/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  40,
+        "NO_STO":  "NOSTO2306",
+        "TGL_STO_START":  "2023-06-17 10:41:02",
+        "TGL_STO_END":  "2023-06-30 20:59:39",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 17/06/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  41,
+        "NO_STO":  "NOSTO2307",
+        "TGL_STO_START":  "2023-07-30 11:32:43",
+        "TGL_STO_END":  "2023-07-30 14:12:44",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 30/07/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  42,
+        "NO_STO":  "NOSTO2308",
+        "TGL_STO_START":  "2023-08-12 10:47:41",
+        "TGL_STO_END":  "2023-08-31 13:42:32",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 12/08/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  43,
+        "NO_STO":  "NOSTO2309",
+        "TGL_STO_START":  "2023-09-01 10:35:49",
+        "TGL_STO_END":  "2023-09-26 08:15:35",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/09/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  44,
+        "NO_STO":  "NOSTO2310",
+        "TGL_STO_START":  "2023-10-12 07:41:24",
+        "TGL_STO_END":  "2023-10-29 10:18:25",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 12/10/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  45,
+        "NO_STO":  "NOSTO2311",
+        "TGL_STO_START":  "2023-11-01 13:14:22",
+        "TGL_STO_END":  "2023-11-29 15:21:17",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/11/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  46,
+        "NO_STO":  "NOSTO2312",
+        "TGL_STO_START":  "2023-12-05 10:55:58",
+        "TGL_STO_END":  "2023-12-30 17:02:03",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 05/12/2023",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  47,
+        "NO_STO":  "NOSTO2401",
+        "TGL_STO_START":  "2024-01-20 15:17:13",
+        "TGL_STO_END":  "2024-01-31 12:57:26",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 20/01/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  48,
+        "NO_STO":  "NOSTO2402",
+        "TGL_STO_START":  "2024-02-14 19:59:52",
+        "TGL_STO_END":  "2024-02-28 20:47:31",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 14/02/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  49,
+        "NO_STO":  "NOSTO2403",
+        "TGL_STO_START":  "2024-03-20 11:14:47",
+        "TGL_STO_END":  "2024-03-31 10:38:34",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 20/03/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  50,
+        "NO_STO":  "NOSTO2404",
+        "TGL_STO_START":  "2024-04-23 07:54:06",
+        "TGL_STO_END":  "2024-04-28 10:54:24",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 23/04/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  51,
+        "NO_STO":  "NOSTO2405",
+        "TGL_STO_START":  "2024-05-11 11:02:02",
+        "TGL_STO_END":  "2024-05-30 13:07:35",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 11/05/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  52,
+        "NO_STO":  "NOSTO2406",
+        "TGL_STO_START":  "2024-06-02 18:44:57",
+        "TGL_STO_END":  "2024-06-28 08:19:31",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/06/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  53,
+        "NO_STO":  "NOSTO2407",
+        "TGL_STO_START":  "2024-07-01 19:17:22",
+        "TGL_STO_END":  "2024-07-30 09:18:51",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/07/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  54,
+        "NO_STO":  "NOSTO2408",
+        "TGL_STO_START":  "2024-08-02 16:06:00",
+        "TGL_STO_END":  "2024-08-31 15:13:04",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/08/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  55,
+        "NO_STO":  "NOSTO2409",
+        "TGL_STO_START":  "2024-09-03 08:14:23",
+        "TGL_STO_END":  "2024-09-30 11:24:39",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 03/09/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  56,
+        "NO_STO":  "NOSTO2410",
+        "TGL_STO_START":  "2024-10-01 07:29:06",
+        "TGL_STO_END":  "2024-10-31 07:42:29",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/10/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  57,
+        "NO_STO":  "NOSTO2411",
+        "TGL_STO_START":  "2024-11-10 09:37:46",
+        "TGL_STO_END":  "2024-11-29 09:28:44",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 10/11/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  58,
+        "NO_STO":  "NOSTO2411",
+        "TGL_STO_START":  "2024-11-29 13:01:03",
+        "TGL_STO_END":  "2024-11-29 12:56:17",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 29/11/2024",
+        "STATUS":  "Belum Selesai"
+    },
+    {
+        "ID":  59,
+        "NO_STO":  "NOSTO2411",
+        "TGL_STO_START":  "2024-11-29 13:02:34",
+        "TGL_STO_END":  "2024-11-29 13:01:51",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 29/11/2024",
+        "STATUS":  "Belum Selesai"
+    },
+    {
+        "ID":  60,
+        "NO_STO":  "NOSTO2412",
+        "TGL_STO_START":  "2024-12-02 07:51:14",
+        "TGL_STO_END":  "2024-12-30 15:07:30",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/12/2024",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  61,
+        "NO_STO":  "NOSTO2501",
+        "TGL_STO_START":  "2025-01-07 14:06:23",
+        "TGL_STO_END":  "2025-01-30 14:39:38",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 07/01/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  62,
+        "NO_STO":  "NOSTO2502",
+        "TGL_STO_START":  "2025-02-01 13:25:50",
+        "TGL_STO_END":  "2025-02-26 18:07:19",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/02/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  63,
+        "NO_STO":  "NOSTO2503",
+        "TGL_STO_START":  "2025-03-02 15:45:31",
+        "TGL_STO_END":  "2025-03-26 12:45:22",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/03/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  64,
+        "NO_STO":  "NOSTO2504",
+        "TGL_STO_START":  "2025-04-15 19:44:35",
+        "TGL_STO_END":  "2025-04-30 12:51:18",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 15/04/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  65,
+        "NO_STO":  "NOSTO2505",
+        "TGL_STO_START":  "2025-05-04 07:42:58",
+        "TGL_STO_END":  "2025-05-30 17:56:51",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 04/05/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  66,
+        "NO_STO":  "NOSTO2506",
+        "TGL_STO_START":  "2025-06-02 16:20:38",
+        "TGL_STO_END":  "2025-06-30 19:21:56",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/06/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  67,
+        "NO_STO":  "NOSTO2507",
+        "TGL_STO_START":  "2025-07-04 13:40:42",
+        "TGL_STO_END":  "2025-07-31 18:17:04",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 04/07/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  68,
+        "NO_STO":  "NOSTO2508",
+        "TGL_STO_START":  "2025-08-03 10:02:16",
+        "TGL_STO_END":  "2025-08-31 13:15:45",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 03/08/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  69,
+        "NO_STO":  "NOSTO2509",
+        "TGL_STO_START":  "2025-09-04 10:37:50",
+        "TGL_STO_END":  "2025-09-30 16:48:08",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 04/09/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  70,
+        "NO_STO":  "NOSTO2510",
+        "TGL_STO_START":  "2025-10-10 13:07:59",
+        "TGL_STO_END":  "2025-10-31 18:25:50",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 10/10/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  71,
+        "NO_STO":  "NOSTO2511",
+        "TGL_STO_START":  "2025-11-02 16:00:38",
+        "TGL_STO_END":  "2025-11-30 19:40:50",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/11/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  72,
+        "NO_STO":  "NOSTO2512",
+        "TGL_STO_START":  "2025-12-01 10:15:00",
+        "TGL_STO_END":  "2025-12-31 18:33:50",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/12/2025",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  73,
+        "NO_STO":  "NOSTO2601",
+        "TGL_STO_START":  "2026-01-01 17:56:46",
+        "TGL_STO_END":  "2026-01-31 16:14:16",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/01/2026",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  74,
+        "NO_STO":  "NOSTO2602",
+        "TGL_STO_START":  "2026-02-03 16:18:31",
+        "TGL_STO_END":  "2026-02-28 18:46:50",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 03/02/2026",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  75,
+        "NO_STO":  "NOSTO2603",
+        "TGL_STO_START":  "2026-03-01 09:18:40",
+        "TGL_STO_END":  "2026-03-18 17:27:17",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/03/2026",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  76,
+        "NO_STO":  "NOSTO2604",
+        "TGL_STO_START":  "2026-04-15 10:54:56",
+        "TGL_STO_END":  "2026-04-30 19:45:02",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 15/04/2026",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  77,
+        "NO_STO":  "NOSTO2605",
+        "TGL_STO_START":  "2026-05-07 14:54:21",
+        "TGL_STO_END":  "2026-05-30 18:52:48",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 07/05/2026",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  78,
+        "NO_STO":  "NOSTO2606",
+        "TGL_STO_START":  "2026-06-02 13:02:30",
+        "TGL_STO_END":  "2026-06-30 20:42:15",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/06/2026",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  79,
+        "NO_STO":  "NOSTO2607",
+        "TGL_STO_START":  "2026-07-01 11:43:33",
+        "TGL_STO_END":  "2026-07-30 11:08:54",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/07/2026",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  80,
+        "NO_STO":  "NOSTO2608",
+        "TGL_STO_START":  "2026-08-01 09:45:28",
+        "TGL_STO_END":  "2026-08-31 20:29:22",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/08/2026",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  81,
+        "NO_STO":  "NOSTO2609",
+        "TGL_STO_START":  "2026-09-01 10:11:03",
+        "TGL_STO_END":  "2026-09-30 20:36:17",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 01/09/2026",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  82,
+        "NO_STO":  "NOSTO2610",
+        "TGL_STO_START":  "2026-10-04 15:02:59",
+        "TGL_STO_END":  "2026-10-30 14:41:12",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 04/10/2026",
+        "STATUS":  "Selesai"
+    },
+    {
+        "ID":  83,
+        "NO_STO":  "NOSTO2611",
+        "TGL_STO_START":  "2026-11-02 14:55:56",
+        "TGL_STO_END":  "2026-11-30 21:06:30",
+        "KETERANGAN":  "STOK OPNAME PER TANGGAL 02/11/2026",
+        "STATUS":  "Selesai"
+    }
+]

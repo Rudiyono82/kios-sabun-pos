@@ -1022,6 +1022,67 @@ try {
         ");
         echo "[MIGRATION] Obsolete pending stock records cleared in MySQL.\n";
 
+        // 10. Rekonsiliasi Tanggal, Status, Item Dihitung & Nilai Selisih Historis STO (NOSTO%) dari Access/SQLite
+        echo "[MIGRATION] Reconciling historical STO (NOSTO%) details & headers in MySQL...\n";
+        $pdo->exec("
+            UPDATE `stok_opname_detail` d
+            JOIN `stok_opname` s ON s.no_sto = d.no_sto
+            LEFT JOIN `barang` b ON b.id_barang = d.id_barang
+            SET d.sto_id = s.id,
+                d.satuan = CASE WHEN d.satuan IS NULL OR d.satuan = '' THEN COALESCE(NULLIF(b.satuan, ''), 'PCS') ELSE d.satuan END,
+                d.nilai_selisih = CASE WHEN COALESCE(d.harga_beli, 0) = 0 THEN d.selisih * COALESCE(b.harga_beli, 0) ELSE d.nilai_selisih END,
+                d.harga_beli = CASE WHEN COALESCE(d.harga_beli, 0) = 0 THEN COALESCE(b.harga_beli, 0) ELSE d.harga_beli END
+            WHERE d.no_sto LIKE 'NOSTO%'
+              AND (d.sto_id != s.id OR d.sto_id IS NULL OR d.satuan IS NULL OR d.satuan = '' OR COALESCE(d.harga_beli, 0) = 0)
+        ");
+
+        $sqliteStos = $sqlite->query("SELECT no_sto, tanggal, created_at, kode_user, nama_petugas, status, keterangan FROM `stok_opname` WHERE no_sto LIKE 'NOSTO%'");
+        $stmtUpdStoMeta = $pdo->prepare("
+            UPDATE `stok_opname`
+            SET `tanggal` = :tanggal,
+                `created_at` = :created_at,
+                `kode_user` = :kode_user,
+                `nama_petugas` = :nama_petugas,
+                `status` = :status,
+                `keterangan` = :keterangan
+            WHERE `no_sto` = :no_sto
+        ");
+        $cntStoFixed = 0;
+        $pdo->beginTransaction();
+        while ($sr = $sqliteStos->fetchArray(SQLITE3_ASSOC)) {
+            $stmtUpdStoMeta->execute([
+                ':tanggal'      => $sr['tanggal'],
+                ':created_at'   => $sr['created_at'],
+                ':kode_user'    => $sr['kode_user'] ?: 'KASIR',
+                ':nama_petugas' => $sr['nama_petugas'] ?: 'Kasir Toko',
+                ':status'       => $sr['status'] ?: 'Selesai',
+                ':keterangan'   => $sr['keterangan'],
+                ':no_sto'       => $sr['no_sto'],
+            ]);
+            $cntStoFixed++;
+        }
+        $pdo->commit();
+
+        $pdo->exec("
+            UPDATE `stok_opname` s
+            JOIN (
+                SELECT no_sto,
+                       COUNT(*) AS cnt_item,
+                       COALESCE(SUM(CASE WHEN selisih > 0 THEN selisih ELSE 0 END), 0) AS sum_plus,
+                       COALESCE(SUM(CASE WHEN selisih < 0 THEN ABS(selisih) ELSE 0 END), 0) AS sum_minus,
+                       COALESCE(SUM(nilai_selisih), 0) AS sum_nilai
+                FROM `stok_opname_detail`
+                WHERE no_sto LIKE 'NOSTO%'
+                GROUP BY no_sto
+            ) agg ON agg.no_sto = s.no_sto
+            SET s.total_item_dihitung = agg.cnt_item,
+                s.total_selisih_plus = agg.sum_plus,
+                s.total_selisih_minus = agg.sum_minus,
+                s.total_nilai_selisih = agg.sum_nilai
+            WHERE s.no_sto LIKE 'NOSTO%'
+        ");
+        echo "[MIGRATION] Historical STO ({$cntStoFixed} headers + details) reconciled successfully in MySQL.\n";
+
     } catch (Exception $e) {
         echo "[MIGRATION NOTICE] Purchase stock reconciliation warning: " . $e->getMessage() . "\n";
     }
