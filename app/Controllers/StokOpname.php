@@ -14,10 +14,13 @@ class StokOpname extends BaseController
         $builder = $db->table('stok_opname');
 
         if ($filterBulan === 'bulan_ini') {
-            $builder->where("strftime('%Y-%m', tanggal)", date('Y-m'));
+            $ym = date('Y-m');
+            $builder->where('tanggal >=', $ym . '-01 00:00:00')
+                    ->where('tanggal <=', date('Y-m-t') . ' 23:59:59');
         } elseif ($filterBulan === '1_bulan_lalu') {
-            $prevMonth = date('Y-m', strtotime('-1 month'));
-            $builder->where("strftime('%Y-%m', tanggal)", $prevMonth);
+            $prevTime = strtotime('first day of -1 month');
+            $builder->where('tanggal >=', date('Y-m-01', $prevTime) . ' 00:00:00')
+                    ->where('tanggal <=', date('Y-m-t', $prevTime) . ' 23:59:59');
         }
 
         $stoList = $builder->orderBy('id', 'DESC')->get(100)->getResultArray();
