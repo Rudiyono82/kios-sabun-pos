@@ -65,6 +65,21 @@ class BarangPendingStokModel extends Model
     }
 
     /**
+     * Cek apakah seluruh struktur harga pada master barang sudah identik dengan data pending
+     */
+    public function isMasterMatchingPending(array $masterBarang, array $pending): bool
+    {
+        return abs((float)($masterBarang['harga_beli'] ?? 0) - (float)($pending['harga_beli'] ?? 0)) < 0.01
+            && abs((float)($masterBarang['harga_jual'] ?? 0) - (float)($pending['harga_jual'] ?? 0)) < 0.01
+            && (int)($masterBarang['qty_paket_a'] ?? 0) === (int)($pending['qty_paket_a'] ?? 0)
+            && abs((float)($masterBarang['hrg_paket_a'] ?? 0) - (float)($pending['harga_paket_a'] ?? 0)) < 0.01
+            && (int)($masterBarang['qty_paket_b'] ?? 0) === (int)($pending['qty_paket_b'] ?? 0)
+            && abs((float)($masterBarang['hrg_paket_b'] ?? 0) - (float)($pending['harga_paket_b'] ?? 0)) < 0.01
+            && (int)($masterBarang['qty_paket_c'] ?? 0) === (int)($pending['qty_paket_c'] ?? 0)
+            && abs((float)($masterBarang['hrg_paket_c'] ?? 0) - (float)($pending['harga_paket_c'] ?? 0)) < 0.01;
+    }
+
+    /**
      * Eksekusi promosi harga pending ke master barang jika status mengandung kata "Setuju"
      */
     public function executePromoteToMaster(string $idBarang, ?string $executedBy = 'SYSTEM_POS'): array
@@ -88,11 +103,9 @@ class BarangPendingStokModel extends Model
             ];
         }
 
-        // Cek apakah harga master barang saat ini SUDAH sama dengan harga pending
+        // Cek apakah harga master barang saat ini SUDAH sama dengan harga pending (termasuk paket)
         $currentMaster = $db->table('barang')->where('id_barang', $idBarang)->get()->getRowArray();
-        if ($currentMaster && 
-            (float)$currentMaster['harga_beli'] == (float)$pending['harga_beli'] && 
-            (float)$currentMaster['harga_jual'] == (float)$pending['harga_jual']) {
+        if ($currentMaster && $this->isMasterMatchingPending($currentMaster, $pending)) {
             
             // Tandai pending selesai langsung
             $this->update($pending['id'], [
@@ -126,17 +139,17 @@ class BarangPendingStokModel extends Model
             ];
         }
 
-        // Update data master BARANG
+        // Update data master BARANG (gunakan kolom hrg_paket_a/b/c sesuai skema tabel barang)
         $updateMaster = [
-            'harga_beli'    => (float) $pending['harga_beli'],
-            'harga_jual'    => (float) $pending['harga_jual'],
-            'qty_paket_a'   => (int) ($pending['qty_paket_a'] ?? 0),
-            'harga_paket_a' => (float) ($pending['harga_paket_a'] ?? 0),
-            'qty_paket_b'   => (int) ($pending['qty_paket_b'] ?? 0),
-            'harga_paket_b' => (float) ($pending['harga_paket_b'] ?? 0),
-            'qty_paket_c'   => (int) ($pending['qty_paket_c'] ?? 0),
-            'harga_paket_c' => (float) ($pending['harga_paket_c'] ?? 0),
-            'updated_at'    => date('Y-m-d H:i:s'),
+            'harga_beli'  => (float) $pending['harga_beli'],
+            'harga_jual'  => (float) $pending['harga_jual'],
+            'qty_paket_a' => (int) ($pending['qty_paket_a'] ?? 0),
+            'hrg_paket_a' => (float) ($pending['harga_paket_a'] ?? 0),
+            'qty_paket_b' => (int) ($pending['qty_paket_b'] ?? 0),
+            'hrg_paket_b' => (float) ($pending['harga_paket_b'] ?? 0),
+            'qty_paket_c' => (int) ($pending['qty_paket_c'] ?? 0),
+            'hrg_paket_c' => (float) ($pending['harga_paket_c'] ?? 0),
+            'updated_at'  => date('Y-m-d H:i:s'),
         ];
 
         $db->table('barang')->where('id_barang', $idBarang)->update($updateMaster);

@@ -126,6 +126,12 @@ class PendingStok extends BaseController
         if ($stokLama <= 0 || $stokSaatIni <= 0) {
             // Stok lama kosong/0: Langsung update harga Master Barang sekarang juga!
             $promoteRes = $this->pendingModel->executePromoteToMaster($pending['id_barang'], $adminUser);
+            if (!($promoteRes['success'] ?? false)) {
+                return $this->response->setStatusCode(500)->setJSON([
+                    'status'  => 'error',
+                    'message' => $promoteRes['message'] ?? 'Gagal memperbarui harga Master Barang.'
+                ]);
+            }
             return $this->response->setJSON([
                 'status'           => 'success',
                 'promoted'         => true,
@@ -237,6 +243,12 @@ class PendingStok extends BaseController
         if ($stokLama <= 0 || $stokSaatIni <= 0) {
             // Stok lama kosong/0: Langsung update harga Master Barang sekarang juga!
             $promoteRes = $this->pendingModel->executePromoteToMaster($pending['id_barang'], $adminUser);
+            if (!($promoteRes['success'] ?? false)) {
+                return $this->response->setStatusCode(500)->setJSON([
+                    'status'  => 'error',
+                    'message' => $promoteRes['message'] ?? 'Gagal memperbarui harga Master Barang.'
+                ]);
+            }
             return $this->response->setJSON([
                 'status'           => 'success',
                 'promoted'         => true,
@@ -305,9 +317,8 @@ class PendingStok extends BaseController
             ]);
         }
 
-        // Jika harga master saat ini SUDAH sama dengan harga pending, otomatis selesaikan antrean pending
-        if ((float)$barang['harga_beli'] == (float)$activePending['harga_beli'] && 
-            (float)$barang['harga_jual'] == (float)$activePending['harga_jual']) {
+        // Jika seluruh harga & paket master saat ini SUDAH sama dengan harga pending, otomatis selesaikan antrean pending
+        if ($this->pendingModel->isMasterMatchingPending($barang, $activePending)) {
             $this->pendingModel->update($activePending['id'], [
                 'status_eksekusi'    => 0,
                 'status_persetujuan' => 'Setuju',

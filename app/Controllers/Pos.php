@@ -337,6 +337,7 @@ class Pos extends BaseController
                     'qty' => $qty,
                     'subtotal' => $itemSubtotal,
                     'profit' => $itemProfit,
+                    'barang_master' => $barang,
                 ];
             }
 
@@ -437,9 +438,8 @@ class Pos extends BaseController
                 // SOP OPSI 3: Cek apakah barang memiliki pending update harga / stok
                 $activePending = $pendingModel->getActivePending($item['id_barang']);
                 if ($activePending) {
-                    // Jika harga master saat ini SUDAH sama dengan harga pending, otomatis selesaikan pending
-                    if ((float)$item['harga_beli'] == (float)$activePending['harga_beli'] && 
-                        (float)$item['harga_jual'] == (float)$activePending['harga_jual']) {
+                    // Jika seluruh harga & paket master saat ini SUDAH identik dengan harga pending, otomatis selesaikan pending
+                    if ($pendingModel->isMasterMatchingPending($item['barang_master'], $activePending)) {
                         $pendingModel->update($activePending['id'], [
                             'status_eksekusi'    => 0,
                             'status_persetujuan' => 'Setuju',
