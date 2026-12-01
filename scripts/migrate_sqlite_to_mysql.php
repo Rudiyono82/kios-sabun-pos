@@ -195,46 +195,109 @@ try {
 
             $sqliteRows = (int)$sqlite->querySingle("SELECT COUNT(*) FROM `{$tableName}`");
 
-            // KASUS 1: Tabel barang -> Sinkronkan master barang & stok ke MySQL
+            // KASUS 1: Tabel barang -> Lindungi data live production di MySQL (JANGAN timpa nama/harga/stok yang sudah berubah oleh transaksi live)
             if ($tableName === 'barang') {
-                echo "[MIGRATION] Sinkronisasi master `barang` ke MySQL ({$sqliteRows} produk di SQLite vs {$mysqlRows} di MySQL)...\n";
-                $dataRes = $sqlite->query("SELECT * FROM `barang`");
-                $batch = [];
-                $pdo->beginTransaction();
-                while ($row = $dataRes->fetchArray(SQLITE3_ASSOC)) {
-                    $batch[] = $row;
-                    if (count($batch) >= 250) {
-                        upsertBarangBatch($pdo, $batch);
-                        $batch = [];
+                if ($mysqlRows > 0) {
+                    echo "[MIGRATION] Master `barang` di MySQL sudah memiliki {$mysqlRows} data. Hanya menambahkan barang baru jika ada, data eksisting tidak ditimpa...\n";
+                    $existingCodes = [];
+                    $stC = $pdo->query("SELECT id_barang FROM `barang`");
+                    while ($c = $stC->fetchColumn()) {
+                        $existingCodes[$c] = true;
                     }
+
+                    $dataRes = $sqlite->query("SELECT * FROM `barang`");
+                    $batch = [];
+                    $inserted = 0;
+                    $pdo->beginTransaction();
+                    while ($row = $dataRes->fetchArray(SQLITE3_ASSOC)) {
+                        if (!isset($existingCodes[$row['id_barang']])) {
+                            unset($row['id']);
+                            $batch[] = $row;
+                            $inserted++;
+                            if (count($batch) >= 250) {
+                                insertBatchIgnore($pdo, 'barang', $batch);
+                                $batch = [];
+                            }
+                        }
+                    }
+                    if (count($batch) > 0) {
+                        insertBatchIgnore($pdo, 'barang', $batch);
+                    }
+                    $pdo->commit();
+                    echo "[MIGRATION] Selesai: {$inserted} barang baru ditambahkan. Data nama, stok, dan harga live di MySQL tetap aman terjaga.\n";
+                    continue;
+                } else {
+                    echo "[MIGRATION] Seeding awal master `barang` ke MySQL...\n";
+                    $dataRes = $sqlite->query("SELECT * FROM `barang`");
+                    $batch = [];
+                    $pdo->beginTransaction();
+                    while ($row = $dataRes->fetchArray(SQLITE3_ASSOC)) {
+                        $batch[] = $row;
+                        if (count($batch) >= 250) {
+                            upsertBarangBatch($pdo, $batch);
+                            $batch = [];
+                        }
+                    }
+                    if (count($batch) > 0) {
+                        upsertBarangBatch($pdo, $batch);
+                    }
+                    $pdo->commit();
+                    echo "[MIGRATION] Seeding `barang` berhasil ({$sqliteRows} produk).\n";
+                    continue;
                 }
-                if (count($batch) > 0) {
-                    upsertBarangBatch($pdo, $batch);
-                }
-                $pdo->commit();
-                echo "[MIGRATION] Master `barang` berhasil disinkronkan ke MySQL.\n";
-                continue;
             }
 
-            // KASUS 2: Tabel stok_cabang -> Sinkronkan stok cabang ke MySQL
+            // KASUS 2: Tabel stok_cabang -> Lindungi data stok live production di MySQL
             if ($tableName === 'stok_cabang') {
-                echo "[MIGRATION] Sinkronisasi `stok_cabang` ke MySQL...\n";
-                $dataRes = $sqlite->query("SELECT * FROM `stok_cabang`");
-                $batch = [];
-                $pdo->beginTransaction();
-                while ($row = $dataRes->fetchArray(SQLITE3_ASSOC)) {
-                    $batch[] = $row;
-                    if (count($batch) >= 250) {
-                        upsertStokCabangBatch($pdo, $batch);
-                        $batch = [];
+                if ($mysqlRows > 0) {
+                    echo "[MIGRATION] `stok_cabang` di MySQL sudah memiliki {$mysqlRows} data. Hanya menambahkan item cabang baru jika belum ada...\n";
+                    $existingKeys = [];
+                    $stSc = $pdo->query("SELECT id_cabang, id_barang FROM `stok_cabang`");
+                    while ($rSc = $stSc->fetch()) {
+                        $existingKeys[$rSc['id_cabang'] . '|' . $rSc['id_barang']] = true;
                     }
+
+                    $dataRes = $sqlite->query("SELECT * FROM `stok_cabang`");
+                    $batch = [];
+                    $inserted = 0;
+                    $pdo->beginTransaction();
+                    while ($row = $dataRes->fetchArray(SQLITE3_ASSOC)) {
+                        $key = $row['id_cabang'] . '|' . $row['id_barang'];
+                        if (!isset($existingKeys[$key])) {
+                            unset($row['id']);
+                            $batch[] = $row;
+                            $inserted++;
+                            if (count($batch) >= 250) {
+                                insertBatchIgnore($pdo, 'stok_cabang', $batch);
+                                $batch = [];
+                            }
+                        }
+                    }
+                    if (count($batch) > 0) {
+                        insertBatchIgnore($pdo, 'stok_cabang', $batch);
+                    }
+                    $pdo->commit();
+                    echo "[MIGRATION] `stok_cabang` selesai: {$inserted} record baru ditambahkan. Data stok live tetap aman.\n";
+                    continue;
+                } else {
+                    echo "[MIGRATION] Seeding awal `stok_cabang` ke MySQL...\n";
+                    $dataRes = $sqlite->query("SELECT * FROM `stok_cabang`");
+                    $batch = [];
+                    $pdo->beginTransaction();
+                    while ($row = $dataRes->fetchArray(SQLITE3_ASSOC)) {
+                        $batch[] = $row;
+                        if (count($batch) >= 250) {
+                            upsertStokCabangBatch($pdo, $batch);
+                            $batch = [];
+                        }
+                    }
+                    if (count($batch) > 0) {
+                        upsertStokCabangBatch($pdo, $batch);
+                    }
+                    $pdo->commit();
+                    echo "[MIGRATION] Seeding `stok_cabang` berhasil.\n";
+                    continue;
                 }
-                if (count($batch) > 0) {
-                    upsertStokCabangBatch($pdo, $batch);
-                }
-                $pdo->commit();
-                echo "[MIGRATION] `stok_cabang` berhasil disinkronkan ke MySQL.\n";
-                continue;
             }
 
             // KASUS 2b: Tabel Cabang -> Pastikan kompatibilitas kolom is_aktif & WhatsApp Gateway
@@ -349,48 +412,110 @@ try {
                 continue;
             }
 
-            // KASUS 5: Tabel Data Keuangan -> Insert mutasi kas baru & Sinkronisasi Kas Awal Resmi
+            // KASUS 5: Tabel Data Keuangan -> Insert mutasi kas baru dengan Anti-Duplikasi Pengeluaran & Kas Awal
             if ($tableName === 'data_keuangan') {
                 echo "[MIGRATION] Checking & syncing `data_keuangan` ($sqliteRows in SQLite vs $mysqlRows in MySQL)...\n";
-                $existingKeys = [];
+                $existingExact = [];
+                $mysqlKeluarCountByDateAmt = []; // "YYYY-MM-DD|nominal" => count
+                $mysqlKasAwalDates = [];         // "YYYY-MM-DD" => true
+
                 $stK = $pdo->query("SELECT tanggal, jenis_keuangan, nama_keuangan, total FROM `data_keuangan`");
                 while ($rk = $stK->fetch()) {
-                    $kKey = $rk['tanggal'] . '|' . $rk['jenis_keuangan'] . '|' . $rk['nama_keuangan'] . '|' . (float)$rk['total'];
-                    $existingKeys[$kKey] = true;
+                    $tgl = (string)$rk['tanggal'];
+                    $dateOnly = substr($tgl, 0, 10);
+                    $jenis = trim((string)$rk['jenis_keuangan']);
+                    $nama = trim((string)$rk['nama_keuangan']);
+                    $tot = (float)$rk['total'];
+
+                    $kKey = $tgl . '|' . $jenis . '|' . $nama . '|' . $tot;
+                    $existingExact[$kKey] = true;
+
+                    if ($jenis === 'Kas Awal' || stripos($nama, 'Kas Awal') !== false || stripos($nama, 'Modal Awal') !== false) {
+                        $mysqlKasAwalDates[$dateOnly] = true;
+                    } elseif ($jenis === 'Pengeluaran') {
+                        if (!in_array(strtoupper($nama), ['QRIS', 'TRANSFER BANK', 'TRANSFER', 'DEBIT EDC BCA', 'EDC'])) {
+                            $daKey = $dateOnly . '|' . (int)round($tot);
+                            $mysqlKeluarCountByDateAmt[$daKey] = ($mysqlKeluarCountByDateAmt[$daKey] ?? 0) + 1;
+                        }
+                    }
                 }
 
-                $dataRes = $sqlite->query("SELECT * FROM `data_keuangan`");
+                $dataRes = $sqlite->query("SELECT * FROM `data_keuangan` ORDER BY id ASC");
+                $sqliteKeluarSeenByDateAmt = [];
                 $batch = [];
                 $inserted = 0;
+                $skippedDup = 0;
                 $pdo->beginTransaction();
+
                 while ($row = $dataRes->fetchArray(SQLITE3_ASSOC)) {
-                    $kKey = $row['tanggal'] . '|' . $row['jenis_keuangan'] . '|' . $row['nama_keuangan'] . '|' . (float)$row['total'];
-                    if (!isset($existingKeys[$kKey])) {
-                        unset($row['id']);
-                        $batch[] = $row;
-                        $inserted++;
-                        if (count($batch) >= 250) {
-                            insertBatchIgnore($pdo, 'data_keuangan', $batch);
-                            $batch = [];
+                    $tgl = (string)$row['tanggal'];
+                    $dateOnly = substr($tgl, 0, 10);
+                    $jenis = trim((string)$row['jenis_keuangan']);
+                    $nama = trim((string)$row['nama_keuangan']);
+                    $tot = (float)$row['total'];
+                    $kKey = $tgl . '|' . $jenis . '|' . $nama . '|' . $tot;
+
+                    // Abaikan rekapan sintetik Total Omzet / Total Profit
+                    if (stripos($nama, 'Total Omzet') !== false || stripos($nama, 'Total Profit') !== false) {
+                        continue;
+                    }
+
+                    if (isset($existingExact[$kKey])) {
+                        if ($jenis === 'Pengeluaran' && !in_array(strtoupper($nama), ['QRIS', 'TRANSFER BANK', 'TRANSFER', 'DEBIT EDC BCA', 'EDC'])) {
+                            $daKey = $dateOnly . '|' . (int)round($tot);
+                            $sqliteKeluarSeenByDateAmt[$daKey] = ($sqliteKeluarSeenByDateAmt[$daKey] ?? 0) + 1;
                         }
+                        continue;
+                    }
+
+                    // Cegah duplikasi Kas Awal per tanggal
+                    if ($jenis === 'Kas Awal' || stripos($nama, 'Kas Awal') !== false || stripos($nama, 'Modal Awal') !== false) {
+                        if (isset($mysqlKasAwalDates[$dateOnly])) {
+                            $skippedDup++;
+                            continue;
+                        }
+                        $mysqlKasAwalDates[$dateOnly] = true;
+                    }
+
+                    // Cegah duplikasi Pengeluaran lintas sistem (meski nama/jam input kasir Web POS berbeda dengan Access)
+                    if ($jenis === 'Pengeluaran') {
+                        if (in_array(strtoupper($nama), ['QRIS', 'TRANSFER BANK', 'TRANSFER', 'DEBIT EDC BCA', 'EDC'])) {
+                            continue;
+                        }
+                        $daKey = $dateOnly . '|' . (int)round($tot);
+                        $sqliteKeluarSeenByDateAmt[$daKey] = ($sqliteKeluarSeenByDateAmt[$daKey] ?? 0) + 1;
+                        $alreadyInMysql = $mysqlKeluarCountByDateAmt[$daKey] ?? 0;
+
+                        if ($alreadyInMysql >= $sqliteKeluarSeenByDateAmt[$daKey]) {
+                            $skippedDup++;
+                            continue;
+                        }
+                        $mysqlKeluarCountByDateAmt[$daKey] = $alreadyInMysql + 1;
+                    }
+
+                    unset($row['id']);
+                    $batch[] = $row;
+                    $existingExact[$kKey] = true;
+                    $inserted++;
+                    if (count($batch) >= 250) {
+                        insertBatchIgnore($pdo, 'data_keuangan', $batch);
+                        $batch = [];
                     }
                 }
                 if (count($batch) > 0) {
                     insertBatchIgnore($pdo, 'data_keuangan', $batch);
                 }
                 $pdo->commit();
-                echo "[MIGRATION] `data_keuangan` synced: {$inserted} new cash records inserted into MySQL.\n";
+                echo "[MIGRATION] `data_keuangan` synced: {$inserted} inserted, {$skippedDup} duplicates prevented.\n";
 
-                // SINKRONISASI KAS AWAL RESMI DARI ACCESS/SQLITE UNTUK HARI INI
-                foreach (['2026-11-23', '2026-11-25', '2026-11-29', '2026-11-30'] as $todayStr) {
+                // SINKRONISASI KAS AWAL RESMI DARI ACCESS/SQLITE UNTUK TANGGAL-TANGGAL YANG DISINKRONKAN
+                foreach (['2026-11-16', '2026-11-22', '2026-11-23', '2026-11-24', '2026-11-25', '2026-11-29', '2026-11-30'] as $todayStr) {
                     $kasAwalSqliteRow = $sqlite->querySingle("SELECT tanggal, total, kode_user FROM data_keuangan WHERE DATE(tanggal) = '{$todayStr}' AND (jenis_keuangan = 'Kas Awal' OR nama_keuangan LIKE '%Kas Awal%') AND total > 0 ORDER BY id DESC LIMIT 1", true);
 
                     if (!empty($kasAwalSqliteRow) && (float)$kasAwalSqliteRow['total'] > 0) {
                         $nominalResmi = (float)$kasAwalSqliteRow['total'];
                         $tglResmi = $kasAwalSqliteRow['tanggal'] ?: "{$todayStr} 07:15:00";
                         $userResmi = $kasAwalSqliteRow['kode_user'] ?: 'SYSTEM';
-
-                        echo "[MIGRATION] Ensuring Kas Awal for {$todayStr} in MySQL is exactly Rp " . number_format($nominalResmi, 0, ',', '.') . "...\n";
 
                         $stCheck = $pdo->prepare("SELECT id, total, nama_keuangan FROM data_keuangan WHERE DATE(tanggal) = ? AND (jenis_keuangan = 'Kas Awal' OR nama_keuangan LIKE '%Kas Awal%') ORDER BY id ASC");
                         $stCheck->execute([$todayStr]);
@@ -400,19 +525,18 @@ try {
                             $firstId = $kasAwalMysqlList[0]['id'];
                             $stUp = $pdo->prepare("UPDATE data_keuangan SET total = ?, jenis_keuangan = 'Kas Awal', nama_keuangan = 'Uang Kas Awal', kode_user = ? WHERE id = ?");
                             $stUp->execute([$nominalResmi, $userResmi, $firstId]);
-                            echo "[MIGRATION] Updated Kas Awal ID #{$firstId} to Rp " . number_format($nominalResmi, 0, ',', '.') . ".\n";
 
                             if (count($kasAwalMysqlList) > 1) {
                                 for ($idx = 1; $idx < count($kasAwalMysqlList); $idx++) {
                                     $dupId = $kasAwalMysqlList[$idx]['id'];
                                     $pdo->exec("DELETE FROM data_keuangan WHERE id = {$dupId}");
-                                    echo "[MIGRATION] Cleaned up duplicate Kas Awal ID #{$dupId}.\n";
+                                    echo "[MIGRATION] Cleaned up duplicate Kas Awal ID #{$dupId} on {$todayStr}.\n";
                                 }
                             }
                         } else {
                             $stIns = $pdo->prepare("INSERT INTO data_keuangan (tanggal, jenis_keuangan, nama_keuangan, total, keterangan, kode_user, is_locked, id_cabang, tipe_pengeluaran) VALUES (?, 'Kas Awal', 'Uang Kas Awal', ?, 'Modal Kas Awal Toko (Sync Access)', ?, 0, 1, 'toko')");
                             $stIns->execute([$tglResmi, $nominalResmi, $userResmi]);
-                            echo "[MIGRATION] Inserted official Kas Awal Rp " . number_format($nominalResmi, 0, ',', '.') . " into MySQL.\n";
+                            echo "[MIGRATION] Inserted official Kas Awal Rp " . number_format($nominalResmi, 0, ',', '.') . " on {$todayStr}.\n";
                         }
                     }
                 }
@@ -830,64 +954,71 @@ try {
         }
         echo "[MIGRATION] Successfully updated {$cntKat} kategori_keuangan in MySQL.\n";
 
-        // 8. Pembersihan Duplikasi Transaksi Input Paralel Tanggal 25 Nov 2026
-        // Kasir melakukan input ganda di Web POS (format J261125%) dan di VB6 Access (format J001408%).
-        // Karena seluruh transaksi asli J001408% (52 faktur) sudah diimpor dari Access, hapus duplikat J261125%.
-        $chkAccessTrx = $pdo->query("SELECT COUNT(*) FROM `penjualan` WHERE DATE(tanggal) = '2026-11-25' AND `no_faktur` LIKE 'J001408%'")->fetchColumn();
-        if ($chkAccessTrx > 0) {
-            echo "[MIGRATION] Harmonizing 25 Nov 2026 sales to match Access (52 transactions)...\n";
-            $pdo->exec("DELETE pd FROM `penjualan_detail` pd JOIN `penjualan` p ON p.no_faktur = pd.no_faktur WHERE DATE(p.tanggal) = '2026-11-25' AND p.no_faktur LIKE 'J261125%'");
-            $pdo->exec("DELETE FROM `penjualan` WHERE DATE(tanggal) = '2026-11-25' AND `no_faktur` LIKE 'J261125%'");
-            echo "[MIGRATION] Duplicate J261125% removed successfully.\n";
+        // 8. Pembersihan & Harmonisasi Opsi 2 Seluruh Transaksi & Pengeluaran Paralel (21, 22, 23, 24, 25, 30 Nov 2026)
+        $parallelSalesCleanup = [
+            '2026-11-21' => ['access_like' => 'J00140%', 'web_like' => 'J261121%'],
+            '2026-11-22' => ['access_like' => 'J00140%', 'web_like' => 'J261122%'],
+            '2026-11-24' => ['access_like' => 'J00140%', 'web_like' => 'J261124%'],
+            '2026-11-25' => ['access_like' => 'J001408%', 'web_like' => 'J261125%'],
+            '2026-11-30' => ['access_like' => 'J00141%', 'web_like' => 'J261130%'],
+        ];
+
+        foreach ($parallelSalesCleanup as $tglClean => $cfg) {
+            $chkAcc = (int)$pdo->query("SELECT COUNT(*) FROM `penjualan` WHERE DATE(tanggal) = '{$tglClean}' AND `no_faktur` LIKE '{$cfg['access_like']}'")->fetchColumn();
+            if ($chkAcc > 0) {
+                $chkWeb = (int)$pdo->query("SELECT COUNT(*) FROM `penjualan` WHERE DATE(tanggal) = '{$tglClean}' AND `no_faktur` LIKE '{$cfg['web_like']}'")->fetchColumn();
+                if ($chkWeb > 0) {
+                    echo "[MIGRATION] Harmonizing {$tglClean} sales: removing {$chkWeb} parallel {$cfg['web_like']} invoices (retaining {$chkAcc} Access invoices)...\n";
+                    $pdo->exec("DELETE pd FROM `penjualan_detail` pd JOIN `penjualan` p ON p.no_faktur = pd.no_faktur WHERE DATE(p.tanggal) = '{$tglClean}' AND p.no_faktur LIKE '{$cfg['web_like']}'");
+                    $pdo->exec("DELETE FROM `data_keuangan` WHERE DATE(tanggal) = '{$tglClean}' AND `nama_keuangan` LIKE '%{$cfg['web_like']}%'");
+                    $pdo->exec("DELETE FROM `kartu_stok` WHERE `no_referensi` LIKE '{$cfg['web_like']}'");
+                    $pdo->exec("DELETE FROM `penjualan` WHERE DATE(tanggal) = '{$tglClean}' AND `no_faktur` LIKE '{$cfg['web_like']}'");
+                }
+            }
         }
 
-        // 8b. Pembersihan Duplikasi Transaksi Input Paralel Tanggal 30 Nov 2026
-        // Kasir melakukan input ganda di Web POS (format J261130%) dan di VB6 Access (format J001410% & J001411%).
-        // Karena seluruh 96 transaksi asli dari Access sudah disinkronkan, hapus duplikat Web POS J261130%.
-        $chkAccessTrx30 = $pdo->query("SELECT COUNT(*) FROM `penjualan` WHERE DATE(tanggal) = '2026-11-30' AND `no_faktur` LIKE 'J00141%'")->fetchColumn();
-        if ($chkAccessTrx30 > 0) {
-            echo "[MIGRATION] Harmonizing 30 Nov 2026 sales to match Access ($chkAccessTrx30 transactions)...\n";
-            $pdo->exec("DELETE pd FROM `penjualan_detail` pd JOIN `penjualan` p ON p.no_faktur = pd.no_faktur WHERE DATE(p.tanggal) = '2026-11-30' AND p.no_faktur LIKE 'J261130%'");
-            $pdo->exec("DELETE FROM `data_keuangan` WHERE DATE(tanggal) = '2026-11-30' AND `nama_keuangan` LIKE '%J261130%'");
-            $pdo->exec("DELETE FROM `penjualan` WHERE DATE(tanggal) = '2026-11-30' AND `no_faktur` LIKE 'J261130%'");
-            echo "[MIGRATION] Duplicate J261130% removed successfully. Exactly $chkAccessTrx30 transactions retained.\n";
-        }
+        // 8b. Pembersihan Duplikasi Pengeluaran Kas Lintas Sistem (23, 24, 25, 30 Nov 2026)
+        // Jika pada tanggal tersebut sudah ada pengeluaran inputan Kasir (kode_user != 'SYSTEM') dengan nominal sama,
+        // hapus entri duplikat hasil sync Access (kode_user = 'SYSTEM') agar pengeluaran tidak terhitung double.
+        foreach (['2026-11-23', '2026-11-24', '2026-11-30'] as $tglKeuClean) {
+            $kasirExpenses = $pdo->query("SELECT id, ROUND(total) as amt FROM `data_keuangan` WHERE DATE(tanggal) = '{$tglKeuClean}' AND `jenis_keuangan` = 'Pengeluaran' AND `kode_user` != 'SYSTEM' AND UPPER(`nama_keuangan`) NOT IN ('QRIS', 'TRANSFER BANK', 'TRANSFER', 'DEBIT EDC BCA', 'EDC')")->fetchAll();
+            $systemExpenses = $pdo->query("SELECT id, ROUND(total) as amt, nama_keuangan FROM `data_keuangan` WHERE DATE(tanggal) = '{$tglKeuClean}' AND `jenis_keuangan` = 'Pengeluaran' AND `kode_user` = 'SYSTEM' AND UPPER(`nama_keuangan`) NOT IN ('QRIS', 'TRANSFER BANK', 'TRANSFER', 'DEBIT EDC BCA', 'EDC') ORDER BY id ASC")->fetchAll();
 
-        // Pastikan Kas Awal 25 Nov 2026 tidak terhitung dobel (tepat Rp 379.000)
-        $kasAwal25Rows = $pdo->query("SELECT id FROM `data_keuangan` WHERE DATE(tanggal) = '2026-11-25' AND (jenis_keuangan = 'Kas Awal' OR nama_keuangan LIKE '%Kas Awal%') ORDER BY id ASC")->fetchAll(PDO::FETCH_COLUMN);
-        if (count($kasAwal25Rows) > 1) {
-            $firstId = array_shift($kasAwal25Rows);
-            $dupIds = implode(',', $kasAwal25Rows);
-            $pdo->exec("UPDATE `data_keuangan` SET `total` = 379000 WHERE id = {$firstId}");
-            $pdo->exec("DELETE FROM `data_keuangan` WHERE id IN ({$dupIds})");
-            echo "[MIGRATION] Cleaned duplicate Kas Awal on 2026-11-25 (retained ID #{$firstId} with Rp 379.000).\n";
+            $kasirQuota = [];
+            foreach ($kasirExpenses as $ke) {
+                $amt = (int)$ke['amt'];
+                $kasirQuota[$amt] = ($kasirQuota[$amt] ?? 0) + 1;
+            }
+
+            foreach ($systemExpenses as $se) {
+                $amt = (int)$se['amt'];
+                if (($kasirQuota[$amt] ?? 0) > 0) {
+                    $pdo->exec("DELETE FROM `data_keuangan` WHERE id = " . (int)$se['id']);
+                    $kasirQuota[$amt]--;
+                    echo "[MIGRATION] Removed duplicate SYSTEM expense ID #{$se['id']} ({$se['nama_keuangan']} Rp {$amt}) on {$tglKeuClean}.\n";
+                }
+            }
         }
 
         // Bersihkan duplikasi pengeluaran Restock B2611250002 jika kasir sudah input bayar mama farhan
         $pdo->exec("DELETE FROM `data_keuangan` WHERE DATE(tanggal) = '2026-11-25' AND `nama_keuangan` LIKE '%B2611250002%'");
         echo "[MIGRATION] Cleaned duplicate restock cash entry B2611250002 on 2026-11-25.\n";
 
-        // 9. Sinkronisasi Stok & Harga Pembelian Terbaru dari Access (NOTA2605 & NOTA2606)
-        echo "[MIGRATION] Reconciling stock & purchase prices for NOTA2605 & NOTA2606 in MySQL...\n";
-        $pdo->exec("UPDATE `barang` SET `stok` = 25, `harga_beli` = 3350 WHERE `id_barang` = 'B2024031';");
-        $pdo->exec("UPDATE `stok_cabang` SET `stok` = 25 WHERE `id_barang` = 'B2024031' AND `id_cabang` = 1;");
-        $pdo->exec("UPDATE `barang` SET `stok` = 5, `harga_beli` = 7537, `status` = 'Aktif' WHERE `id_barang` = 'B2026074';");
-        $pdo->exec("UPDATE `stok_cabang` SET `stok` = 5 WHERE `id_barang` = 'B2026074' AND `id_cabang` = 1;");
-        $pdo->exec("UPDATE `barang` SET `stok` = 5, `harga_beli` = 7537, `status` = 'Aktif' WHERE `id_barang` = 'B2026075';");
-        $pdo->exec("UPDATE `stok_cabang` SET `stok` = 5 WHERE `id_barang` = 'B2026075' AND `id_cabang` = 1;");
-        echo "[MIGRATION] Stock and status for B2024031, B2026074, B2026075 reconciled.\n";
-
-        // 10. Bersihkan antrean pending stok yang harga masternya sudah sesuai (stale / ghost pending)
+        // 9. Bersihkan antrean pending stok yang harga & paket masternya sudah sesuai (stale / ghost pending)
         echo "[MIGRATION] Reconciling obsolete / already promoted pending stock records in MySQL...\n";
         $pdo->exec("
             UPDATE `barang_pending_stok` bps
             JOIN `barang` b ON bps.id_barang = b.id_barang
             SET bps.status_eksekusi = 0, bps.status_persetujuan = 'Setuju', bps.updated_at = NOW()
             WHERE bps.status_eksekusi = 1
-              AND (
-                (bps.harga_beli = b.harga_beli AND bps.harga_jual = b.harga_jual)
-                OR (bps.harga_beli = bps.harga_beli_lama AND bps.harga_jual = bps.harga_jual_lama)
-              )
+              AND ABS(bps.harga_beli - b.harga_beli) < 0.01
+              AND ABS(bps.harga_jual - b.harga_jual) < 0.01
+              AND COALESCE(bps.qty_paket_a, 0) = COALESCE(b.qty_paket_a, 0)
+              AND ABS(COALESCE(bps.harga_paket_a, 0) - COALESCE(b.hrg_paket_a, 0)) < 0.01
+              AND COALESCE(bps.qty_paket_b, 0) = COALESCE(b.qty_paket_b, 0)
+              AND ABS(COALESCE(bps.harga_paket_b, 0) - COALESCE(b.hrg_paket_b, 0)) < 0.01
+              AND COALESCE(bps.qty_paket_c, 0) = COALESCE(b.qty_paket_c, 0)
+              AND ABS(COALESCE(bps.harga_paket_c, 0) - COALESCE(b.hrg_paket_c, 0)) < 0.01
         ");
         echo "[MIGRATION] Obsolete pending stock records cleared in MySQL.\n";
 

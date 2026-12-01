@@ -379,13 +379,28 @@ foreach ($targetDatabases as $sqlitePath) {
     $db->commit();
     echo "Pembelian: $cNewBeli faktur ($cNewBeliDtl detail item) berhasil dimasukkan.\n";
 
-    // 4. DATA KEUANGAN 30 NOV 2026
+    // 4. DATA KEUANGAN 30 NOV 2026 (DENGAN ANTI-DUPLIKASI LINTAS SISTEM)
     echo "--- 4. Sinkronisasi Data Keuangan 30 Nov 2026 ---\n";
     $existingKeu = [];
+    $sqliteKeluarCountByDateAmt = [];
+    $sqliteKasAwalDates = [];
     $resK = $db->query("SELECT tanggal, jenis_keuangan, nama_keuangan, total FROM data_keuangan WHERE DATE(tanggal) = '2026-11-30'");
     while ($r = $resK->fetch()) {
-        $kKey = $r['tanggal'] . '|' . $r['jenis_keuangan'] . '|' . $r['nama_keuangan'] . '|' . (float)$r['total'];
+        $tgl = (string)$r['tanggal'];
+        $dateOnly = substr($tgl, 0, 10);
+        $jenis = trim((string)$r['jenis_keuangan']);
+        $nama = trim((string)$r['nama_keuangan']);
+        $tot = (float)$r['total'];
+
+        $kKey = $tgl . '|' . $jenis . '|' . $nama . '|' . $tot;
         $existingKeu[$kKey] = true;
+
+        if ($jenis === 'Kas Awal' || stripos($nama, 'Kas Awal') !== false || stripos($nama, 'Modal Awal') !== false) {
+            $sqliteKasAwalDates[$dateOnly] = true;
+        } elseif ($jenis === 'Pengeluaran' && !in_array(strtoupper($nama), ['QRIS', 'TRANSFER BANK', 'TRANSFER', 'DEBIT EDC BCA', 'EDC'])) {
+            $daKey = $dateOnly . '|' . (int)round($tot);
+            $sqliteKeluarCountByDateAmt[$daKey] = ($sqliteKeluarCountByDateAmt[$daKey] ?? 0) + 1;
+        }
     }
 
     $stmtInsKeu = $db->prepare("INSERT INTO data_keuangan (
@@ -396,22 +411,53 @@ foreach ($targetDatabases as $sqlitePath) {
         :kode_user, :is_locked, 1, :tipe_pengeluaran
     )");
 
+    $accessKeluarSeenByDateAmt = [];
     $cNewKeu = 0;
+    $cSkippedDupKeu = 0;
     $db->beginTransaction();
 
     foreach ($keuList as $k) {
         $namaK = trim($k['NamaKeuangan'] ?? '');
-        // Lewati catatan sintetik 'Total Omzet' dan 'Total Profit' karena dihitung otomatis dari tabel penjualan
+        // Lewati catatan sintetik & penanda non-tunai Access
         if (stripos($namaK, 'Total Omzet') !== false || stripos($namaK, 'Total Profit') !== false) {
             continue;
         }
+        if (in_array(strtoupper($namaK), ['QRIS', 'TRANSFER BANK', 'TRANSFER', 'DEBIT EDC BCA', 'EDC'])) {
+            continue;
+        }
 
-        $tgl = $k['Tanggal'];
+        $tgl = (string)$k['Tanggal'];
+        $dateOnly = substr($tgl, 0, 10);
         $jenis = ($namaK === 'Uang Kas Awal') ? 'Kas Awal' : ($k['JenisKeuangan'] ?: 'Pengeluaran');
         $tot = (float)($k['Total'] ?: 0);
         $kKey = $tgl . '|' . $jenis . '|' . $namaK . '|' . $tot;
 
-        if (isset($existingKeu[$kKey])) continue;
+        if (isset($existingKeu[$kKey])) {
+            if ($jenis === 'Pengeluaran') {
+                $daKey = $dateOnly . '|' . (int)round($tot);
+                $accessKeluarSeenByDateAmt[$daKey] = ($accessKeluarSeenByDateAmt[$daKey] ?? 0) + 1;
+            }
+            continue;
+        }
+
+        if ($jenis === 'Kas Awal') {
+            if (isset($sqliteKasAwalDates[$dateOnly])) {
+                $cSkippedDupKeu++;
+                continue;
+            }
+            $sqliteKasAwalDates[$dateOnly] = true;
+        }
+
+        if ($jenis === 'Pengeluaran') {
+            $daKey = $dateOnly . '|' . (int)round($tot);
+            $accessKeluarSeenByDateAmt[$daKey] = ($accessKeluarSeenByDateAmt[$daKey] ?? 0) + 1;
+            $alreadyInDb = $sqliteKeluarCountByDateAmt[$daKey] ?? 0;
+            if ($alreadyInDb >= $accessKeluarSeenByDateAmt[$daKey]) {
+                $cSkippedDupKeu++;
+                continue;
+            }
+            $sqliteKeluarCountByDateAmt[$daKey] = $alreadyInDb + 1;
+        }
 
         $stmtInsKeu->execute([
             ':tanggal'          => $tgl,
@@ -427,7 +473,7 @@ foreach ($targetDatabases as $sqlitePath) {
         $cNewKeu++;
     }
     $db->commit();
-    echo "Data Keuangan: $cNewKeu catatan kas/keuangan berhasil dimasukkan.\n";
+    echo "Data Keuangan: $cNewKeu catatan kas/keuangan dimasukkan, $cSkippedDupKeu duplikat dicegah.\n";
 
     // 5. STOK OPNAME NOSTO2611
     echo "--- 5. Sinkronisasi Stok Opname NOSTO2611 ---\n";
