@@ -118,10 +118,10 @@ $lines[] = "********* Terima Kasih *********";
 $lines[] = "**** Selamat Datang Kembali ****";
 $lines[] = "********************************";
 
-// Hitung tinggi kertas pas dalam millimeter untuk printer thermal (ditambah tinggi logo 22mm & buffer sobek kertas 8mm)
+// Hitung tinggi kertas pas dalam millimeter agar tidak menyisakan kertas kosong berlebih di bawah
 $lineCount = count($lines);
-$logoHeightMm = 22;
-$pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
+$logoHeightMm = 18;
+$pageHeightMm = max(55, ceil($lineCount * 3.55 + $logoHeightMm + 2));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -138,8 +138,8 @@ $pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
             print-color-adjust: exact !important;
         }
         @page {
-            margin: 0mm !important;
-            size: 58mm <?= $pageHeightMm ?>mm !important;
+            margin: 0;
+            size: 58mm <?= $pageHeightMm ?>mm;
         }
         html, body {
             width: 100%;
@@ -211,8 +211,8 @@ $pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
             align-items: center;
         }
         .receipt-logo-img {
-            width: 22mm;
-            max-width: 84px;
+            width: 18mm;
+            max-width: 72px;
             height: auto;
             display: block;
             margin: 0 auto;
@@ -244,30 +244,31 @@ $pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
                 display: none !important;
             }
             @page {
-                margin: 0mm !important;
-                size: 58mm <?= $pageHeightMm ?>mm !important;
+                margin: 0;
+                size: 58mm <?= $pageHeightMm ?>mm;
             }
             html, body {
                 width: 58mm !important;
                 max-width: 58mm !important;
-                height: <?= $pageHeightMm ?>mm !important;
-                max-height: <?= $pageHeightMm ?>mm !important;
-                margin: 0mm !important;
-                padding: 0mm !important;
+                height: auto !important;
+                min-height: 0 !important;
+                max-height: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
                 background: #fff !important;
-                overflow: hidden !important;
+                overflow: visible !important;
             }
             .receipt-logo {
                 text-align: center;
                 margin: 0 auto !important;
-                padding-top: 1mm !important;
+                padding-top: 0 !important;
                 width: 100% !important;
                 display: block !important;
             }
             .receipt-logo-img {
-                width: 22mm !important;
-                height: 22mm !important;
-                max-width: 84px !important;
+                width: 18mm !important;
+                height: 18mm !important;
+                max-width: 72px !important;
                 display: block !important;
                 margin: 0 auto !important;
                 image-rendering: -webkit-optimize-contrast !important;

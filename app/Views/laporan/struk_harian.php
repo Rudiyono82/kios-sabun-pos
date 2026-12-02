@@ -156,10 +156,10 @@ $lines[] = centerLine("Terima Kasih Kerjasamanya");
 $lines[] = centerLine("Tetap Semangat & Jaga Toko");
 $lines[] = "********************************";
 
-// Hitung tinggi kertas pas dalam millimeter (ditambah tinggi logo 22mm & buffer sobek kertas 8mm)
+// Hitung tinggi kertas pas dalam millimeter agar tidak menyisakan kertas kosong berlebih di bawah
 $lineCount = count($lines);
-$logoHeightMm = 22;
-$pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
+$logoHeightMm = 18;
+$pageHeightMm = max(60, ceil($lineCount * 3.55 + $logoHeightMm + 2));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -278,7 +278,8 @@ $pageHeightMm = max(70, ceil($lineCount * 3.8 + 8 + $logoHeightMm));
                 width: 58mm !important;
                 max-width: 58mm !important;
                 height: auto !important;
-                min-height: <?= $pageHeightMm ?>mm !important;
+                min-height: 0 !important;
+                max-height: none !important;
                 margin: 0 !important;
                 padding: 0 !important;
                 background: #fff !important;
