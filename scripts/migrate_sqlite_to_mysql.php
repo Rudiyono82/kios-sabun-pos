@@ -855,9 +855,8 @@ try {
     // =========================================================================
     try {
         echo "[MIGRATION] Harmonizing stock between barang and stok_cabang...\n";
-        // Harmonisasi menyeluruh: Jika stok_cabang = 0 tapi barang.stok > 0 (karena pembelian terdahulu)
-        $pdo->exec("UPDATE `stok_cabang` sc JOIN `barang` b ON b.id_barang = sc.id_barang SET sc.stok = b.stok WHERE sc.stok = 0 AND b.stok > 0");
-        $pdo->exec("UPDATE `barang` b JOIN (SELECT id_barang, SUM(stok) as tot_stok FROM `stok_cabang` GROUP BY id_barang) sc ON sc.id_barang = b.id_barang SET b.stok = sc.tot_stok WHERE sc.tot_stok > b.stok");
+        // Harmonisasi aman: pastikan barang.stok mencerminkan total stok semua cabang (tanpa menyalin stok antar cabang)
+        $pdo->exec("UPDATE `barang` b JOIN (SELECT id_barang, SUM(stok) as tot_stok FROM `stok_cabang` GROUP BY id_barang) sc ON sc.id_barang = b.id_barang SET b.stok = sc.tot_stok WHERE ABS(b.stok - sc.tot_stok) > 0.001");
         echo "[MIGRATION] Stock synchronization between `barang` and `stok_cabang` completed.\n";
 
         // 3. Sinkronisasi total_profit historis di tabel penjualan dari penjualan_detail
@@ -1082,6 +1081,89 @@ try {
             WHERE s.no_sto LIKE 'NOSTO%'
         ");
         echo "[MIGRATION] Historical STO ({$cntStoFixed} headers + details) reconciled successfully in MySQL.\n";
+
+        // 11. Pemulihan Satu-Kali Stok Cabang #1 yang Sempat Tertimpa Deploy 01 Des 2026 19:51 (termasuk Pembelian NOTA2611)
+        $chkRestoreDec1 = (int)$pdo->query("SELECT COUNT(*) FROM `audit_logs` WHERE `aksi` = 'RESTORE_STOK_DEC1_OVERWRITE'")->fetchColumn();
+        if ($chkRestoreDec1 === 0) {
+            echo "[MIGRATION] Restoring Cabang #1 stocks impacted by 01 Dec 19:51 overwrite (NOTA2611 + J2612010001..0052)...\n";
+            $affectedIds = $pdo->query("
+                SELECT DISTINCT id_barang FROM (
+                    SELECT pd.id_barang
+                    FROM `pembelian_detail` pd
+                    JOIN `pembelian` pb ON pb.no_beli = pd.no_beli
+                    WHERE COALESCE(pb.id_cabang, 1) = 1
+                      AND pb.tanggal >= '2026-12-01 00:00:00'
+                      AND pb.tanggal <= '2026-12-01 19:50:00'
+                    UNION
+                    SELECT pjd.id_barang
+                    FROM `penjualan_detail` pjd
+                    JOIN `penjualan` pj ON pj.no_faktur = pjd.no_faktur
+                    WHERE COALESCE(pj.id_cabang, 1) = 1
+                      AND pj.tanggal >= '2026-12-01 00:00:00'
+                      AND pj.tanggal <= '2026-12-01 19:50:00'
+                ) t
+            ")->fetchAll(PDO::FETCH_COLUMN);
+
+            if (!empty($affectedIds)) {
+                $nov30Cab1 = [];
+                $resSc1 = $sqlite->query("SELECT id_barang, stok FROM `stok_cabang` WHERE id_cabang = 1");
+                while ($rSc1 = $resSc1->fetchArray(SQLITE3_ASSOC)) {
+                    $nov30Cab1[$rSc1['id_barang']] = (float)$rSc1['stok'];
+                }
+
+                $stmtIn = $pdo->prepare("
+                    SELECT COALESCE(SUM(pd.qty), 0)
+                    FROM `pembelian_detail` pd
+                    JOIN `pembelian` pb ON pb.no_beli = pd.no_beli
+                    WHERE pd.id_barang = ?
+                      AND COALESCE(pb.id_cabang, 1) = 1
+                      AND pb.tanggal >= '2026-12-01 00:00:00'
+                ");
+                $stmtOut = $pdo->prepare("
+                    SELECT COALESCE(SUM(pjd.qty), 0)
+                    FROM `penjualan_detail` pjd
+                    JOIN `penjualan` pj ON pj.no_faktur = pjd.no_faktur
+                    WHERE pjd.id_barang = ?
+                      AND COALESCE(pj.id_cabang, 1) = 1
+                      AND pj.tanggal >= '2026-12-01 00:00:00'
+                ");
+                $stmtChkSc1 = $pdo->prepare("SELECT COUNT(*) FROM `stok_cabang` WHERE `id_barang` = ? AND `id_cabang` = 1");
+                $stmtUpdSc1 = $pdo->prepare("UPDATE `stok_cabang` SET `stok` = ?, `updated_at` = NOW() WHERE `id_barang` = ? AND `id_cabang` = 1");
+                $stmtInsSc1 = $pdo->prepare("INSERT INTO `stok_cabang` (`id_barang`, `id_cabang`, `stok`, `min_stok`, `updated_at`) VALUES (?, 1, ?, 5, NOW())");
+                $stmtUpdBrg = $pdo->prepare("UPDATE `barang` SET `stok` = (SELECT COALESCE(SUM(stok), 0) FROM `stok_cabang` WHERE `id_barang` = ?), `updated_at` = NOW() WHERE `id_barang` = ?");
+
+                $restoredLog = [];
+                $pdo->beginTransaction();
+                foreach ($affectedIds as $idB) {
+                    $base = $nov30Cab1[$idB] ?? 0.0;
+                    $stmtIn->execute([$idB]);
+                    $qtyIn = (float)$stmtIn->fetchColumn();
+                    $stmtOut->execute([$idB]);
+                    $qtyOut = (float)$stmtOut->fetchColumn();
+                    $trueCab1 = $base + $qtyIn - $qtyOut;
+
+                    $stmtChkSc1->execute([$idB]);
+                    if ((int)$stmtChkSc1->fetchColumn() > 0) {
+                        $stmtUpdSc1->execute([$trueCab1, $idB]);
+                    } else {
+                        $stmtInsSc1->execute([$idB, $trueCab1]);
+                    }
+                    $stmtUpdBrg->execute([$idB, $idB]);
+                    $restoredLog[] = "{$idB}:{$base}+{$qtyIn}-{$qtyOut}={$trueCab1}";
+                }
+
+                $stmtAudit = $pdo->prepare("
+                    INSERT INTO `audit_logs` (`id_cabang`, `nama_cabang`, `kode_user`, `nama_user`, `role`, `aksi`, `modul`, `deskripsi`, `data_baru`, `ip_address`, `created_at`)
+                    VALUES (1, 'KSP Metland Cileungsi (Pusat)', 'SYSTEM', 'System Recovery', 'admin', 'RESTORE_STOK_DEC1_OVERWRITE', 'STOK', ?, ?, '127.0.0.1', NOW())
+                ");
+                $stmtAudit->execute([
+                    'Memulihkan stok Cabang #1 untuk ' . count($affectedIds) . ' barang yang terdampak deploy 01 Des 2026 19:51 (termasuk Pembelian NOTA2611)',
+                    json_encode($restoredLog)
+                ]);
+                $pdo->commit();
+                echo "[MIGRATION] Successfully restored Cabang #1 stock for " . count($affectedIds) . " items (NOTA2611 + Dec 1 pre-19:51 sales).\n";
+            }
+        }
 
     } catch (Exception $e) {
         echo "[MIGRATION NOTICE] Purchase stock reconciliation warning: " . $e->getMessage() . "\n";
