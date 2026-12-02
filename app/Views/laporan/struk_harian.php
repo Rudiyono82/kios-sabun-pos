@@ -247,7 +247,7 @@ $pageHeightMm = max(60, ceil($lineCount * 3.55 + $logoHeightMm + 2));
         .receipt-wrapper {
             width: 58mm;
             max-width: 58mm;
-            margin: 54px auto 24px auto; /* Memberikan ruang di atas agar tidak tertutup tombol fixed */
+            margin: 86px auto 24px auto; /* Memberikan ruang di atas agar tidak tertutup tombol fixed */
             background: #fff;
             padding: 8px 0 24px 0;
             box-shadow: 0 0 10px rgba(0,0,0,0.08);
@@ -319,13 +319,20 @@ $pageHeightMm = max(60, ceil($lineCount * 3.55 + $logoHeightMm + 2));
     </style>
 </head>
 <body>
-    <div class="action-bar no-print">
-        <button type="button" class="btn-act btn-act-print" onclick="window.print()">
+    <div class="action-bar no-print" style="flex-wrap:wrap;">
+        <button type="button" id="btn-raw-print" class="btn-act btn-act-print" onclick="kspCetakStruk()">
             &#128438; CETAK STRUK
         </button>
-        <button type="button" class="btn-act" onclick="window.close()">
+        <button type="button" id="btn-browser-print" class="btn-act" style="display:none; flex:0 0 auto;" onclick="window.print()">
+            Dialog Browser
+        </button>
+        <button type="button" class="btn-act" style="flex:0 0 auto;" onclick="window.close()">
             &#10005; TUTUP
         </button>
+        <div id="raw-bridge-tip" style="width:100%;font-size:11px;color:#1e293b;background:#e2e8f0;padding:4px 8px;border-radius:4px;text-align:center;">
+            <span id="raw-bridge-status" style="display:inline-block;padding:1px 6px;border-radius:3px;border:1px solid #cbd5e1;font-weight:bold;margin-right:4px;">Mengecek Bridge...</span>
+            <a href="<?= base_url('downloads/KSP-Raw-Print-Bridge.zip') ?>" style="font-weight:bold;color:#0f172a;">Download KSP Raw Print Bridge</a>
+        </div>
     </div>
     <div class="receipt-wrapper">
         <div class="receipt-logo">
@@ -377,5 +384,6 @@ $pageHeightMm = max(60, ceil($lineCount * 3.55 + $logoHeightMm + 2));
         </div>
         <pre class="receipt-pre"><?= esc(implode("\n", $lines)) ?></pre>
     </div>
+    <script src="<?= base_url('assets/js/ksp-raw-print.js') ?>?v=1"></script>
 </body>
 </html>

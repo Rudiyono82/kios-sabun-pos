@@ -1908,11 +1908,15 @@
         }
     });
 
-    // Cetak Struk Fisik
+    // Cetak Struk Fisik (Otomatis pakai Raw Print Bridge jika aktif, fallback ke browser print)
     $('#btn-print-struk').on('click', function() {
         const iframe = document.getElementById('iframe-struk');
         if (!iframe || !iframe.contentWindow) return;
         try {
+            if (typeof iframe.contentWindow.kspCetakStruk === 'function') {
+                iframe.contentWindow.kspCetakStruk();
+                return;
+            }
             iframe.contentWindow.focus();
             iframe.contentWindow.print();
         } catch (err) {

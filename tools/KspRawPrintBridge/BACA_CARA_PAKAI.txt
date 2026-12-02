@@ -1,0 +1,24 @@
+=================================================================
+KSP RAW PRINT BRIDGE (CETAK STRUK THERMAL PERSIS VB6)
+=================================================================
+
+Fungsi:
+Mengirim teks struk langsung (RAW) ke printer thermal 58mm
+(POS PRINT / PUTIAN POS) tanpa dialog print Chrome dan tanpa
+kertas kosong panjang di bawah tulisan terakhir.
+
+CARA PAKAI DI PC KASIR (WINDOWS 7 / 10 / 11):
+1. Ekstrak seluruh isi ZIP ini ke folder tetap di komputer kasir,
+   misalnya: C:\KSP-Print-Bridge\
+   (Penting: jangan jalankan langsung dari dalam file ZIP).
+2. Klik kanan file "2_PASANG_AUTO_START_WINDOWS.bat" -> Run (atau double-click).
+   Ini akan menjalankan Bridge sekarang sekaligus membuatnya otomatis
+   aktif setiap kali komputer kasir dinyalakan.
+3. Cek ikon aplikasi di pojok kanan bawah Windows (System Tray):
+   - Klik kanan ikon tersebut untuk:
+     * Memastikan "Printer Aktif" sudah terpilih ke "POS PRINT"
+       (printer Generic / Text Only yang terhubung ke USB001).
+     * Klik "Cetak Test Struk" untuk uji coba cepat.
+4. Di Google Chrome POS, klik tombol "CETAK STRUK":
+   - Struk akan langsung keluar cepat dan berhenti pas di gerigi sobek!
+=================================================================

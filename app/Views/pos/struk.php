@@ -294,14 +294,18 @@ $pageHeightMm = max(55, ceil($lineCount * 3.55 + $logoHeightMm + 2));
 </head>
 <body>
     <div class="action-bar no-print">
-        <button type="button" class="btn-act btn-act-print" onclick="window.print()">
+        <button type="button" id="btn-raw-print" class="btn-act btn-act-print" onclick="kspCetakStruk()">
             &#128438; CETAK STRUK
         </button>
-        <button type="button" class="btn-act" onclick="window.close()">
+        <button type="button" id="btn-browser-print" class="btn-act" style="display:none; flex:0 0 auto;" onclick="window.print()" title="Buka dialog cetak browser Chrome">
+            Dialog Browser
+        </button>
+        <button type="button" class="btn-act" style="flex:0 0 auto;" onclick="window.close()">
             &#10005; TUTUP
         </button>
-        <div class="action-bar-tip">
-            &#128161; <b>Tips Cetak Rapi:</b> 1) Ubah <b>Margin</b> ke <b>"Tidak ada"</b> agar URL hilang. 2) Pastikan <b>CENTANG [&#10003;] "Grafis latar belakang"</b> agar logo muncul.
+        <div class="action-bar-tip" id="raw-bridge-tip">
+            <span id="raw-bridge-status" style="display:inline-block;padding:1px 6px;border-radius:3px;border:1px solid #cbd5e1;font-weight:bold;margin-right:4px;">Mengecek Bridge...</span>
+            Agar kertas berhenti pas di gerigi seperti VB6: <a href="<?= base_url('downloads/KSP-Raw-Print-Bridge.zip') ?>" style="font-weight:bold;color:#0f172a;">Download KSP Raw Print Bridge</a>
         </div>
     </div>
     <div class="receipt-wrapper">
@@ -316,5 +320,6 @@ $pageHeightMm = max(55, ceil($lineCount * 3.55 + $logoHeightMm + 2));
         </div>
         <pre class="receipt-pre"><?= esc(implode("\n", $lines)) ?></pre>
     </div>
+    <script src="<?= base_url('assets/js/ksp-raw-print.js') ?>?v=1"></script>
 </body>
 </html>
