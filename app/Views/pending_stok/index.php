@@ -166,7 +166,9 @@
                             <th class="ps-3 py-3" style="width: 50px;">No</th>
                             <th>Info Belanja &amp; Ref</th>
                             <th>Barang</th>
-                            <th class="text-center">Sisa Stok Toko</th>
+                            <?php if ($is_admin): ?>
+                                <th class="text-center">Sisa Stok Toko</th>
+                            <?php endif; ?>
                             <th class="text-center">Stok Pending</th>
                             <th>Harga Beli (Modal)</th>
                             <th>Harga Jual (Eceran)</th>
@@ -179,7 +181,7 @@
                     <tbody>
                         <?php if (empty($list)): ?>
                             <tr>
-                                <td colspan="11" class="text-center py-5 text-muted">
+                                <td colspan="<?= $is_admin ? '11' : '10' ?>" class="text-center py-5 text-muted">
                                     <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary opacity-50"></i>
                                     Tidak ada data pending update stok barang yang cocok dengan kriteria filter.
                                 </td>
@@ -210,14 +212,16 @@
                                         <div class="small text-muted font-monospace"><?= esc($row['id_barang']) ?></div>
                                         <span class="badge bg-light text-dark border fs-8"><?= esc($row['satuan'] ?? 'Pcs/Ltr') ?></span>
                                     </td>
-                                    <td class="text-center">
-                                        <span class="badge <?= $stokToko <= 0 ? 'bg-danger text-white' : 'bg-success-subtle text-success border border-success-subtle' ?> px-2 py-1 fs-7">
-                                            <?= number_format($stokToko, 0, ',', '.') ?>
-                                        </span>
-                                        <?php if ($stokToko <= 0 && !$isSelesai): ?>
-                                            <div class="text-danger fw-bold fs-8 mt-1">Stok Habis!</div>
-                                        <?php endif; ?>
-                                    </td>
+                                    <?php if ($is_admin): ?>
+                                        <td class="text-center">
+                                            <span class="badge <?= $stokToko <= 0 ? 'bg-danger text-white' : 'bg-success-subtle text-success border border-success-subtle' ?> px-2 py-1 fs-7">
+                                                <?= number_format($stokToko, 0, ',', '.') ?>
+                                            </span>
+                                            <?php if ($stokToko <= 0 && !$isSelesai): ?>
+                                                <div class="text-danger fw-bold fs-8 mt-1">Stok Habis!</div>
+                                            <?php endif; ?>
+                                        </td>
+                                    <?php endif; ?>
                                     <td class="text-center">
                                         <span class="badge bg-primary text-white px-2 py-1 fs-7">
                                             +<?= number_format((float)$row['stok_pending'], 0, ',', '.') ?>
@@ -481,7 +485,7 @@ $(document).ready(function() {
             lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "Semua"]],
             order: [], // Pertahankan urutan dari server (ID DESC)
             columnDefs: [
-                { orderable: false, targets: [0, 10] } // Kolom No dan Aksi tidak dapat di-sort
+                { orderable: false, targets: <?= $is_admin ? '[0, 10]' : '[0, 9]' ?> } // Kolom No dan Aksi tidak dapat di-sort
             ],
             dom: "<'row mb-3 align-items-center'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6 text-md-end'f>>" +
                  "<'row'<'col-12'tr>>" +

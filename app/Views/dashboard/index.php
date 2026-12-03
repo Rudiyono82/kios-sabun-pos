@@ -225,7 +225,9 @@
                                     <span class="badge bg-primary text-white fw-bold fs-7">
                                         +<?= (float)$item['stok_pending'] ?> <?= esc($item['satuan'] ?? 'Pcs') ?>
                                     </span>
-                                    <div class="text-muted mt-1" style="font-size: 0.68rem;">Sisa Toko: <strong><?= $stokToko ?></strong></div>
+                                    <?php if ($isAdmin): ?>
+                                        <div class="text-muted mt-1" style="font-size: 0.68rem;">Sisa Toko: <strong><?= $stokToko ?></strong></div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -304,11 +306,13 @@
                             <th>Nama Barang</th>
                             <th style="width: 130px;">Kategori</th>
                             <th style="width: 85px;">Satuan</th>
-                            <th class="text-center" style="width: 100px;">Stok Saat Ini</th>
+                            <?php if ($isAdmin): ?>
+                                <th class="text-center" style="width: 100px;">Stok Saat Ini</th>
+                            <?php endif; ?>
                             <th class="text-center" style="width: 90px;">Min. Stok</th>
                             <th style="width: 160px;">Supplier Utama</th>
                             <th class="text-center" style="width: 100px;">Status</th>
-                            <?php if (session()->get('role') === 'admin'): ?>
+                            <?php if ($isAdmin): ?>
                                 <th class="text-center" style="width: 90px;">Aksi</th>
                             <?php endif; ?>
                         </tr>
@@ -316,7 +320,7 @@
                     <tbody id="tbody-stok-menipis">
                         <?php if (empty($stokMenipis)): ?>
                             <tr>
-                                <td colspan="<?= session()->get('role') === 'admin' ? '11' : '10' ?>" class="text-center py-5 text-muted">
+                                <td colspan="<?= $isAdmin ? '11' : '9' ?>" class="text-center py-5 text-muted">
                                     <i class="bi bi-check-circle-fill text-success fs-1 mb-2 d-block"></i>
                                     <strong>Semua Stok Barang Aman!</strong>
                                     <div class="small">Tidak ada produk yang habis atau di bawah batas minimum stok saat ini.</div>
@@ -354,13 +358,15 @@
                                     </td>
                                     <td><span class="badge bg-light text-dark border"><?= esc($item['nama_kategori'] ?? 'Umum') ?></span></td>
                                     <td><span class="badge bg-secondary-subtle text-secondary"><?= esc($item['satuan'] ?? 'PCS') ?></span></td>
-                                    <td class="text-center">
-                                        <?php if ($isHabis): ?>
-                                            <span class="badge bg-danger fs-6 px-2 py-1 shadow-xs">0</span>
-                                        <?php else: ?>
-                                            <span class="badge bg-warning text-dark fs-6 px-2 py-1 shadow-xs"><?= $stok ?></span>
-                                        <?php endif; ?>
-                                    </td>
+                                    <?php if ($isAdmin): ?>
+                                        <td class="text-center">
+                                            <?php if ($isHabis): ?>
+                                                <span class="badge bg-danger fs-6 px-2 py-1 shadow-xs">0</span>
+                                            <?php else: ?>
+                                                <span class="badge bg-warning text-dark fs-6 px-2 py-1 shadow-xs"><?= $stok ?></span>
+                                            <?php endif; ?>
+                                        </td>
+                                    <?php endif; ?>
                                     <td class="text-center font-monospace text-muted fw-semibold"><?= $minStok ?></td>
                                     <td>
                                         <div class="small text-truncate" style="max-width: 150px;" title="<?= esc($item['nama_supplier'] ?? '-') ?>">
