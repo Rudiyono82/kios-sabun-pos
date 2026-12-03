@@ -169,10 +169,35 @@ class PendingStok extends BaseController
             ]);
         }
 
-        $json = $this->request->getJSON(true) ?: $this->request->getPost();
+        $json = $this->request->getPost();
+        if (empty($json)) {
+            $rawBody = trim((string) $this->request->getBody());
+            if ($rawBody !== '') {
+                $decoded = json_decode($rawBody, true);
+                if (is_array($decoded)) {
+                    $json = $decoded;
+                }
+            }
+        }
 
-        $cleanNumber = function($val) {
-            return (float) str_replace(['.', ',', ' ', 'Rp'], '', (string)($val ?? 0));
+        $cleanNumber = function ($val): float {
+            $s = trim(str_ireplace(['Rp', ' '], '', (string) ($val ?? 0)));
+            if ($s === '') {
+                return 0.0;
+            }
+            if (str_contains($s, ',') && str_contains($s, '.')) {
+                if (strrpos($s, ',') > strrpos($s, '.')) {
+                    $s = str_replace('.', '', $s);
+                    $s = str_replace(',', '.', $s);
+                } else {
+                    $s = str_replace(',', '', $s);
+                }
+            } elseif (str_contains($s, ',')) {
+                $s = str_replace(',', '.', $s);
+            } elseif (preg_match('/^-?\d{1,3}(\.\d{3})+$/', $s)) {
+                $s = str_replace('.', '', $s);
+            }
+            return (float) $s;
         };
 
         $hargaBeli  = $cleanNumber($json['harga_beli'] ?? $pending['harga_beli']);
@@ -373,7 +398,16 @@ class PendingStok extends BaseController
      */
     public function executeUpdate()
     {
-        $idBarang = $this->request->getPost('id_barang') ?: ($this->request->getJSON(true)['id_barang'] ?? '');
+        $idBarang = $this->request->getPost('id_barang');
+        if (empty($idBarang)) {
+            $rawBody = trim((string) $this->request->getBody());
+            if ($rawBody !== '') {
+                $decoded = json_decode($rawBody, true);
+                if (is_array($decoded)) {
+                    $idBarang = $decoded['id_barang'] ?? '';
+                }
+            }
+        }
         if (empty($idBarang)) {
             return $this->response->setStatusCode(400)->setJSON([
                 'status'  => 'error',

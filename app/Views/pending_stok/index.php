@@ -544,15 +544,15 @@ $(document).ready(function() {
         $('#edit-display-beli-lama').text('Rp ' + parseFloat(d.hrgBeliLama).toLocaleString('id-ID'));
         $('#edit-display-jual-lama').text('Rp ' + parseFloat(d.hrgJualLama).toLocaleString('id-ID'));
 
-        $('#edit-harga-beli').val(d.hrgBeli);
-        $('#edit-harga-jual').val(d.hrgJual);
-        $('#edit-qty-a').val(d.qtyA);
-        $('#edit-hrg-a').val(d.hrgA);
-        $('#edit-qty-b').val(d.qtyB);
-        $('#edit-hrg-b').val(d.hrgB);
-        $('#edit-qty-c').val(d.qtyC);
-        $('#edit-hrg-c').val(d.hrgC);
-        $('#edit-catatan').val(d.catatan);
+        $('#edit-harga-beli').val(parseFloat(d.hrgBeli || 0));
+        $('#edit-harga-jual').val(parseFloat(d.hrgJual || 0));
+        $('#edit-qty-a').val(parseInt(d.qtyA || 0, 10));
+        $('#edit-hrg-a').val(parseFloat(d.hrgA || 0));
+        $('#edit-qty-b').val(parseInt(d.qtyB || 0, 10));
+        $('#edit-hrg-b').val(parseFloat(d.hrgB || 0));
+        $('#edit-qty-c').val(parseInt(d.qtyC || 0, 10));
+        $('#edit-hrg-c').val(parseFloat(d.hrgC || 0));
+        $('#edit-catatan').val(d.catatan || '');
 
         modalEdit.show();
     });
