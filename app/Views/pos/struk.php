@@ -5,12 +5,14 @@
 
 $lines = [];
 
-function centerLine($text, $width = 32) {
-    $text = trim($text);
-    $len = strlen($text);
-    if ($len >= $width) return substr($text, 0, $width);
-    $left = (int)floor(($width - $len) / 2);
-    return str_repeat(' ', $left) . $text;
+if (!function_exists('centerLine')) {
+    function centerLine($text, $width = 32) {
+        $text = trim($text);
+        $len = strlen($text);
+        if ($len >= $width) return substr($text, 0, $width);
+        $left = (int)floor(($width - $len) / 2);
+        return str_repeat(' ', $left) . $text;
+    }
 }
 
 // 1. Header Profil Toko (Rata Tengah Sesuai Permintaan Owner)
@@ -34,9 +36,12 @@ $lines[] = centerLine($waLine);
 $lines[] = "================================";
 
 // 2. Metadata Transaksi
-$lines[] = sprintf("No. Struk : %s", $penjualan['no_faktur']);
+$lines[] = sprintf(!empty($is_draft) ? "No. Draft : %s" : "No. Struk : %s", $penjualan['no_faktur']);
 $lines[] = sprintf("Kasir     : %s", $penjualan['nama_kasir'] ?? 'WARDAH');
 $lines[] = sprintf("Tanggal   : %s", date('d/m/Y H:i:s', strtotime($penjualan['tanggal'])));
+if (!empty($is_draft)) {
+    $lines[] = centerLine("[DRAFT PASCA CLOSING - BESOK]");
+}
 
 $lines[] = "--------------------------------";
 $lines[] = "Nama Item        Qty     Harga  ";

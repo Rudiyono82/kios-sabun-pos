@@ -139,6 +139,136 @@
 
 <!-- Baris Grafik & Alert Stok Menipis -->
 <?php $isAdmin = (session()->get('role') === 'admin'); ?>
+
+<?php if (!empty($posDrafts)): ?>
+<!-- ========================================================================= -->
+<!-- PANEL DRAFT TRANSAKSI POS PASCA-CLOSING (UNTUK DISIMPAN HARI ESOK)        -->
+<!-- ========================================================================= -->
+<div class="row g-4 mb-4" id="panel-draft-pos">
+    <div class="col-12">
+        <div class="card-modern p-4 border border-warning shadow-sm rounded-4 bg-white">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3 pb-3 border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-warning text-dark p-2 rounded-3 shadow-xs">
+                        <i class="bi bi-receipt-cutoff fs-5"></i>
+                    </span>
+                    <div>
+                        <h5 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                            Draft Transaksi POS (Pasca-Closing)
+                            <span class="badge bg-warning text-dark rounded-pill"><?= count($posDrafts) ?> Draft</span>
+                        </h5>
+                        <small class="text-muted">
+                            <?php if (!empty($readyDraftsCount)): ?>
+                                <span class="text-danger fw-semibold"><i class="bi bi-exclamation-circle-fill me-1"></i>Terdapat <?= (int)$readyDraftsCount ?> draft hari sebelumnya yang wajib disimpan ke POS hari ini sebelum mencetak Struk Rekap Harian.</span>
+                            <?php else: ?>
+                                Transaksi pasca-closing hari ini tersimpan sebagai draft (tidak menambah omzet hari ini) dan siap disimpan ke POS besok.
+                            <?php endif; ?>
+                        </small>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <?php if (!empty($readyDraftsCount) && $readyDraftsCount > 1): ?>
+                        <button type="button" class="btn btn-sm btn-primary fw-bold shadow-sm" id="btn-simpan-semua-draft" data-count="<?= (int)$readyDraftsCount ?>">
+                            <i class="bi bi-check2-all me-1"></i> Simpan Semua ke POS Hari Ini (<?= (int)$readyDraftsCount ?>)
+                        </button>
+                    <?php endif; ?>
+                    <a href="<?= base_url('pos') ?>" class="btn btn-sm btn-outline-secondary fw-semibold">
+                        <i class="bi bi-calculator me-1"></i> Ke Layar POS
+                    </a>
+                </div>
+            </div>
+
+            <div class="table-responsive rounded-3 border">
+                <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+                    <thead class="table-light text-uppercase small fw-bold">
+                        <tr>
+                            <th class="ps-3" style="width: 45px;">No</th>
+                            <th>No. Draft &amp; Waktu</th>
+                            <th>Kasir</th>
+                            <th>Rincian Item</th>
+                            <th class="text-center">Metode</th>
+                            <th class="text-end">Total Tagihan</th>
+                            <th class="text-center">Status Jadwal</th>
+                            <th class="text-center pe-3" style="width: 220px;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php $dNo = 1; foreach ($posDrafts as $df):
+                            $isReady = !empty($df['ready_to_move']);
+                            $itemsSummary = array_map(fn($it) => (float)$it['qty'] . 'x ' . $it['nama_barang'], $df['items'] ?? []);
+                        ?>
+                            <tr class="<?= $isReady ? 'table-warning-subtle' : '' ?>">
+                                <td class="ps-3 text-muted fw-semibold"><?= $dNo++ ?></td>
+                                <td>
+                                    <div class="fw-bold font-monospace text-primary"><?= esc($df['no_draft']) ?></div>
+                                    <small class="text-muted"><i class="bi bi-clock me-1"></i><?= date('d/m/Y H:i', strtotime($df['waktu_input'])) ?></small>
+                                    <?php if ($isAdmin && !empty($df['nama_cabang'])): ?>
+                                        <div><span class="badge bg-light text-dark border mt-1" style="font-size:0.68rem;"><?= esc($df['nama_cabang']) ?></span></div>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold text-dark"><?= esc($df['nama_kasir'] ?? '-') ?></div>
+                                    <?php if (!empty($df['kode_member'])): ?>
+                                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.68rem;">Member: <?= esc($df['kode_member']) ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <div class="small text-dark" style="max-width: 260px;">
+                                        <?= esc(implode(', ', array_slice($itemsSummary, 0, 3))) ?>
+                                        <?php if (count($itemsSummary) > 3): ?>
+                                            <span class="text-muted">(+<?= count($itemsSummary) - 3 ?> item lainnya)</span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <small class="text-muted"><?= (int)$df['total_item'] ?> macam &bull; <?= (float)$df['total_qty'] ?> qty</small>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-light text-dark border"><?= esc($df['metode_bayar'] ?? 'Cash') ?></span>
+                                </td>
+                                <td class="text-end fw-bold text-dark">
+                                    Rp <?= number_format((float)$df['grand_total'], 0, ',', '.') ?>
+                                </td>
+                                <td class="text-center">
+                                    <?php if ($isReady): ?>
+                                        <span class="badge bg-danger text-white px-2 py-1">
+                                            <i class="bi bi-bell-fill me-1"></i>Siap Simpan Hari Ini
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="badge bg-secondary-subtle text-secondary border px-2 py-1">
+                                            <i class="bi bi-calendar-event me-1"></i>Untuk Besok (<?= date('d/m/Y', strtotime($df['tanggal_target'])) ?>)
+                                        </span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="text-center pe-3">
+                                    <div class="d-flex justify-content-center gap-1">
+                                        <a href="<?= base_url('pos/cetak-struk/' . $df['no_draft']) ?>" target="_blank" class="btn btn-xs btn-outline-secondary py-1 px-2" title="Lihat / Cetak Ulang Struk Draft">
+                                            <i class="bi bi-printer"></i>
+                                        </a>
+                                        <?php if ($isReady): ?>
+                                            <button type="button"
+                                                class="btn btn-xs btn-success fw-bold py-1 px-2 btn-simpan-draft-hari-ini"
+                                                data-id="<?= (int)$df['id'] ?>"
+                                                data-nodraft="<?= esc($df['no_draft']) ?>"
+                                                data-total="<?= (float)$df['grand_total'] ?>"
+                                                data-metode="<?= esc($df['metode_bayar'] ?? 'Cash') ?>"
+                                                data-waktu="<?= date('d/m/Y H:i', strtotime($df['waktu_input'])) ?>">
+                                                <i class="bi bi-save2 me-1"></i> Simpan ke POS Hari Ini
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="button" class="btn btn-xs btn-light border text-muted py-1 px-2" disabled title="Draft hari ini baru dapat disimpan ke POS mulai tanggal <?= date('d/m/Y', strtotime($df['tanggal_target'])) ?>">
+                                                <i class="bi bi-lock me-1"></i> Simpan Besok
+                                            </button>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 <div class="row g-4 mb-4">
     <!-- Grafik Penjualan & Profit 7 Hari Terakhir -->
     <div class="col-12 col-lg-8">
@@ -640,6 +770,85 @@
 
         $('#count-visible-kritis').text(visibleCount);
     }
+
+    // Simpan 1 Draft Transaksi Pasca-Closing ke POS Hari Ini (dengan Popup Konfirmasi)
+    $(document).on('click', '.btn-simpan-draft-hari-ini', function() {
+        const $btn = $(this);
+        const idDraft = $btn.data('id');
+        const noDraft = $btn.data('nodraft');
+        const total = parseFloat($btn.data('total') || 0);
+        const metode = $btn.data('metode') || 'Cash';
+        const waktu = $btn.data('waktu') || '-';
+
+        Swal.fire({
+            icon: 'question',
+            title: 'Konfirmasi Simpan ke POS Hari Ini',
+            html: `
+                <div class="text-start small bg-light border rounded-3 p-3 mb-2">
+                    <div><strong>No. Draft:</strong> <span class="font-monospace">${noDraft}</span></div>
+                    <div><strong>Waktu Transaksi:</strong> ${waktu}</div>
+                    <div><strong>Metode Bayar:</strong> ${metode}</div>
+                    <div><strong>Total Tagihan:</strong> <span class="text-primary fw-bold">Rp ${total.toLocaleString('id-ID')}</span></div>
+                </div>
+                <p class="small text-muted mb-0">
+                    Transaksi akan dipindahkan ke pembukuan POS hari ini dengan Nomor Faktur resmi hari ini.<br>
+                    <strong>Stok tidak dipotong ulang</strong> karena sudah terpotong saat Draft dibuat.
+                </p>
+            `,
+            showCancelButton: true,
+            confirmButtonText: '<i class="bi bi-check-circle me-1"></i> Ya, Simpan ke POS Hari Ini!',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#198754'
+        }).then((res) => {
+            if (!res.isConfirmed) return;
+            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Menyimpan...');
+            $.post('<?= base_url('pos/simpan-draft-hari-ini') ?>', { id_draft: idDraft }, function(resp) {
+                if (resp.status === 'success') {
+                    Swal.fire('Berhasil Disimpan!', resp.message, 'success').then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    $btn.prop('disabled', false).html('<i class="bi bi-save2 me-1"></i> Simpan ke POS Hari Ini');
+                    Swal.fire('Gagal', resp.message || 'Gagal memindahkan Draft.', 'error');
+                }
+            }).fail(function(xhr) {
+                $btn.prop('disabled', false).html('<i class="bi bi-save2 me-1"></i> Simpan ke POS Hari Ini');
+                Swal.fire('Gagal', xhr.responseJSON?.message || 'Terjadi kesalahan saat menyimpan Draft.', 'error');
+            });
+        });
+    });
+
+    // Simpan Semua Draft Hari Sebelumnya ke POS Hari Ini
+    $('#btn-simpan-semua-draft').on('click', function() {
+        const $btn = $(this);
+        const count = $btn.data('count');
+
+        Swal.fire({
+            icon: 'question',
+            title: 'Simpan Semua Draft ke POS Hari Ini?',
+            html: `Yakin ingin memindahkan <strong>${count} transaksi Draft</strong> hari sebelumnya ke pembukuan POS hari ini sekaligus?`,
+            showCancelButton: true,
+            confirmButtonText: '<i class="bi bi-check2-all me-1"></i> Ya, Simpan Semua!',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#2563eb'
+        }).then((res) => {
+            if (!res.isConfirmed) return;
+            $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Memproses...');
+            $.post('<?= base_url('pos/simpan-semua-draft') ?>', {}, function(resp) {
+                if (resp.status === 'success') {
+                    Swal.fire('Semua Draft Disimpan!', resp.message, 'success').then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    $btn.prop('disabled', false).html('<i class="bi bi-check2-all me-1"></i> Simpan Semua ke POS Hari Ini');
+                    Swal.fire('Gagal', resp.message || 'Gagal menyimpan semua Draft.', 'error');
+                }
+            }).fail(function(xhr) {
+                $btn.prop('disabled', false).html('<i class="bi bi-check2-all me-1"></i> Simpan Semua ke POS Hari Ini');
+                Swal.fire('Gagal', xhr.responseJSON?.message || 'Terjadi kesalahan sistem.', 'error');
+            });
+        });
+    });
 </script>
 <?= $this->endSection() ?>
 

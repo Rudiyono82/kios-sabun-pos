@@ -29,6 +29,9 @@ $routes->group('pos', ['filter' => 'auth'], function($routes) {
     $routes->get('get-member-vouchers/(:any)', 'Pos::getMemberVouchers/$1');
     $routes->post('tukar-poin-member', 'Pos::tukarPoinMember');
     $routes->post('simpan-transaksi', 'Pos::simpanTransaksi');
+    $routes->post('simpan-draft-hari-ini', 'Pos::simpanDraftHariIni');
+    $routes->post('simpan-semua-draft', 'Pos::simpanSemuaDraft');
+    $routes->get('closing-status', 'Pos::closingStatus');
     $routes->get('cetak-struk/(:any)', 'Pos::cetakStruk/$1');
 });
 
@@ -182,6 +185,7 @@ $routes->group('member', ['filter' => 'auth'], function($routes) {
 $routes->group('laporan', ['filter' => 'auth'], function($routes) {
     $routes->get('harian', 'Laporan::harian');
     $routes->get('cetak-struk-harian', 'Laporan::cetakStrukHarian');
+    $routes->post('mark-closing', 'Laporan::markClosing');
     $routes->get('barang', 'Laporan::barang');
     $routes->get('barang/cetak', 'Laporan::cetakBarang');
     $routes->get('barang/excel', 'Laporan::excelBarang');

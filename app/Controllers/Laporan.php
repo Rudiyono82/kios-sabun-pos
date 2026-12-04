@@ -95,6 +95,11 @@ class Laporan extends BaseController
         // Nomor Laporan berbasis konversi Hex Profit (warisan VB6 Access agar Owner bisa membaca laba dari kode hex)
         $noLaporan = !empty($realTotalProfit) ? strtoupper(dechex((int) round($realTotalProfit))) : '0';
 
+        $draftModel = new \App\Models\PosDraftModel();
+        $targetCabangCheck = !$isAdmin ? $userCabangId : ((!empty($filterCabang) && $filterCabang !== 'semua') ? (int)$filterCabang : $userCabangId);
+        $unmovedPastDrafts = $draftModel->getUnmovedPastDrafts($targetCabangCheck, date('Y-m-d'));
+        $isClosedToday = $draftModel->isClosedOnDate($targetCabangCheck, $tgl);
+
         $data = [
             'title' => 'Laporan Harian Toko',
             'tanggal' => $tgl,
@@ -106,6 +111,8 @@ class Laporan extends BaseController
             'user_cabang_id' => $userCabangId,
             'filter_cabang' => $filterCabang,
             'cabang_list' => $cabangList,
+            'unmoved_past_drafts' => $unmovedPastDrafts,
+            'is_closed_today' => $isClosedToday,
             'rekap' => [
                 'omzet' => $totalOmzet,
                 'omzet_tunai' => $totalTunai,
@@ -148,6 +155,22 @@ class Laporan extends BaseController
                 $cabangTelp = '0857-7748-8367';
             }
             $profil['telepon'] = $cabangTelp;
+        }
+
+        // Validasi SOP Closing: Jika ingin mencetak laporan harian HARI INI, cek apakah masih ada Draft kemarin yang belum dipindahkan
+        $draftModel = new \App\Models\PosDraftModel();
+        $isToday = ($tgl === date('Y-m-d'));
+        if ($isToday) {
+            $unmovedPastDrafts = $draftModel->getUnmovedPastDrafts($targetCabangId, $tgl);
+            if (!empty($unmovedPastDrafts)) {
+                return view('laporan/closing_blocked', [
+                    'tanggal'       => $tgl,
+                    'cabang'        => $profil['nama_toko'] ?? 'KSP Metland Cileungsi',
+                    'drafts'        => $unmovedPastDrafts,
+                    'total_draft'   => count($unmovedPastDrafts),
+                    'total_nominal' => array_sum(array_map(fn($d) => (float) ($d['grand_total'] ?? 0), $unmovedPastDrafts)),
+                ]);
+            }
         }
 
         // Data Penjualan Hari Terpilih Terisolasi Cabang
@@ -287,10 +310,83 @@ class Laporan extends BaseController
             'total_pengeluaran' => $totalPengeluaran,
             'list_pengeluaran' => $listPengeluaran,
             'fisik_kas_laci' => $fisikKasLaci,
-            'penjualan' => $penjualan
+            'penjualan' => $penjualan,
+            'is_today' => $isToday,
+            'target_cabang_id' => $targetCabangId,
+            'is_closed_today' => $draftModel->isClosedOnDate($targetCabangId, $tgl),
         ];
 
         return view('laporan/struk_harian', $data);
+    }
+
+    public function markClosing()
+    {
+        $rawBody = trim((string) $this->request->getBody());
+        $payload = $this->request->getPost();
+        if (empty($payload) && $rawBody !== '') {
+            $decoded = json_decode($rawBody, true);
+            if (is_array($decoded)) {
+                $payload = $decoded;
+            }
+        }
+
+        $today = date('Y-m-d');
+        $tgl = trim((string) ($payload['tanggal'] ?? $today));
+        if ($tgl !== $today) {
+            return $this->response->setJSON([
+                'status'    => 'ignored',
+                'is_closed' => false,
+                'message'   => 'Hanya pencetakan laporan hari ini yang memicu Closing Transaction.'
+            ]);
+        }
+
+        $isAdmin = (session()->get('role') === 'admin');
+        $userCabangId = (int) (session()->get('id_cabang') ?: 1);
+        $reqCabangId = (int) ($payload['id_cabang'] ?? $userCabangId);
+        $targetCabangId = $isAdmin && $reqCabangId > 0 ? $reqCabangId : $userCabangId;
+
+        $draftModel = new \App\Models\PosDraftModel();
+        $unmovedPastDrafts = $draftModel->getUnmovedPastDrafts($targetCabangId, $today);
+        if (!empty($unmovedPastDrafts)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 'error',
+                'blocked' => true,
+                'message' => 'Tidak dapat closing! Masih ada ' . count($unmovedPastDrafts) . ' data Draft POS dari hari sebelumnya yang belum dipindahkan ke POS hari ini.'
+            ]);
+        }
+
+        $alreadyClosed = $draftModel->isClosedOnDate($targetCabangId, $today);
+        $closing = $draftModel->markClosing($targetCabangId, $today, [
+            'kode_user'          => session()->get('kode_user') ?? 'KASIR',
+            'nama_user'          => session()->get('nama_user') ?? 'Kasir',
+            'no_laporan'         => $payload['no_laporan'] ?? null,
+            'snapshot_omzet'     => (float) ($payload['snapshot_omzet'] ?? 0),
+            'snapshot_transaksi' => (int) ($payload['snapshot_transaksi'] ?? 0),
+        ]);
+
+        if (!$alreadyClosed) {
+            \App\Models\AuditLogModel::log(
+                'CLOSING_HARIAN',
+                'LAPORAN',
+                "Kasir mencetak Struk Rekap Harian ({$today}) — Status POS otomatis berpindah ke CLOSED TRANSACTION (Mode Draft Hari Esok).",
+                null,
+                [
+                    'tanggal'            => $today,
+                    'no_laporan'         => $closing['no_laporan'] ?? null,
+                    'snapshot_omzet'     => (float) ($closing['snapshot_omzet'] ?? 0),
+                    'snapshot_transaksi' => (int) ($closing['snapshot_transaksi'] ?? 0),
+                ],
+                $targetCabangId
+            );
+        }
+
+        return $this->response->setJSON([
+            'status'     => 'success',
+            'is_closed'  => true,
+            'already'    => $alreadyClosed,
+            'closed_at'  => $closing['closed_at'] ?? date('Y-m-d H:i:s'),
+            'message'    => 'Closing Transaction berhasil dicatat. Transaksi POS baru hari ini akan masuk sebagai Draft untuk hari esok.'
+        ]);
     }
 
     public function kartuStok()

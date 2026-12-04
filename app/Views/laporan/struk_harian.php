@@ -6,12 +6,14 @@
 
 $lines = [];
 
-function centerLine($text, $width = 32) {
-    $text = trim($text);
-    $len = strlen($text);
-    if ($len >= $width) return substr($text, 0, $width);
-    $left = (int)floor(($width - $len) / 2);
-    return str_repeat(' ', $left) . $text;
+if (!function_exists('centerLine')) {
+    function centerLine($text, $width = 32) {
+        $text = trim($text);
+        $len = strlen($text);
+        if ($len >= $width) return substr($text, 0, $width);
+        $left = (int)floor(($width - $len) / 2);
+        return str_repeat(' ', $left) . $text;
+    }
 }
 
 // 1. Header Profil Toko (Rata Tengah Sesuai Permintaan Owner)
@@ -320,15 +322,24 @@ $pageHeightMm = max(60, ceil($lineCount * 3.55 + $logoHeightMm + 2));
 </head>
 <body>
     <div class="action-bar no-print" style="flex-wrap:wrap;">
-        <button type="button" id="btn-raw-print" class="btn-act btn-act-print" onclick="kspCetakStruk()">
+        <button type="button" id="btn-raw-print" class="btn-act btn-act-print" onclick="triggerDailyPrint(false)">
             &#128438; CETAK STRUK
         </button>
-        <button type="button" id="btn-browser-print" class="btn-act" style="display:none; flex:0 0 auto;" onclick="window.print()">
+        <button type="button" id="btn-browser-print" class="btn-act" style="display:none; flex:0 0 auto;" onclick="triggerDailyPrint(true)">
             Dialog Browser
         </button>
         <button type="button" class="btn-act" style="flex:0 0 auto;" onclick="window.close()">
             &#10005; TUTUP
         </button>
+        <?php if (!empty($is_today)): ?>
+            <div id="closing-status-tip" style="width:100%;font-size:11px;font-family:sans-serif;font-weight:bold;padding:4px 8px;border-radius:4px;text-align:center;<?= !empty($is_closed_today) ? 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;' : 'background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;' ?>">
+                <?php if (!empty($is_closed_today)): ?>
+                    &#128274; STATUS HARI INI: CLOSED TRANSACTION (Transaksi POS berikutnya masuk Draft Hari Esok)
+                <?php else: ?>
+                    &#9432; Mencetak struk laporan hari ini akan otomatis menandai POS menjadi <b>CLOSED TRANSACTION</b>.
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
         <div id="raw-bridge-tip" style="width:100%;font-size:11px;color:#1e293b;background:#e2e8f0;padding:4px 8px;border-radius:4px;text-align:center;">
             <span id="raw-bridge-status" style="display:inline-block;padding:1px 6px;border-radius:3px;border:1px solid #cbd5e1;font-weight:bold;margin-right:4px;">Mengecek Bridge...</span>
             <a href="<?= base_url('downloads/KSP-Raw-Print-Bridge.zip') ?>" style="font-weight:bold;color:#0f172a;">Download KSP Raw Print Bridge</a>
@@ -385,5 +396,79 @@ $pageHeightMm = max(60, ceil($lineCount * 3.55 + $logoHeightMm + 2));
         <pre class="receipt-pre"><?= esc(implode("\n", $lines)) ?></pre>
     </div>
     <script src="<?= base_url('assets/js/ksp-raw-print.js') ?>?v=1"></script>
+    <script>
+        (function () {
+            var isTodayReport = <?= !empty($is_today) ? 'true' : 'false' ?>;
+            var closingMarked = <?= !empty($is_closed_today) ? 'true' : 'false' ?>;
+            var markUrl = '<?= base_url('laporan/mark-closing') ?>';
+            var payload = {
+                tanggal: '<?= esc($tanggal) ?>',
+                id_cabang: <?= (int) ($target_cabang_id ?? 1) ?>,
+                no_laporan: '<?= esc($no_laporan) ?>',
+                snapshot_omzet: <?= (float) ($total_omzet ?? 0) ?>,
+                snapshot_transaksi: <?= (int) ($total_transaksi ?? 0) ?>
+            };
+
+            function notifyPosClosed(closedAt) {
+                var tip = document.getElementById('closing-status-tip');
+                if (tip) {
+                    tip.style.background = '#fef3c7';
+                    tip.style.color = '#92400e';
+                    tip.style.borderColor = '#fcd34d';
+                    tip.innerHTML = '&#128274; STATUS HARI INI: CLOSED TRANSACTION (Transaksi POS berikutnya masuk Draft Hari Esok)';
+                }
+                var msg = { type: 'POS_CLOSED_TODAY', tanggal: payload.tanggal, id_cabang: payload.id_cabang, closed_at: closedAt || '' };
+                try {
+                    if (typeof BroadcastChannel !== 'undefined') {
+                        var bc = new BroadcastChannel('ksp_pos_closing');
+                        bc.postMessage(msg);
+                        bc.close();
+                    }
+                } catch (e) {}
+                try {
+                    localStorage.setItem('ksp_pos_closing_event', JSON.stringify(Object.assign({}, msg, { ts: Date.now() })));
+                } catch (e) {}
+                try {
+                    if (window.opener && !window.opener.closed && typeof window.opener.onPosClosedToday === 'function') {
+                        window.opener.onPosClosedToday(msg);
+                    }
+                } catch (e) {}
+            }
+
+            function markClosingIfToday() {
+                if (!isTodayReport) return Promise.resolve(null);
+                return fetch(markUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                    keepalive: true
+                })
+                .then(function (r) { return r.json(); })
+                .then(function (res) {
+                    if (res && res.is_closed) {
+                        closingMarked = true;
+                        notifyPosClosed(res.closed_at);
+                    }
+                    return res;
+                })
+                .catch(function () { return null; });
+            }
+
+            window.triggerDailyPrint = function (useBrowser) {
+                markClosingIfToday();
+                if (useBrowser) {
+                    window.print();
+                } else {
+                    kspCetakStruk();
+                }
+            };
+
+            window.addEventListener('beforeprint', function () {
+                if (isTodayReport && !closingMarked) {
+                    markClosingIfToday();
+                }
+            });
+        })();
+    </script>
 </body>
 </html>

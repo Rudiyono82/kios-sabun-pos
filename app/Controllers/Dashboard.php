@@ -35,6 +35,24 @@ class Dashboard extends BaseController
             ->orderBy('barang_pending_stok.id', 'DESC')
             ->findAll(100);
 
+        // Ambil data Draft Transaksi POS pasca-closing (untuk hari esok)
+        $draftModel = new \App\Models\PosDraftModel();
+        $posDrafts = $draftModel->getActiveDraftsWithDetails($cabangFilter);
+        if (!$isAdmin) {
+            foreach ($posDrafts as &$pd) {
+                unset($pd['total_profit']);
+                if (!empty($pd['items']) && is_array($pd['items'])) {
+                    foreach ($pd['items'] as &$pdi) {
+                        unset($pdi['profit'], $pdi['harga_beli']);
+                    }
+                    unset($pdi);
+                }
+            }
+            unset($pd);
+        }
+        $readyDraftsCount = count(array_filter($posDrafts, fn($d) => !empty($d['ready_to_move'])));
+        $isClosedToday = $draftModel->isClosedOnDate($userCabangId, date('Y-m-d'));
+
         $countPendingBelumSetuju = 0;
         $countPendingSetuju = 0;
         foreach ($pendingStok as $ps) {
@@ -71,6 +89,9 @@ class Dashboard extends BaseController
             'kas' => $ringkasanKas,
             'totalBarang' => $totalBarang,
             'totalMember' => $totalMember,
+            'posDrafts' => $posDrafts,
+            'readyDraftsCount' => $readyDraftsCount,
+            'isClosedToday' => $isClosedToday,
         ];
 
         return view('dashboard/index', $data);

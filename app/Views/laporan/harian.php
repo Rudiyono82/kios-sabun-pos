@@ -24,9 +24,15 @@
                 <?php endif; ?>
                 <button type="submit" class="btn btn-sm btn-outline-primary"><i class="bi bi-filter"></i> Filter</button>
             </form>
-            <a href="<?= base_url('laporan/cetak-struk-harian?tanggal=' . $tanggal . (!empty($filter_cabang) ? '&id_cabang=' . $filter_cabang : '')) ?>" target="_blank" onclick="window.open(this.href, 'StrukHarian', 'width=440,height=700'); return false;" class="btn btn-sm btn-dark fw-bold text-nowrap shadow-sm">
-                <i class="bi bi-receipt me-1 text-warning"></i> Struk Kasir (Thermal)
-            </a>
+            <?php if (!empty($unmoved_past_drafts) && $tanggal === date('Y-m-d')): ?>
+                <button type="button" class="btn btn-sm btn-danger fw-bold text-nowrap shadow-sm" onclick="alertBlockedDailyPrint(<?= count($unmoved_past_drafts) ?>)">
+                    <i class="bi bi-lock-fill me-1"></i> Struk Kasir (Ada <?= count($unmoved_past_drafts) ?> Draft!)
+                </button>
+            <?php else: ?>
+                <a href="<?= base_url('laporan/cetak-struk-harian?tanggal=' . $tanggal . (!empty($filter_cabang) ? '&id_cabang=' . $filter_cabang : '')) ?>" target="_blank" onclick="window.open(this.href, 'StrukHarian', 'width=440,height=700'); return false;" class="btn btn-sm btn-dark fw-bold text-nowrap shadow-sm">
+                    <i class="bi bi-receipt me-1 text-warning"></i> Struk Kasir (Thermal)
+                </a>
+            <?php endif; ?>
             <button type="button" class="btn btn-sm btn-primary" onclick="window.print()"><i class="bi bi-printer"></i> Cetak A4</button>
         </div>
     </div>
@@ -482,6 +488,21 @@
             });
         }
     });
+    function alertBlockedDailyPrint(draftCount) {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Cetak Laporan Harian Diblokir',
+            html: 'Masih ada <strong>' + draftCount + ' transaksi Draft POS</strong> dari hari sebelumnya yang belum dipindahkan ke POS hari ini.<br><br>Silakan buka <strong>Dashboard</strong> dan klik tombol <strong>"Simpan ke POS Hari Ini"</strong> terlebih dahulu sebelum mencetak Struk Rekap Harian.',
+            confirmButtonText: '<i class="bi bi-speedometer2 me-1"></i> Buka Dashboard Sekarang',
+            showCancelButton: true,
+            cancelButtonText: 'Tutup',
+            confirmButtonColor: '#2563eb'
+        }).then((res) => {
+            if (res.isConfirmed) {
+                window.location.href = '<?= base_url('dashboard') ?>#panel-draft-pos';
+            }
+        });
+    }
 </script>
 <?= $this->endSection() ?>
 

@@ -35,10 +35,17 @@ class Pos extends BaseController
     {
         $penjualanModel = new PenjualanModel();
         $memberModel = new MemberModel();
+        $draftModel = new \App\Models\PosDraftModel();
 
+        $idCabang = (int)(session()->get('id_cabang') ?: 1);
+        $today = date('Y-m-d');
         $kasAwalRow = $this->getKasAwalHariIni();
         $hasKasAwal = !empty($kasAwalRow);
         $nominalKasAwal = $hasKasAwal ? (float)$kasAwalRow['total'] : 0;
+
+        $closingRow = $draftModel->getClosingRecord($idCabang, $today);
+        $unmovedPastDrafts = $draftModel->getUnmovedPastDrafts($idCabang, $today);
+        $unmovedDraftsTotal = array_sum(array_map(fn($d) => (float)($d['grand_total'] ?? 0), $unmovedPastDrafts));
 
         $data = [
             'title' => 'Mesin Kasir POS Modern',
@@ -46,9 +53,30 @@ class Pos extends BaseController
             'members' => $memberModel->orderBy('nama', 'ASC')->findAll(),
             'has_kas_awal' => $hasKasAwal,
             'nominal_kas_awal' => $nominalKasAwal,
+            'is_closed_today' => !empty($closingRow),
+            'closing_row' => $closingRow,
+            'unmoved_past_drafts' => $unmovedPastDrafts,
+            'unmoved_drafts_total' => $unmovedDraftsTotal,
         ];
 
         return view('pos/index', $data);
+    }
+
+    public function closingStatus()
+    {
+        $draftModel = new \App\Models\PosDraftModel();
+        $idCabang = (int)(session()->get('id_cabang') ?: 1);
+        $today = date('Y-m-d');
+        $closingRow = $draftModel->getClosingRecord($idCabang, $today);
+        $unmovedPastDrafts = $draftModel->getUnmovedPastDrafts($idCabang, $today);
+
+        return $this->response->setJSON([
+            'status' => 'success',
+            'is_closed_today' => !empty($closingRow),
+            'closed_at' => $closingRow['closed_at'] ?? null,
+            'unmoved_drafts_count' => count($unmovedPastDrafts),
+            'unmoved_drafts_total' => array_sum(array_map(fn($d) => (float)($d['grand_total'] ?? 0), $unmovedPastDrafts)),
+        ]);
     }
 
     public function search()
@@ -251,6 +279,9 @@ class Pos extends BaseController
         $db = \Config\Database::connect();
         $userCode = session()->get('kode_user') ?? 'KASIR1';
         $idCabang = (int)(session()->get('id_cabang') ?: 1);
+        $today = date('Y-m-d');
+        $draftModel = new \App\Models\PosDraftModel();
+        $isClosedToday = $draftModel->isClosedOnDate($idCabang, $today);
 
         $json = $this->request->getJSON(true);
         if (!$json || empty($json['items'])) {
@@ -271,7 +302,7 @@ class Pos extends BaseController
         }
 
         try {
-            // 1.2 Idempotency Check: Cek apakah token transaksi dari client sudah pernah diproses
+            // 1.2 Idempotency Check: Cek apakah token transaksi dari client sudah pernah diproses (baik reguler maupun draft)
             $clientToken = !empty($json['client_token']) ? trim((string)$json['client_token']) : null;
             if ($clientToken) {
                 $tokenMatch = $db->table('penjualan')
@@ -285,6 +316,7 @@ class Pos extends BaseController
                 if ($tokenMatch) {
                     return $this->response->setJSON([
                         'status' => 'success',
+                        'is_draft' => false,
                         'message' => 'Transaksi berhasil diproses!',
                         'no_faktur' => $tokenMatch['no_faktur'],
                         'grand_total' => (float)$tokenMatch['grand_total'],
@@ -293,6 +325,28 @@ class Pos extends BaseController
                         'bayar' => (float)$tokenMatch['bayar'],
                         'kembalian' => (float)$tokenMatch['kembalian'],
                         'is_member' => !empty($tokenMatch['kode_member']),
+                        'wa_auto_sent' => false,
+                        'wa_send_msg' => ''
+                    ]);
+                }
+
+                $draftTokenMatch = $db->table('pos_draft_transaksi')
+                    ->where('client_token', $clientToken)
+                    ->orderBy('id', 'DESC')
+                    ->get()->getRowArray();
+
+                if ($draftTokenMatch) {
+                    return $this->response->setJSON([
+                        'status' => 'success',
+                        'is_draft' => true,
+                        'message' => 'Transaksi Draft pasca-closing berhasil disimpan untuk hari esok!',
+                        'no_faktur' => $draftTokenMatch['no_draft'],
+                        'grand_total' => (float)$draftTokenMatch['grand_total'],
+                        'raw_total' => (float)$draftTokenMatch['grand_total'],
+                        'pembulatan' => 0,
+                        'bayar' => (float)$draftTokenMatch['bayar'],
+                        'kembalian' => (float)$draftTokenMatch['kembalian'],
+                        'is_member' => !empty($draftTokenMatch['kode_member']),
                         'wa_auto_sent' => false,
                         'wa_send_msg' => ''
                     ]);
@@ -377,38 +431,69 @@ class Pos extends BaseController
             $bayar = (float) str_replace(['.', ',', ' '], '', (string)($json['bayar'] ?? 0));
             $kembalian = $bayar - $grandTotal;
 
-            // 1.3 Debounce Check: Cek transaksi terakhir kasir ini dalam window 30 detik (sebelum potong stok & buat faktur baru)
-            $lastTx = $db->table('penjualan')
-                ->where('kode_user', $userCode)
-                ->where('id_cabang', $idCabang)
-                ->orderBy('id', 'DESC')
-                ->limit(1)
-                ->get()->getRowArray();
+            // 1.3 Debounce Check: Cek transaksi terakhir kasir ini dalam window 30 detik (sebelum potong stok & buat faktur/draft baru)
+            if ($isClosedToday) {
+                $lastDraftTx = $db->table('pos_draft_transaksi')
+                    ->where('kode_user', $userCode)
+                    ->where('id_cabang', $idCabang)
+                    ->orderBy('id', 'DESC')
+                    ->limit(1)
+                    ->get()->getRowArray();
 
-            if ($lastTx) {
-                $txTime = strtotime($lastTx['created_at'] ?? $lastTx['tanggal'] ?? '');
-                $timeDiff = abs(time() - $txTime);
-                if ($timeDiff <= 30 && (float)$lastTx['grand_total'] == $grandTotal && (int)$lastTx['total_item'] == $totalItem && (float)$lastTx['total_qty'] == $totalQty) {
-                    return $this->response->setJSON([
-                        'status' => 'success',
-                        'message' => 'Transaksi berhasil diproses!',
-                        'no_faktur' => $lastTx['no_faktur'],
-                        'grand_total' => (float)$lastTx['grand_total'],
-                        'raw_total' => (float)$lastTx['grand_total'],
-                        'pembulatan' => 0,
-                        'bayar' => (float)$lastTx['bayar'],
-                        'kembalian' => (float)$lastTx['kembalian'],
-                        'is_member' => !empty($lastTx['kode_member']),
-                        'wa_auto_sent' => false,
-                        'wa_send_msg' => ''
-                    ]);
+                if ($lastDraftTx) {
+                    $txTime = strtotime($lastDraftTx['created_at'] ?? $lastDraftTx['waktu_input'] ?? '');
+                    $timeDiff = abs(time() - $txTime);
+                    if ($timeDiff <= 30 && (float)$lastDraftTx['grand_total'] == $grandTotal && (int)$lastDraftTx['total_item'] == $totalItem && (float)$lastDraftTx['total_qty'] == $totalQty) {
+                        return $this->response->setJSON([
+                            'status' => 'success',
+                            'is_draft' => true,
+                            'message' => 'Transaksi Draft pasca-closing berhasil disimpan untuk hari esok!',
+                            'no_faktur' => $lastDraftTx['no_draft'],
+                            'grand_total' => (float)$lastDraftTx['grand_total'],
+                            'raw_total' => (float)$lastDraftTx['grand_total'],
+                            'pembulatan' => 0,
+                            'bayar' => (float)$lastDraftTx['bayar'],
+                            'kembalian' => (float)$lastDraftTx['kembalian'],
+                            'is_member' => !empty($lastDraftTx['kode_member']),
+                            'wa_auto_sent' => false,
+                            'wa_send_msg' => ''
+                        ]);
+                    }
+                }
+            } else {
+                $lastTx = $db->table('penjualan')
+                    ->where('kode_user', $userCode)
+                    ->where('id_cabang', $idCabang)
+                    ->orderBy('id', 'DESC')
+                    ->limit(1)
+                    ->get()->getRowArray();
+
+                if ($lastTx) {
+                    $txTime = strtotime($lastTx['created_at'] ?? $lastTx['tanggal'] ?? '');
+                    $timeDiff = abs(time() - $txTime);
+                    if ($timeDiff <= 30 && (float)$lastTx['grand_total'] == $grandTotal && (int)$lastTx['total_item'] == $totalItem && (float)$lastTx['total_qty'] == $totalQty) {
+                        return $this->response->setJSON([
+                            'status' => 'success',
+                            'is_draft' => false,
+                            'message' => 'Transaksi berhasil diproses!',
+                            'no_faktur' => $lastTx['no_faktur'],
+                            'grand_total' => (float)$lastTx['grand_total'],
+                            'raw_total' => (float)$lastTx['grand_total'],
+                            'pembulatan' => 0,
+                            'bayar' => (float)$lastTx['bayar'],
+                            'kembalian' => (float)$lastTx['kembalian'],
+                            'is_member' => !empty($lastTx['kode_member']),
+                            'wa_auto_sent' => false,
+                            'wa_send_msg' => ''
+                        ]);
+                    }
                 }
             }
 
             $db->transStart();
 
             $penjualanModel = new PenjualanModel();
-            $noFaktur = $penjualanModel->generateNoFaktur();
+            $noFaktur = $isClosedToday ? $draftModel->generateNoDraft() : $penjualanModel->generateNoFaktur();
 
             $detailRecords = [];
             $kartuStokRecords = [];
@@ -496,44 +581,106 @@ class Pos extends BaseController
                 ];
             }
 
-            // Insert Master Penjualan
-            $db->table('penjualan')->insert([
-                'id_cabang' => $idCabang,
-                'no_faktur' => $noFaktur,
-                'tanggal' => date('Y-m-d H:i:s'),
-                'kode_user' => $userCode,
-                'nama_kasir' => session()->get('nama_user') ?? 'Kasir Utama',
-                'kode_member' => $json['kode_member'] ?: null,
-                'total_item' => $totalItem,
-                'total_qty' => $totalQty,
-                'subtotal' => $subtotal,
-                'diskon' => $diskon,
-                'potongan_tukar_jerigen' => $potonganJerigen,
-                'kode_voucher' => $kodeVoucher,
-                'potongan_voucher' => $potonganVoucher,
-                'grand_total' => $grandTotal,
-                'bayar' => $bayar,
-                'kembalian' => $kembalian >= 0 ? $kembalian : 0,
-                'metode_bayar' => $json['metode_bayar'] ?? 'Cash',
-                'no_kartu' => $json['no_kartu'] ?? null,
-                'total_profit' => $totalProfit,
-                'client_token' => $clientToken,
-                'catatan' => trim(($json['catatan'] ?? '') . ($clientToken ? ' [TOKEN:' . $clientToken . ']' : '')),
-                'created_at' => date('Y-m-d H:i:s'),
-            ]);
+            $nowTs = date('Y-m-d H:i:s');
+            if ($isClosedToday) {
+                // Mode Draft Pasca-Closing: simpan ke pos_draft_transaksi (TIDAK menambah omzet / data_keuangan hari ini)
+                $draftPayload = [
+                    'id_cabang'              => $idCabang,
+                    'no_draft'               => $noFaktur,
+                    'tanggal_draft'          => $today,
+                    'tanggal_target'         => date('Y-m-d', strtotime($today . ' +1 day')),
+                    'waktu_input'            => $nowTs,
+                    'kode_user'              => $userCode,
+                    'nama_kasir'             => session()->get('nama_user') ?? 'Kasir Utama',
+                    'kode_member'            => !empty($json['kode_member']) ? $json['kode_member'] : null,
+                    'total_item'             => $totalItem,
+                    'total_qty'              => $totalQty,
+                    'subtotal'               => $subtotal,
+                    'diskon'                 => $diskon,
+                    'potongan_tukar_jerigen' => $potonganJerigen,
+                    'kode_voucher'           => $kodeVoucher,
+                    'potongan_voucher'       => $potonganVoucher,
+                    'grand_total'            => $grandTotal,
+                    'bayar'                  => $bayar,
+                    'kembalian'              => $kembalian >= 0 ? $kembalian : 0,
+                    'metode_bayar'           => $json['metode_bayar'] ?? 'Cash',
+                    'no_kartu'               => $json['no_kartu'] ?? null,
+                    'total_profit'           => $totalProfit,
+                    'client_token'           => $clientToken,
+                    'catatan'                => trim(($json['catatan'] ?? '') . ($clientToken ? ' [TOKEN:' . $clientToken . ']' : '')),
+                    'status'                 => 'Draft',
+                    'created_at'             => $nowTs,
+                ];
+                $db->table('pos_draft_transaksi')->insert($draftPayload);
+                $idDraft = (int) $db->insertID();
+
+                if (!empty($detailRecords)) {
+                    $draftDetailRecords = array_map(function ($dr) use ($idDraft, $noFaktur) {
+                        return [
+                            'id_draft'    => $idDraft,
+                            'no_draft'    => $noFaktur,
+                            'id_barang'   => $dr['id_barang'],
+                            'nama_barang' => $dr['nama_barang'],
+                            'harga_beli'  => $dr['harga_beli'],
+                            'harga_jual'  => $dr['harga_jual'],
+                            'qty'         => $dr['qty'],
+                            'subtotal'    => $dr['subtotal'],
+                            'profit'      => $dr['profit'],
+                        ];
+                    }, $detailRecords);
+                    $db->table('pos_draft_detail')->insertBatch($draftDetailRecords);
+                }
+            } else {
+                // Insert Master Penjualan Reguler
+                $db->table('penjualan')->insert([
+                    'id_cabang' => $idCabang,
+                    'no_faktur' => $noFaktur,
+                    'tanggal' => $nowTs,
+                    'kode_user' => $userCode,
+                    'nama_kasir' => session()->get('nama_user') ?? 'Kasir Utama',
+                    'kode_member' => $json['kode_member'] ?: null,
+                    'total_item' => $totalItem,
+                    'total_qty' => $totalQty,
+                    'subtotal' => $subtotal,
+                    'diskon' => $diskon,
+                    'potongan_tukar_jerigen' => $potonganJerigen,
+                    'kode_voucher' => $kodeVoucher,
+                    'potongan_voucher' => $potonganVoucher,
+                    'grand_total' => $grandTotal,
+                    'bayar' => $bayar,
+                    'kembalian' => $kembalian >= 0 ? $kembalian : 0,
+                    'metode_bayar' => $json['metode_bayar'] ?? 'Cash',
+                    'no_kartu' => $json['no_kartu'] ?? null,
+                    'total_profit' => $totalProfit,
+                    'client_token' => $clientToken,
+                    'catatan' => trim(($json['catatan'] ?? '') . ($clientToken ? ' [TOKEN:' . $clientToken . ']' : '')),
+                    'created_at' => $nowTs,
+                ]);
+
+                // Insert Details
+                if (!empty($detailRecords)) {
+                    $db->table('penjualan_detail')->insertBatch($detailRecords);
+                }
+
+                // Catat ke Arus Kas
+                $db->table('data_keuangan')->insert([
+                    'id_cabang' => $idCabang,
+                    'tanggal' => $nowTs,
+                    'jenis_keuangan' => 'Pemasukan',
+                    'nama_keuangan' => 'Penjualan ' . $noFaktur . ' (' . ($json['metode_bayar'] ?? 'Cash') . ')',
+                    'total' => $grandTotal,
+                    'keterangan' => 'Kasir POS (' . (session()->get('nama_cabang') ?? 'Cabang') . ')',
+                    'kode_user' => session()->get('kode_user') ?? 'KASIR1'
+                ]);
+            }
 
             // Jika ada voucher yang digunakan, tandai terpakai
             if (!empty($kodeVoucher)) {
                 $db->table('voucher')->where('kode_voucher', $kodeVoucher)->update([
                     'is_aktif' => 0,
                     'no_faktur_terpakai' => $noFaktur,
-                    'tgl_terpakai' => date('Y-m-d H:i:s')
+                    'tgl_terpakai' => $nowTs
                 ]);
-            }
-
-            // Insert Details
-            if (!empty($detailRecords)) {
-                $db->table('penjualan_detail')->insertBatch($detailRecords);
             }
 
             // Insert Kartu Stok
@@ -541,19 +688,12 @@ class Pos extends BaseController
                 $db->table('kartu_stok')->insertBatch($kartuStokRecords);
             }
 
-            // Catat ke Arus Kas
-            $db->table('data_keuangan')->insert([
-                'id_cabang' => $idCabang,
-                'tanggal' => date('Y-m-d H:i:s'),
-                'jenis_keuangan' => 'Pemasukan',
-                'nama_keuangan' => 'Penjualan ' . $noFaktur . ' (' . ($json['metode_bayar'] ?? 'Cash') . ')',
-                'total' => $grandTotal,
-                'keterangan' => 'Kasir POS (' . (session()->get('nama_cabang') ?? 'Cabang') . ')',
-                'kode_user' => session()->get('kode_user') ?? 'KASIR1'
-            ]);
-
             // Catat ke Audit Trail
-            \App\Models\AuditLogModel::log('TRANSAKSI_POS', 'POS', "Penjualan Faktur {$noFaktur} senilai Rp " . number_format($grandTotal, 0, ',', '.') . " (" . ($json['metode_bayar'] ?? 'Cash') . ") oleh " . (session()->get('nama_user') ?? 'Kasir'), null, ['no_faktur' => $noFaktur, 'grand_total' => $grandTotal, 'total_item' => $totalItem], $idCabang);
+            if ($isClosedToday) {
+                \App\Models\AuditLogModel::log('TRANSAKSI_POS_DRAFT', 'POS', "Draft Penjualan Pasca-Closing {$noFaktur} senilai Rp " . number_format($grandTotal, 0, ',', '.') . " (" . ($json['metode_bayar'] ?? 'Cash') . ") untuk hari esok oleh " . (session()->get('nama_user') ?? 'Kasir'), null, ['no_draft' => $noFaktur, 'grand_total' => $grandTotal, 'total_item' => $totalItem], $idCabang);
+            } else {
+                \App\Models\AuditLogModel::log('TRANSAKSI_POS', 'POS', "Penjualan Faktur {$noFaktur} senilai Rp " . number_format($grandTotal, 0, ',', '.') . " (" . ($json['metode_bayar'] ?? 'Cash') . ") oleh " . (session()->get('nama_user') ?? 'Kasir'), null, ['no_faktur' => $noFaktur, 'grand_total' => $grandTotal, 'total_item' => $totalItem], $idCabang);
+            }
 
             // Ambil profil cabang / toko untuk struk & WA
             $cabang = $db->table('cabang')->where('id', $idCabang)->get()->getRowArray()
@@ -663,7 +803,8 @@ class Pos extends BaseController
 
             return $this->response->setJSON([
                 'status' => 'success',
-                'message' => 'Transaksi berhasil diproses!',
+                'is_draft' => $isClosedToday,
+                'message' => $isClosedToday ? 'Transaksi Draft pasca-closing berhasil disimpan untuk hari esok!' : 'Transaksi berhasil diproses!',
                 'no_faktur' => $noFaktur,
                 'grand_total' => $grandTotal,
                 'raw_total' => $rawGrandTotal,
@@ -692,12 +833,42 @@ class Pos extends BaseController
     public function cetakStruk($noFaktur)
     {
         $db = \Config\Database::connect();
+        $isDraft = false;
+        $noFakturFinal = null;
         $penjualan = $db->table('penjualan')->where('no_faktur', $noFaktur)->get()->getRowArray();
-        if (!$penjualan) {
-            return 'Faktur tidak ditemukan!';
-        }
 
-        $items = $db->table('penjualan_detail')->where('no_faktur', $noFaktur)->get()->getResultArray();
+        if ($penjualan) {
+            $items = $db->table('penjualan_detail')->where('no_faktur', $noFaktur)->get()->getResultArray();
+        } else {
+            $draftModel = new \App\Models\PosDraftModel();
+            $draftBundle = $draftModel->getDraftDetailByNo($noFaktur);
+            if (!$draftBundle) {
+                return 'Faktur tidak ditemukan!';
+            }
+            $dr = $draftBundle['draft'];
+            $isDraft = true;
+            $noFakturFinal = $dr['no_faktur_final'] ?? null;
+            $penjualan = [
+                'id_cabang'              => $dr['id_cabang'],
+                'no_faktur'              => $dr['no_draft'],
+                'tanggal'                => $dr['waktu_input'],
+                'kode_user'              => $dr['kode_user'],
+                'nama_kasir'             => $dr['nama_kasir'],
+                'kode_member'            => $dr['kode_member'],
+                'total_item'             => $dr['total_item'],
+                'total_qty'              => $dr['total_qty'],
+                'subtotal'               => $dr['subtotal'],
+                'diskon'                 => $dr['diskon'],
+                'potongan_tukar_jerigen' => $dr['potongan_tukar_jerigen'],
+                'kode_voucher'           => $dr['kode_voucher'],
+                'potongan_voucher'       => $dr['potongan_voucher'],
+                'grand_total'            => $dr['grand_total'],
+                'bayar'                  => $dr['bayar'],
+                'kembalian'              => $dr['kembalian'],
+                'metode_bayar'           => $dr['metode_bayar'],
+            ];
+            $items = $draftBundle['items'];
+        }
         
         // Prioritaskan informasi cabang tempat transaksi dibuat
         $cabang = null;
@@ -724,13 +895,249 @@ class Pos extends BaseController
         }
 
         $data = [
-            'penjualan' => $penjualan,
-            'items'     => $items,
-            'profil'    => $profil,
-            'cabang'    => $cabang
+            'penjualan'       => $penjualan,
+            'items'           => $items,
+            'profil'          => $profil,
+            'cabang'          => $cabang,
+            'is_draft'        => $isDraft,
+            'no_faktur_final' => $noFakturFinal,
         ];
 
         return view('pos/struk', $data);
+    }
+
+    /**
+     * Pindahkan satu transaksi Draft pasca-closing ke penjualan POS hari ini.
+     * Stok TIDAK dipotong ulang karena sudah dipotong saat Draft dibuat.
+     */
+    public function simpanDraftHariIni()
+    {
+        $rawBody = trim((string) $this->request->getBody());
+        $payload = $this->request->getPost();
+        if (empty($payload) && $rawBody !== '') {
+            $decoded = json_decode($rawBody, true);
+            if (is_array($decoded)) {
+                $payload = $decoded;
+            }
+        }
+
+        $draftId = (int) ($payload['id_draft'] ?? $payload['id'] ?? 0);
+        if ($draftId <= 0) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 'error',
+                'message' => 'ID Draft transaksi wajib disertakan.'
+            ]);
+        }
+
+        $result = $this->promoteSingleDraft($draftId);
+        return $this->response->setStatusCode($result['http_code'])->setJSON($result['body']);
+    }
+
+    /**
+     * Pindahkan seluruh transaksi Draft pasca-closing hari sebelumnya ke POS hari ini.
+     */
+    public function simpanSemuaDraft()
+    {
+        $isAdmin = (session()->get('role') === 'admin');
+        $userCabangId = (int) (session()->get('id_cabang') ?: 1);
+        $rawBody = trim((string) $this->request->getBody());
+        $payload = $this->request->getPost();
+        if (empty($payload) && $rawBody !== '') {
+            $decoded = json_decode($rawBody, true);
+            if (is_array($decoded)) {
+                $payload = $decoded;
+            }
+        }
+        $reqCabang = $payload['id_cabang'] ?? null;
+        $targetCabang = $isAdmin
+            ? (($reqCabang !== null && $reqCabang !== '' && $reqCabang !== 'semua') ? (int) $reqCabang : null)
+            : $userCabangId;
+
+        $draftModel = new \App\Models\PosDraftModel();
+        $drafts = $draftModel->getUnmovedPastDrafts($targetCabang, date('Y-m-d'));
+        if (empty($drafts)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 'error',
+                'message' => 'Tidak ada Draft transaksi dari hari sebelumnya yang siap dipindahkan ke POS hari ini.'
+            ]);
+        }
+
+        $moved = [];
+        $errors = [];
+        foreach ($drafts as $d) {
+            $res = $this->promoteSingleDraft((int) $d['id']);
+            if ($res['http_code'] === 200) {
+                $moved[] = $res['body']['no_faktur'] ?? $d['no_draft'];
+            } else {
+                $errors[] = ($d['no_draft'] ?? $d['id']) . ': ' . ($res['body']['message'] ?? 'Gagal');
+            }
+        }
+
+        if (empty($moved)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 'error',
+                'message' => implode(' | ', $errors)
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'status'      => 'success',
+            'moved_count' => count($moved),
+            'fakturs'     => $moved,
+            'message'     => count($moved) . ' transaksi Draft berhasil disimpan ke POS hari ini (' . implode(', ', $moved) . ').'
+        ]);
+    }
+
+    private function promoteSingleDraft(int $draftId): array
+    {
+        $db = \Config\Database::connect();
+        $draftModel = new \App\Models\PosDraftModel();
+        $draftModel->ensureSchema();
+
+        $isAdmin = (session()->get('role') === 'admin');
+        $userCabangId = (int) (session()->get('id_cabang') ?: 1);
+        $today = date('Y-m-d');
+        $nowTs = date('Y-m-d H:i:s');
+        $callerNama = session()->get('nama_user') ?? session()->get('kode_user') ?? 'Kasir';
+
+        $isMysql = (stripos((string) $db->DBDriver, 'mysql') !== false);
+        $lockName = 'pos_draft_promote_' . $draftId;
+        if ($isMysql) {
+            try {
+                $db->query("SELECT GET_LOCK(?, 10)", [$lockName]);
+            } catch (\Throwable $e) {}
+        }
+
+        try {
+            $draft = $db->table('pos_draft_transaksi')->where('id', $draftId)->get()->getRowArray();
+            if (!$draft) {
+                return ['http_code' => 404, 'body' => ['status' => 'error', 'message' => 'Data Draft transaksi tidak ditemukan.']];
+            }
+
+            $draftCabangId = (int) ($draft['id_cabang'] ?: 1);
+            if (!$isAdmin && $draftCabangId !== $userCabangId) {
+                return ['http_code' => 403, 'body' => ['status' => 'error', 'message' => 'Anda tidak berhak memindahkan Draft cabang lain.']];
+            }
+
+            if (($draft['status'] ?? '') !== 'Draft') {
+                return [
+                    'http_code' => 400,
+                    'body' => ['status' => 'error', 'message' => 'Draft ' . $draft['no_draft'] . ' sudah dipindahkan sebelumnya (' . ($draft['no_faktur_final'] ?? '-') . ').']
+                ];
+            }
+
+            if (($draft['tanggal_draft'] ?? '') >= $today) {
+                return [
+                    'http_code' => 400,
+                    'body' => ['status' => 'error', 'message' => 'Draft ' . $draft['no_draft'] . ' baru dibuat hari ini pasca-closing dan hanya boleh dipindahkan mulai hari esok (' . date('d/m/Y', strtotime($draft['tanggal_target'])) . ').']
+                ];
+            }
+
+            if ($draftModel->isClosedOnDate($draftCabangId, $today)) {
+                return [
+                    'http_code' => 400,
+                    'body' => ['status' => 'error', 'message' => 'Hari ini sudah Closing Harian, Draft tidak dapat dimasukkan ke omzet hari ini.']
+                ];
+            }
+
+            $details = $db->table('pos_draft_detail')->where('id_draft', $draftId)->orderBy('id', 'ASC')->get()->getResultArray();
+            $penjualanModel = new PenjualanModel();
+
+            $db->transStart();
+            $noFaktur = $penjualanModel->generateNoFaktur();
+
+            $catatanOrigin = trim((string) ($draft['catatan'] ?? ''));
+            $catatanFinal = trim(($catatanOrigin !== '' ? $catatanOrigin . ' | ' : '') . '[DARI DRAFT ' . $draft['no_draft'] . ' TGL ' . date('d/m/Y H:i', strtotime($draft['waktu_input'])) . ']');
+
+            $db->table('penjualan')->insert([
+                'id_cabang'              => $draftCabangId,
+                'no_faktur'              => $noFaktur,
+                'tanggal'                => $nowTs,
+                'kode_user'              => $draft['kode_user'] ?: (session()->get('kode_user') ?? 'KASIR1'),
+                'nama_kasir'             => $draft['nama_kasir'] ?: $callerNama,
+                'kode_member'            => $draft['kode_member'] ?: null,
+                'total_item'             => (int) $draft['total_item'],
+                'total_qty'              => (float) $draft['total_qty'],
+                'subtotal'               => (float) $draft['subtotal'],
+                'diskon'                 => (float) $draft['diskon'],
+                'potongan_tukar_jerigen' => (float) $draft['potongan_tukar_jerigen'],
+                'kode_voucher'           => $draft['kode_voucher'] ?: null,
+                'potongan_voucher'       => (float) $draft['potongan_voucher'],
+                'grand_total'            => (float) $draft['grand_total'],
+                'bayar'                  => (float) $draft['bayar'],
+                'kembalian'              => (float) $draft['kembalian'],
+                'metode_bayar'           => $draft['metode_bayar'] ?: 'Cash',
+                'no_kartu'               => $draft['no_kartu'] ?: null,
+                'total_profit'           => (float) $draft['total_profit'],
+                'client_token'           => 'FROM-DRAFT-' . $draft['no_draft'],
+                'catatan'                => $catatanFinal,
+                'created_at'             => $nowTs,
+            ]);
+
+            if (!empty($details)) {
+                $detailBatch = array_map(function ($d) use ($noFaktur) {
+                    return [
+                        'no_faktur'   => $noFaktur,
+                        'id_barang'   => $d['id_barang'],
+                        'nama_barang' => $d['nama_barang'],
+                        'harga_beli'  => (float) $d['harga_beli'],
+                        'harga_jual'  => (float) $d['harga_jual'],
+                        'qty'         => (float) $d['qty'],
+                        'subtotal'    => (float) $d['subtotal'],
+                        'profit'      => (float) $d['profit'],
+                    ];
+                }, $details);
+                $db->table('penjualan_detail')->insertBatch($detailBatch);
+            }
+
+            $db->table('data_keuangan')->insert([
+                'id_cabang'      => $draftCabangId,
+                'tanggal'        => $nowTs,
+                'jenis_keuangan' => 'Pemasukan',
+                'nama_keuangan'  => 'Penjualan ' . $noFaktur . ' (' . ($draft['metode_bayar'] ?: 'Cash') . ')',
+                'total'          => (float) $draft['grand_total'],
+                'keterangan'     => 'Kasir POS - Pindah Draft ' . $draft['no_draft'],
+                'kode_user'      => $draft['kode_user'] ?: (session()->get('kode_user') ?? 'KASIR1'),
+            ]);
+
+            $db->table('pos_draft_transaksi')->where('id', $draftId)->update([
+                'status'          => 'Tersimpan',
+                'no_faktur_final' => $noFaktur,
+                'moved_at'        => $nowTs,
+                'moved_by'        => $callerNama,
+            ]);
+
+            \App\Models\AuditLogModel::log(
+                'PINDAH_DRAFT_POS',
+                'POS',
+                "Draft {$draft['no_draft']} (Rp " . number_format((float) $draft['grand_total'], 0, ',', '.') . ") dipindahkan menjadi Faktur {$noFaktur} oleh {$callerNama}",
+                null,
+                ['no_draft' => $draft['no_draft'], 'no_faktur' => $noFaktur, 'grand_total' => (float) $draft['grand_total']],
+                $draftCabangId
+            );
+
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return ['http_code' => 500, 'body' => ['status' => 'error', 'message' => 'Gagal menyimpan Draft ke POS hari ini.']];
+            }
+
+            return [
+                'http_code' => 200,
+                'body' => [
+                    'status'    => 'success',
+                    'no_draft'  => $draft['no_draft'],
+                    'no_faktur' => $noFaktur,
+                    'message'   => "Draft {$draft['no_draft']} berhasil disimpan ke POS hari ini sebagai Faktur {$noFaktur}."
+                ]
+            ];
+        } finally {
+            if ($isMysql) {
+                try {
+                    $db->query("SELECT RELEASE_LOCK(?)", [$lockName]);
+                } catch (\Throwable $e) {}
+            }
+        }
     }
 
     /**

@@ -29,20 +29,41 @@
         <span class="badge bg-light text-dark border"><kbd class="bg-secondary text-white px-1">Esc</kbd> Batal/Reset</span>
     </div>
     <div class="d-flex align-items-center gap-2">
-        <?php if (!empty($has_kas_awal)): ?>
-            <span class="badge bg-primary text-white border border-primary px-2 py-1 shadow-sm" id="badge-status-pos" role="button" style="cursor: pointer;" title="Modal Kas Awal Hari Ini: Rp <?= number_format($nominal_kas_awal, 0, ',', '.') ?> (Klik untuk tambah kas awal)">
-                <i class="bi bi-unlock-fill me-1"></i>(OPEN TRANSACTION) <span class="d-none d-lg-inline">&bull; Kas: Rp <?= number_format($nominal_kas_awal, 0, ',', '.') ?></span> <i class="bi bi-plus-circle ms-1 small opacity-75" title="Tambah Kas Awal"></i>
-            </span>
-        <?php else: ?>
+        <?php if (empty($has_kas_awal)): ?>
             <button type="button" class="btn btn-sm btn-danger fw-bold shadow-sm" id="btn-trigger-kas-awal" title="Uang Kas Kasir Masih Rp 0. Klik untuk input kas awal laci!">
                 <i class="bi bi-lock-fill me-1"></i>(CLOSE TRANSACTION) Input Kas Awal!
             </button>
+        <?php elseif (!empty($is_closed_today)): ?>
+            <span class="badge bg-warning text-dark border border-warning-subtle px-2 py-1 shadow-sm" id="badge-status-pos" role="button" style="cursor: pointer;" title="Toko sudah Closing Harian hari ini. Transaksi baru masuk sebagai Draft untuk hari esok. (Klik untuk tambah kas awal)">
+                <i class="bi bi-lock-fill me-1"></i>(CLOSED TRANSACTION) <span class="d-none d-lg-inline">&bull; Mode Draft Hari Esok</span>
+            </span>
+        <?php else: ?>
+            <span class="badge bg-primary text-white border border-primary px-2 py-1 shadow-sm" id="badge-status-pos" role="button" style="cursor: pointer;" title="Modal Kas Awal Hari Ini: Rp <?= number_format($nominal_kas_awal, 0, ',', '.') ?> (Klik untuk tambah kas awal)">
+                <i class="bi bi-unlock-fill me-1"></i>(OPEN TRANSACTION) <span class="d-none d-lg-inline">&bull; Kas: Rp <?= number_format($nominal_kas_awal, 0, ',', '.') ?></span> <i class="bi bi-plus-circle ms-1 small opacity-75" title="Tambah Kas Awal"></i>
+            </span>
         <?php endif; ?>
-        <a href="<?= base_url('laporan/cetak-struk-harian') ?>" target="_blank" onclick="window.open(this.href, 'StrukHarian', 'width=440,height=700'); return false;" class="btn btn-sm btn-outline-dark fw-bold shadow-sm" title="Cetak Struk Rekap Harian / Tutup Shift Kasir untuk Diserahkan ke Owner">
-            <i class="bi bi-printer-fill text-warning me-1"></i>Struk Rekap Harian
-        </a>
+        <?php if (!empty($unmoved_past_drafts)): ?>
+            <button type="button" id="btn-struk-harian-pos" onclick="showUnmovedDraftAlert(true)" class="btn btn-sm btn-outline-danger fw-bold shadow-sm" title="Ada <?= count($unmoved_past_drafts) ?> transaksi Draft hari sebelumnya yang belum dipindahkan ke POS hari ini">
+                <i class="bi bi-lock-fill me-1"></i>Struk Rekap Harian <span class="badge bg-danger text-white ms-1"><?= count($unmoved_past_drafts) ?> Draft</span>
+            </button>
+        <?php else: ?>
+            <a href="<?= base_url('laporan/cetak-struk-harian') ?>" id="btn-struk-harian-pos" target="_blank" onclick="window.open(this.href, 'StrukHarian', 'width=440,height=700'); return false;" class="btn btn-sm btn-outline-dark fw-bold shadow-sm" title="Cetak Struk Rekap Harian / Tutup Shift Kasir untuk Diserahkan ke Owner">
+                <i class="bi bi-printer-fill text-warning me-1"></i>Struk Rekap Harian
+            </a>
+        <?php endif; ?>
         <span class="badge bg-primary-subtle text-primary border d-none d-md-inline-block"><i class="bi bi-lightning-charge-fill me-1"></i>Kasir Cepat Tanpa Mouse</span>
     </div>
+</div>
+
+<!-- Banner Informasi Mode Draft Pasca-Closing -->
+<div id="banner-pos-closed" class="alert alert-warning border-warning d-flex align-items-center justify-content-between gap-2 py-2 px-3 mb-3 shadow-sm <?= !empty($is_closed_today) ? '' : 'd-none' ?>" style="font-size: 0.85rem;">
+    <div>
+        <i class="bi bi-lock-fill text-warning-emphasis me-1"></i>
+        <strong>CLOSED TRANSACTION (Mode Draft Hari Esok):</strong> Laporan harian hari ini sudah dicetak. Transaksi baru yang Anda proses tetap melayani pelanggan &amp; memotong stok, namun disimpan sebagai <strong>DRAFT untuk hari esok</strong> (tidak mengubah omzet hari ini).
+    </div>
+    <a href="<?= base_url('dashboard') ?>#panel-draft-pos" class="btn btn-sm btn-outline-dark fw-bold text-nowrap">
+        <i class="bi bi-speedometer2 me-1"></i>Lihat Panel Draft
+    </a>
 </div>
 
 <div class="row g-3">
@@ -623,6 +644,90 @@
 <?= $this->section('scripts') ?>
 <script>
     let hasKasAwal = <?= !empty($has_kas_awal) ? 'true' : 'false' ?>;
+    let isClosedToday = <?= !empty($is_closed_today) ? 'true' : 'false' ?>;
+    const unmovedPastDrafts = <?= json_encode(array_map(fn($d) => [
+        'no_draft'      => $d['no_draft'],
+        'tanggal_draft' => $d['tanggal_draft'],
+        'grand_total'   => (float) ($d['grand_total'] ?? 0),
+        'metode_bayar'  => $d['metode_bayar'] ?? 'Cash',
+    ], $unmoved_past_drafts ?? [])) ?>;
+    const unmovedDraftsTotal = <?= (float) ($unmoved_drafts_total ?? 0) ?>;
+
+    function showUnmovedDraftAlert(fromPrintBlock = false) {
+        if (!unmovedPastDrafts || unmovedPastDrafts.length === 0) return;
+        let listHtml = '<div class="text-start small mt-2 border rounded p-2 bg-light" style="max-height:140px;overflow-y:auto;">';
+        unmovedPastDrafts.forEach(function(d) {
+            listHtml += `<div class="d-flex justify-content-between py-1 border-bottom">
+                <span><strong class="font-monospace">${d.no_draft}</strong> (${d.tanggal_draft} &bull; ${d.metode_bayar})</span>
+                <strong class="text-primary">Rp ${new Intl.NumberFormat('id-ID').format(d.grand_total)}</strong>
+            </div>`;
+        });
+        listHtml += '</div>';
+
+        const titleText = fromPrintBlock
+            ? 'Cetak Laporan Harian Diblokir!'
+            : 'Ada Data Draft Transaksi Belum Disimpan!';
+
+        const infoLead = fromPrintBlock
+            ? `Anda tidak dapat mencetak Struk Laporan Harian sebelum memindahkan <strong>${unmovedPastDrafts.length} data Draft</strong> (Total <strong>Rp ${new Intl.NumberFormat('id-ID').format(unmovedDraftsTotal)}</strong>) ke POS hari ini.`
+            : `Terdapat <strong>${unmovedPastDrafts.length} data Draft transaksi pasca-closing</strong> (Total <strong>Rp ${new Intl.NumberFormat('id-ID').format(unmovedDraftsTotal)}</strong>) yang belum disimpan ke POS hari ini. Selama belum dipindahkan, Anda belum bisa mencetak Struk Laporan Harian hari ini.`;
+
+        Swal.fire({
+            icon: fromPrintBlock ? 'error' : 'warning',
+            title: titleText,
+            html: `<p class="small mb-2">${infoLead}</p>${listHtml}`,
+            showCancelButton: true,
+            confirmButtonText: '<i class="bi bi-speedometer2 me-1"></i> Buka Dashboard & Simpan ke POS Hari Ini',
+            cancelButtonText: 'Tutup / Lanjut Transaksi',
+            confirmButtonColor: '#2563eb'
+        }).then((res) => {
+            if (res.isConfirmed) {
+                window.location.href = '<?= base_url('dashboard') ?>#panel-draft-pos';
+            }
+        });
+    }
+
+    function applyClosedBadgeUi() {
+        isClosedToday = true;
+        if (hasKasAwal) {
+            const closedBadgeHtml = `
+                <span class="badge bg-warning text-dark border border-warning-subtle px-2 py-1 shadow-sm" id="badge-status-pos" role="button" style="cursor: pointer;" title="Toko sudah Closing Harian hari ini. Transaksi baru masuk sebagai Draft untuk hari esok.">
+                    <i class="bi bi-lock-fill me-1"></i>(CLOSED TRANSACTION) <span class="d-none d-lg-inline">&bull; Mode Draft Hari Esok</span>
+                </span>
+            `;
+            if ($('#badge-status-pos').length) {
+                $('#badge-status-pos').replaceWith(closedBadgeHtml);
+            }
+        }
+        $('#banner-pos-closed').removeClass('d-none');
+    }
+
+    window.onPosClosedToday = function() {
+        const wasClosed = isClosedToday;
+        applyClosedBadgeUi();
+        if (!wasClosed && typeof Toast !== 'undefined') {
+            Toast.fire({
+                icon: 'info',
+                title: 'Closing Harian aktif! Transaksi POS berikutnya masuk Draft untuk hari esok.'
+            });
+        }
+    };
+
+    try {
+        if (typeof BroadcastChannel !== 'undefined') {
+            const bcPos = new BroadcastChannel('ksp_pos_closing');
+            bcPos.onmessage = function(ev) {
+                if (ev && ev.data && ev.data.type === 'POS_CLOSED_TODAY') {
+                    window.onPosClosedToday(ev.data);
+                }
+            };
+        }
+        window.addEventListener('storage', function(ev) {
+            if (ev.key === 'ksp_pos_closing_event' && ev.newValue) {
+                window.onPosClosedToday(JSON.parse(ev.newValue));
+            }
+        });
+    } catch (e) {}
 
     /**
      * Logika Pembulatan Otomatis Hasil Perhitungan Akhir (Kelipatan 500)
@@ -690,10 +795,15 @@
         }, 80);
     });
 
-    // Jika kasir buka POS dan Kas Awal belum diinput hari ini, langsung munculkan popup wajib
+    // Jika kasir buka POS dan Kas Awal belum diinput hari ini, langsung munculkan popup wajib.
+    // Jika masih ada Draft dari hari sebelumnya yang belum dipindahkan, tampilkan popup informasi data draft.
     $(document).ready(function() {
         if (!hasKasAwal) {
             bukaModalKasAwal();
+        } else if (unmovedPastDrafts && unmovedPastDrafts.length > 0) {
+            setTimeout(function() {
+                showUnmovedDraftAlert(false);
+            }, 350);
         }
     });
 
@@ -720,11 +830,17 @@
                 if (modalEl) modalEl.hide();
 
                 // Ubah status badge di top bar
-                const badgeHtml = `
-                    <span class="badge bg-primary text-white border border-primary px-2 py-1 shadow-sm" id="badge-status-pos" role="button" style="cursor: pointer;" title="Modal Kas Awal: ${res.formatted} (Klik untuk tambah kas awal)">
-                        <i class="bi bi-unlock-fill me-1"></i>(OPEN TRANSACTION) <span class="d-none d-lg-inline">&bull; Kas: ${res.formatted}</span> <i class="bi bi-plus-circle ms-1 small opacity-75" title="Tambah Kas Awal"></i>
-                    </span>
-                `;
+                const badgeHtml = isClosedToday
+                    ? `
+                        <span class="badge bg-warning text-dark border border-warning-subtle px-2 py-1 shadow-sm" id="badge-status-pos" role="button" style="cursor: pointer;" title="Toko sudah Closing Harian hari ini. Transaksi baru masuk sebagai Draft untuk hari esok.">
+                            <i class="bi bi-lock-fill me-1"></i>(CLOSED TRANSACTION) <span class="d-none d-lg-inline">&bull; Mode Draft Hari Esok</span>
+                        </span>
+                    `
+                    : `
+                        <span class="badge bg-primary text-white border border-primary px-2 py-1 shadow-sm" id="badge-status-pos" role="button" style="cursor: pointer;" title="Modal Kas Awal: ${res.formatted} (Klik untuk tambah kas awal)">
+                            <i class="bi bi-unlock-fill me-1"></i>(OPEN TRANSACTION) <span class="d-none d-lg-inline">&bull; Kas: ${res.formatted}</span> <i class="bi bi-plus-circle ms-1 small opacity-75" title="Tambah Kas Awal"></i>
+                        </span>
+                    `;
                 if ($('#btn-trigger-kas-awal').length) {
                     $('#btn-trigger-kas-awal').replaceWith(badgeHtml);
                 } else if ($('#badge-status-pos').length) {
@@ -735,8 +851,12 @@
                     icon: 'success',
                     title: 'Transaksi Kasir Terbuka!',
                     text: res.message,
-                    timer: 2200,
+                    timer: 2000,
                     showConfirmButton: false
+                }).then(() => {
+                    if (unmovedPastDrafts && unmovedPastDrafts.length > 0) {
+                        showUnmovedDraftAlert(false);
+                    }
                 });
 
                 setTimeout(() => {
@@ -1775,7 +1895,11 @@
 
                 // Tampilkan Modal Cetak Struk
                 const strukUrl = '<?= base_url('pos/cetak-struk') ?>/' + res.no_faktur;
-                $('#modal-faktur-label').text('No Faktur: ' + res.no_faktur);
+                if (res.is_draft) {
+                    $('#modal-faktur-label').html('No Draft (Hari Esok): ' + res.no_faktur + ' <span class="badge bg-warning text-dark ms-1">DRAFT PASCA-CLOSING</span>');
+                } else {
+                    $('#modal-faktur-label').text('No Faktur: ' + res.no_faktur);
+                }
 
                 const iframe = document.getElementById('iframe-struk');
                 $('#btn-print-struk').prop('disabled', true).addClass('opacity-75').html('<span class="spinner-border spinner-border-sm me-1"></span> Menyiapkan Struk...');
