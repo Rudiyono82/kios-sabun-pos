@@ -407,6 +407,7 @@ class Barang extends BaseController
         }
 
         $items = $builder->orderBy('b.nama_barang', 'ASC')->limit(200)->get()->getResultArray();
+        BarangModel::sanitizeImageList($items);
 
         return $this->response->setJSON([
             'status' => 'success',

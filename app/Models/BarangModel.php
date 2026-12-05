@@ -27,14 +27,20 @@ class BarangModel extends Model
             ->join('supplier s2', 's2.kode_supplier = b.kode_supplier_2', 'left');
         
         if ($id !== null) {
-            return $builder->where('b.id', $id)->get()->getRowArray();
+            $row = $builder->where('b.id', $id)->get()->getRowArray();
+            if ($row) {
+                self::sanitizeImageRow($row);
+            }
+            return $row;
         }
-        return $builder->orderBy('b.nama_barang', 'ASC')->get()->getResultArray();
+        $rows = $builder->orderBy('b.nama_barang', 'ASC')->get()->getResultArray();
+        self::sanitizeImageList($rows);
+        return $rows;
     }
 
     public function cariBarangPOS($keyword, $idCabang = 1)
     {
-        return $this->db->table('barang b')
+        $rows = $this->db->table('barang b')
             ->select('b.*, COALESCE(sc.stok, b.stok) as stok, COALESCE(sc.min_stok, b.min_stok) as min_stok')
             ->join('stok_cabang sc', 'sc.id_barang = b.id_barang AND sc.id_cabang = ' . (int)$idCabang, 'left')
             ->where('b.status', 'Aktif')
@@ -45,6 +51,9 @@ class BarangModel extends Model
             ->groupEnd()
             ->limit(15)
             ->get()->getResultArray();
+
+        self::sanitizeImageList($rows);
+        return $rows;
     }
 
     public function getStokMenipis($idCabang = null, $limit = 100)
@@ -65,7 +74,38 @@ class BarangModel extends Model
             $builder->limit($limit);
         }
 
-        return $builder->get()->getResultArray();
+        $rows = $builder->get()->getResultArray();
+        self::sanitizeImageList($rows);
+        return $rows;
+    }
+
+    /**
+     * Pastikan hanya nama file foto yang benar-benar ada secara fisik di public/uploads/barang
+     * yang dikirim ke UI/API, agar file warisan lama yang hilang tidak memicu HTTP 400/404.
+     */
+    public static function sanitizeImageRow(array &$row): void
+    {
+        $uploadBase = rtrim(FCPATH, '/\\') . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'barang' . DIRECTORY_SEPARATOR;
+        $gambar = trim((string) ($row['gambar'] ?? ''));
+        $pathFile = trim((string) ($row['path_file'] ?? ''));
+
+        $validGambar = ($gambar !== '' && is_file($uploadBase . $gambar)) ? $gambar : null;
+        $validPath = ($pathFile !== '' && is_file($uploadBase . $pathFile)) ? $pathFile : null;
+
+        $row['gambar'] = $validGambar ?: $validPath;
+        if (array_key_exists('path_file', $row)) {
+            $row['path_file'] = $validPath;
+        }
+    }
+
+    public static function sanitizeImageList(array &$rows): void
+    {
+        foreach ($rows as &$row) {
+            if (is_array($row)) {
+                self::sanitizeImageRow($row);
+            }
+        }
+        unset($row);
     }
 
     /**

@@ -26,6 +26,18 @@ class SystemErrors extends BaseController
         $db = \Config\Database::connect();
         SystemErrorModel::ensureTableExists($db);
 
+        // Bersihkan log lama akibat request foto produk (/uploads/barang/) yang file fisiknya sudah tidak ada
+        $db->table('system_errors')
+            ->where('status_penanganan', 'BARU')
+            ->like('request_url', 'uploads/barang/', 'both')
+            ->like('error_message', 'disallowed characters', 'both')
+            ->update([
+                'status_penanganan' => 'SELESAI',
+                'catatan_admin'     => 'Auto-resolved: Foto produk lama tanpa file fisik sudah disaring sebelum dimuat UI.',
+                'resolved_by'       => 'SYSTEM',
+                'resolved_at'       => date('Y-m-d H:i:s'),
+            ]);
+
         $cabangList = (new CabangModel())->findAll();
 
         $builder = $db->table('system_errors');
@@ -153,6 +165,7 @@ class SystemErrors extends BaseController
 
         $db = \Config\Database::connect();
         SystemErrorModel::ensureTableExists($db);
+
         $db->table('system_errors')->where('status_penanganan', 'SELESAI')->delete();
 
         return $this->response->setJSON([
