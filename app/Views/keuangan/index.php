@@ -425,6 +425,8 @@
                     paginate: { next: "Berikutnya", previous: "Sebelumnya" },
                     emptyTable: "Belum ada catatan transaksi arus kas pada periode ini."
                 },
+                pageLength: 50,
+                lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "Semua"]],
                 order: [[0, 'desc']]
             });
         }
