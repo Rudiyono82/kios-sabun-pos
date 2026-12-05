@@ -47,6 +47,21 @@ class Pos extends BaseController
         $unmovedPastDrafts = $draftModel->getUnmovedPastDrafts($idCabang, $today);
         $unmovedDraftsTotal = array_sum(array_map(fn($d) => (float)($d['grand_total'] ?? 0), $unmovedPastDrafts));
 
+        $db = \Config\Database::connect();
+        $cabang = $db->table('cabang')->where('id', $idCabang)->get()->getRowArray()
+            ?: $db->table('cabang')->where('is_pusat', 1)->get()->getRowArray();
+        $cabangTelp = trim((string)($cabang['telepon'] ?? ''));
+        if (empty($cabangTelp) || strpos($cabangTelp, '1115') !== false || strpos($cabangTelp, '9298') !== false) {
+            $cabangTelp = '0857-7748-8367';
+        }
+        $cabangInfo = [
+            'id'        => $idCabang,
+            'nama_toko' => $cabang['nama_cabang'] ?? 'KSP Metland Cileungsi (Pusat)',
+            'alamat'    => trim((string)($cabang['alamat'] ?? 'Jl. Metland Cileungsi, Blok BD.04, No.17')),
+            'kota'      => trim((string)($cabang['kota'] ?? 'Cileungsi - Bogor')),
+            'telepon'   => $cabangTelp,
+        ];
+
         $data = [
             'title' => 'Mesin Kasir POS Modern',
             'no_faktur' => $penjualanModel->generateNoFaktur(),
@@ -57,6 +72,7 @@ class Pos extends BaseController
             'closing_row' => $closingRow,
             'unmoved_past_drafts' => $unmovedPastDrafts,
             'unmoved_drafts_total' => $unmovedDraftsTotal,
+            'cabang_info' => $cabangInfo,
         ];
 
         return view('pos/index', $data);

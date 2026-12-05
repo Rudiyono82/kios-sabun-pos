@@ -182,9 +182,14 @@
         <div class="card-modern p-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <h6 class="fw-bold mb-0 text-dark"><i class="bi bi-cart3 me-2 text-primary"></i>Daftar Belanja</h6>
-                <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2" id="btn-kosongkan" title="Kosongkan Keranjang Belanja [F8]">
-                    <i class="bi bi-trash"></i> Kosongkan <kbd class="bg-danger text-white font-monospace" style="font-size: 0.7rem;">[F8]</kbd>
-                </button>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" class="btn btn-outline-warning text-dark btn-sm py-1 px-2 fw-semibold d-none" id="btn-list-hold-orders" title="Lihat / Panggil Pesanan yang Ditahan">
+                        <i class="bi bi-pause-circle-fill text-warning me-1"></i>Ditahan (<span id="hold-orders-count">0</span>)
+                    </button>
+                    <button type="button" class="btn btn-outline-danger btn-sm py-1 px-2" id="btn-kosongkan" title="Kosongkan Keranjang Belanja [F8]">
+                        <i class="bi bi-trash"></i> Kosongkan <kbd class="bg-danger text-white font-monospace" style="font-size: 0.7rem;">[F8]</kbd>
+                    </button>
+                </div>
             </div>
 
             <div class="table-responsive" style="min-height: 320px; max-height: 440px; overflow-y: auto;">
@@ -270,6 +275,16 @@
                         <span>Total Kuantitas (Qty):</span>
                         <span class="fw-bold text-dark" id="display-total-qty">0 Pcs/Liter</span>
                     </div>
+                </div>
+
+                <!-- Tombol Aksi Online WA & Tahan Pesanan -->
+                <div class="d-flex gap-2 mb-2">
+                    <button type="button" id="btn-capture-tagihan-wa" class="btn btn-outline-primary btn-sm flex-fill fw-bold py-2 d-flex align-items-center justify-content-center gap-1" title="Buat Capture Gambar Tagihan + QRIS untuk dikirim ke WhatsApp Pembeli">
+                        <i class="bi bi-whatsapp text-success"></i> Capture Tagihan WA
+                    </button>
+                    <button type="button" id="btn-hold-order" class="btn btn-outline-warning text-dark btn-sm fw-bold py-2 px-3 d-flex align-items-center justify-content-center gap-1" title="Tahan sementara pesanan ini agar bisa melayani pembeli lain">
+                        <i class="bi bi-pause-circle"></i> Tahan
+                    </button>
                 </div>
 
                 <!-- Tombol Buka Popup Pembayaran (Lebih Lega & Bersih) -->
@@ -635,6 +650,103 @@
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL CAPTURE TAGIHAN WHATSAPP (+ BARCODE QRIS TOKO)                      -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalCaptureTagihanWa" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-4 border-0 shadow-lg overflow-hidden">
+            <div class="modal-header modal-header-draggable text-white py-2 px-3" style="background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-whatsapp fs-5 text-success"></i>
+                    <div>
+                        <h6 class="modal-title fw-bold text-white mb-0">Capture Tagihan Online (WhatsApp)</h6>
+                        <small class="text-white-50" style="font-size: 0.72rem;">Preview struk tagihan rapi + QRIS siap kirim (belum masuk omzet / stok sebelum dibayar)</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3 bg-light">
+                <div class="row g-3">
+                    <!-- Pengaturan Capture -->
+                    <div class="col-12 col-md-5">
+                        <div class="card border shadow-xs rounded-3 p-3 bg-white h-100 d-flex flex-column justify-content-between">
+                            <div>
+                                <h6 class="fw-bold text-dark small text-uppercase mb-3"><i class="bi bi-sliders me-1 text-primary"></i>Opsi Tagihan</h6>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-semibold text-muted mb-1">Nama Pembeli / Akun WA (Opsional)</label>
+                                    <input type="text" id="wa-capture-nama" class="form-control form-control-sm" placeholder="Contoh: Ibu Rina / Member">
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-semibold text-muted mb-1">Info Rekening Transfer (Opsional)</label>
+                                    <textarea id="wa-capture-rekening" class="form-control form-control-sm" rows="2" placeholder="Contoh: BCA 1234567890 a/n Kios Sabun"></textarea>
+                                    <small class="text-muted" style="font-size: 0.7rem;">Otomatis tersimpan di browser kasir untuk pemakaian berikutnya.</small>
+                                </div>
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" id="wa-capture-include-qris" checked>
+                                    <label class="form-check-label small fw-bold text-dark" for="wa-capture-include-qris">
+                                        Sertakan Barcode QRIS Toko
+                                    </label>
+                                </div>
+                                <div class="alert alert-info py-2 px-2 small mb-0 mt-2" style="font-size: 0.76rem;">
+                                    <i class="bi bi-lightbulb-fill text-warning me-1"></i>
+                                    Klik <strong>Copy Gambar</strong> lalu buka WhatsApp Web dan tekan <strong>Ctrl + V</strong> untuk mengirim gambar langsung ke pembeli!
+                                </div>
+                            </div>
+                            <div class="d-grid gap-2 mt-3 pt-2 border-top">
+                                <button type="button" id="btn-copy-tagihan-img" class="btn btn-success fw-bold">
+                                    <i class="bi bi-clipboard-check me-1"></i> Copy Gambar (Paste ke WA)
+                                </button>
+                                <div class="d-flex gap-2">
+                                    <button type="button" id="btn-download-tagihan-img" class="btn btn-primary btn-sm flex-fill fw-semibold">
+                                        <i class="bi bi-download me-1"></i> Download PNG
+                                    </button>
+                                    <button type="button" id="btn-copy-tagihan-txt" class="btn btn-outline-secondary btn-sm flex-fill fw-semibold">
+                                        <i class="bi bi-card-text me-1"></i> Copy Teks
+                                    </button>
+                                </div>
+                                <a href="<?= base_url('assets/images/qris_ksp.jpg') ?>" download="QRIS-KSP-Sabun.jpg" class="btn btn-outline-dark btn-sm fw-semibold">
+                                    <i class="bi bi-qr-code me-1"></i> Download Gambar QRIS Saja
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preview Canvas Tagihan -->
+                    <div class="col-12 col-md-7 text-center">
+                        <div class="border rounded-3 bg-white p-2 shadow-xs" style="max-height: 500px; overflow-y: auto;">
+                            <canvas id="canvas-tagihan-wa" style="max-width: 100%; height: auto; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.08);"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL DAFTAR PESANAN DITAHAN (HOLD ORDERS)                                -->
+<!-- ========================================================================= -->
+<div class="modal fade" id="modalHoldOrders" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header modal-header-draggable bg-warning text-dark py-2 px-3">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-pause-circle-fill fs-5"></i>
+                    <h6 class="modal-title fw-bold mb-0">Daftar Pesanan Ditahan (Menunggu Bayar / Transfer)</h6>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div id="hold-orders-list"></div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Tutup</button>
+            </div>
         </div>
     </div>
 </div>
@@ -1974,6 +2086,9 @@
                 }
 
                 // Reset Keranjang & Buat Token Baru untuk Transaksi Berikutnya
+                if (typeof removeActiveHeldOrderOnCheckout === 'function') {
+                    removeActiveHeldOrderOnCheckout();
+                }
                 cart = [];
                 $('#input-diskon').val(0);
                 $('#chk-jerigen').prop('checked', false).trigger('change');
@@ -2251,6 +2366,599 @@
     });
 
     // Modal popup drag & move sudah ditangani secara universal dan GPU-accelerated via main.php
+
+    // =========================================================================
+    // CAPTURE TAGIHAN WHATSAPP (+ BARCODE QRIS) & TAHAN PESANAN (HOLD ORDER)
+    // =========================================================================
+    const CABANG_INFO_POS = <?= json_encode($cabang_info ?? [
+        'id'        => 1,
+        'nama_toko' => 'KSP Metland Cileungsi (Pusat)',
+        'alamat'    => 'Jl. Metland Cileungsi, Blok BD.04, No.17',
+        'kota'      => 'Cileungsi - Bogor',
+        'telepon'   => '0857-7748-8367',
+    ]) ?>;
+    const WA_LOGO_URL = '<?= base_url('assets/images/logo_ksp_thermal.png') ?>';
+    const WA_QRIS_URL = '<?= base_url('assets/images/qris_ksp.jpg') ?>';
+    const HOLD_STORAGE_KEY = 'ksp_pos_held_orders_c' + (CABANG_INFO_POS.id || 1);
+    const BANK_STORAGE_KEY = 'ksp_pos_bank_info_c' + (CABANG_INFO_POS.id || 1);
+    let activeHeldOrderId = null;
+
+    function loadImgSafe(src) {
+        return new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => resolve(null);
+            img.src = src;
+        });
+    }
+
+    function computeCartTotals() {
+        let subtotal = 0;
+        let totalQty = 0;
+        cart.forEach(i => {
+            subtotal += (parseFloat(i.qty) || 0) * (parseFloat(i.harga_jual) || 0);
+            totalQty += (parseFloat(i.qty) || 0);
+        });
+        const diskon = unformatRupiah($('#input-diskon').val()) || 0;
+        let potonganJerigen = 0;
+        let qtyJerigen = 0;
+        if ($('#chk-jerigen').is(':checked')) {
+            qtyJerigen = parseInt($('#input-qty-jerigen').val()) || 1;
+            potonganJerigen = qtyJerigen * HARGA_POTONGAN_JERIGEN;
+        }
+        const potonganVoucher = parseFloat($('#select-voucher-pos option:selected').data('potongan')) || 0;
+        let rawTotal = subtotal - diskon - potonganJerigen - potonganVoucher;
+        if (rawTotal < 0) rawTotal = 0;
+        const grandTotal = roundPosTotal(rawTotal);
+        const pembulatan = grandTotal - rawTotal;
+        return { subtotal, totalQty, diskon, qtyJerigen, potonganJerigen, potonganVoucher, rawTotal, grandTotal, pembulatan };
+    }
+
+    function wrapCanvasLines(ctx, text, maxWidth) {
+        const words = String(text || '').split(/\s+/);
+        const lines = [];
+        let line = '';
+        for (let i = 0; i < words.length; i++) {
+            const test = line ? (line + ' ' + words[i]) : words[i];
+            if (ctx.measureText(test).width > maxWidth && line) {
+                lines.push(line);
+                line = words[i];
+            } else {
+                line = test;
+            }
+        }
+        if (line) lines.push(line);
+        return lines.length ? lines : ['-'];
+    }
+
+    function fmtRp(n) {
+        return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(n || 0));
+    }
+
+    async function renderCaptureTagihanCanvas() {
+        const canvas = document.getElementById('canvas-tagihan-wa');
+        if (!canvas || cart.length === 0) return;
+
+        const includeQris = $('#wa-capture-include-qris').is(':checked');
+        const buyerName = ($('#wa-capture-nama').val() || '').trim() || (selectedMember ? selectedMember.nama : 'Pelanggan Online');
+        const bankText = ($('#wa-capture-rekening').val() || '').trim();
+        const totals = computeCartTotals();
+
+        const [logoImg, qrisImg] = await Promise.all([
+            loadImgSafe(WA_LOGO_URL),
+            includeQris ? loadImgSafe(WA_QRIS_URL) : Promise.resolve(null)
+        ]);
+
+        const W = 760;
+        const pad = 34;
+        const tmpCtx = canvas.getContext('2d');
+
+        // Hitung tinggi teks item & rekening terlebih dahulu
+        tmpCtx.font = 'bold 21px "Segoe UI", Arial, sans-serif';
+        let itemsHeight = 0;
+        const preparedItems = cart.map(it => {
+            const nameLines = wrapCanvasLines(tmpCtx, (it.nama_barang || '').toUpperCase(), W - pad * 2 - 190);
+            const h = Math.max(58, nameLines.length * 26 + 34);
+            itemsHeight += h;
+            return { item: it, nameLines, h };
+        });
+
+        let summaryRows = 1;
+        if (totals.diskon > 0) summaryRows++;
+        if (totals.potonganJerigen > 0) summaryRows++;
+        if (totals.potonganVoucher > 0) summaryRows++;
+        if (totals.pembulatan !== 0) summaryRows++;
+
+        tmpCtx.font = '19px "Segoe UI", Arial, sans-serif';
+        const bankLines = bankText ? bankText.split(/\n/).flatMap(l => wrapCanvasLines(tmpCtx, l, W - pad * 2 - 40)) : [];
+
+        const headerH = 148;
+        const statusRibbonH = 54;
+        const metaH = 92;
+        const tableHeaderH = 40;
+        const summaryH = summaryRows * 30 + 105;
+        const qrisBoxH = (includeQris && qrisImg) ? (300 * (qrisImg.height / qrisImg.width) + 78) : 0;
+        const bankBoxH = bankLines.length ? (bankLines.length * 26 + 52) : 0;
+        const footerH = 82;
+
+        const totalH = headerH + statusRibbonH + metaH + tableHeaderH + itemsHeight + summaryH + qrisBoxH + bankBoxH + footerH;
+        canvas.width = W;
+        canvas.height = Math.ceil(totalH);
+
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, canvas.height);
+
+        // Header Navy
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, W, headerH);
+
+        let textLeft = pad;
+        if (logoImg) {
+            const logoBox = 82;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.roundRect(pad, 32, logoBox, logoBox, 12);
+            ctx.fill();
+            ctx.drawImage(logoImg, pad + 6, 38, logoBox - 12, logoBox - 12);
+            textLeft = pad + logoBox + 18;
+        }
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 26px "Segoe UI", Arial, sans-serif';
+        ctx.fillText(CABANG_INFO_POS.nama_toko || 'KSP Metland Cileungsi', textLeft, 58);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '17px "Segoe UI", Arial, sans-serif';
+        ctx.fillText((CABANG_INFO_POS.alamat || '') + (CABANG_INFO_POS.kota ? ' • ' + CABANG_INFO_POS.kota : ''), textLeft, 88);
+        ctx.fillStyle = '#86efac';
+        ctx.font = 'bold 18px "Segoe UI", Arial, sans-serif';
+        ctx.fillText('WhatsApp Toko: ' + (CABANG_INFO_POS.telepon || '0857-7748-8367'), textLeft, 116);
+
+        // Ribbon Status Belum Lunas
+        let y = headerH;
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(0, y, W, statusRibbonH);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y + statusRibbonH);
+        ctx.lineTo(W, y + statusRibbonH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#92400e';
+        ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('TAGIHAN BELUM LUNAS  •  MENUNGGU PEMBAYARAN', W / 2, y + 34);
+        ctx.textAlign = 'left';
+        y += statusRibbonH + 22;
+
+        // Metadata
+        const nowStr = new Date().toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+        ctx.fillStyle = '#475569';
+        ctx.font = '18px "Segoe UI", Arial, sans-serif';
+        ctx.fillText('Pembeli : ' + buyerName, pad, y + 10);
+        ctx.fillText('Tanggal : ' + nowStr + '   •   Kasir : <?= esc(session()->get('nama_user') ?? 'Kasir') ?>', pad, y + 38);
+        y += metaH - 18;
+
+        // Table Header
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(pad, y, W - pad * 2, tableHeaderH);
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 16px "Segoe UI", Arial, sans-serif';
+        ctx.fillText('RINCIAN PRODUK', pad + 12, y + 26);
+        ctx.textAlign = 'right';
+        ctx.fillText('SUBTOTAL', W - pad - 12, y + 26);
+        ctx.textAlign = 'left';
+        y += tableHeaderH;
+
+        // Items
+        preparedItems.forEach((p, idx) => {
+            if (idx % 2 === 1) {
+                ctx.fillStyle = '#f8fafc';
+                ctx.fillRect(pad, y, W - pad * 2, p.h);
+            }
+            let ly = y + 26;
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+            p.nameLines.forEach(nl => {
+                ctx.fillText(nl, pad + 12, ly);
+                ly += 25;
+            });
+            ctx.fillStyle = '#64748b';
+            ctx.font = '18px "Segoe UI", Arial, sans-serif';
+            ctx.fillText(`${p.item.qty} ${p.item.satuan || 'Pcs'}  ×  ${fmtRp(p.item.harga_jual)}`, pad + 12, ly + 2);
+
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 21px "Segoe UI", Arial, sans-serif';
+            ctx.fillText(fmtRp(p.item.qty * p.item.harga_jual), W - pad - 12, y + 32);
+            ctx.textAlign = 'left';
+
+            y += p.h;
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(pad, y);
+            ctx.lineTo(W - pad, y);
+            ctx.stroke();
+        });
+
+        y += 18;
+        const drawSumRow = (label, val, color = '#334155') => {
+            ctx.fillStyle = '#64748b';
+            ctx.font = '19px "Segoe UI", Arial, sans-serif';
+            ctx.fillText(label, pad + 8, y + 14);
+            ctx.textAlign = 'right';
+            ctx.fillStyle = color;
+            ctx.font = 'bold 19px "Segoe UI", Arial, sans-serif';
+            ctx.fillText(val, W - pad - 8, y + 14);
+            ctx.textAlign = 'left';
+            y += 30;
+        };
+
+        drawSumRow(`Subtotal (${cart.length} macam / ${totals.totalQty} qty)`, fmtRp(totals.subtotal));
+        if (totals.diskon > 0) drawSumRow('Potongan Diskon', '-' + fmtRp(totals.diskon), '#dc2626');
+        if (totals.potonganJerigen > 0) drawSumRow(`Tukar Jerigen 5L (${totals.qtyJerigen}x)`, '-' + fmtRp(totals.potonganJerigen), '#16a34a');
+        if (totals.potonganVoucher > 0) drawSumRow('Potongan Voucher Member', '-' + fmtRp(totals.potonganVoucher), '#16a34a');
+        if (totals.pembulatan !== 0) drawSumRow('Pembulatan', (totals.pembulatan > 0 ? '+' : '') + fmtRp(totals.pembulatan), '#0284c7');
+
+        y += 8;
+        // Total Highlight Box
+        ctx.fillStyle = '#ecfdf5';
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(pad, y, W - pad * 2, 74, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#065f46';
+        ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+        ctx.fillText('TOTAL TAGIHAN DIBAYAR', pad + 20, y + 45);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#047857';
+        ctx.font = 'bold 34px "Segoe UI", Arial, sans-serif';
+        ctx.fillText(fmtRp(totals.grandTotal), W - pad - 20, y + 49);
+        ctx.textAlign = 'left';
+        y += 94;
+
+        // QRIS Box
+        if (includeQris && qrisImg) {
+            const qW = 300;
+            const qH = Math.round(qW * (qrisImg.height / qrisImg.width));
+            ctx.fillStyle = '#f8fafc';
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(pad, y, W - pad * 2, qH + 58, 12);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 17px "Segoe UI", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('SCAN QRIS UNTUK PEMBAYARAN (SEMUA E-WALLET & M-BANKING)', W / 2, y + 30);
+            ctx.drawImage(qrisImg, (W - qW) / 2, y + 42, qW, qH);
+            ctx.textAlign = 'left';
+            y += qH + 74;
+        }
+
+        // Info Rekening Transfer (jika diisi)
+        if (bankLines.length) {
+            const bH = bankLines.length * 26 + 40;
+            ctx.fillStyle = '#eff6ff';
+            ctx.strokeStyle = '#93c5fd';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(pad, y, W - pad * 2, bH, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#1e3a8a';
+            ctx.font = 'bold 16px "Segoe UI", Arial, sans-serif';
+            ctx.fillText('TRANSFER BANK:', pad + 16, y + 26);
+            ctx.font = '18px "Segoe UI", Arial, sans-serif';
+            let by = y + 50;
+            bankLines.forEach(bl => {
+                ctx.fillText(bl, pad + 16, by);
+                by += 26;
+            });
+            y += bH + 14;
+        }
+
+        // Footer Note
+        ctx.fillStyle = '#475569';
+        ctx.font = 'italic 17px "Segoe UI", Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Mohon kirimkan bukti transfer / QRIS ke WhatsApp ini agar pesanan segera diproses.', W / 2, y + 28);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '14px "Segoe UI", Arial, sans-serif';
+        ctx.fillText('Dokumen tagihan sementara sebelum pembayaran lunas.', W / 2, y + 54);
+        ctx.textAlign = 'left';
+    }
+
+    function buildTagihanPlainText() {
+        const buyerName = ($('#wa-capture-nama').val() || '').trim() || (selectedMember ? selectedMember.nama : 'Kak');
+        const bankText = ($('#wa-capture-rekening').val() || '').trim();
+        const totals = computeCartTotals();
+        const lines = [];
+        lines.push(`*TAGIHAN BELANJA - ${CABANG_INFO_POS.nama_toko}*`);
+        lines.push(`Status: *BELUM LUNAS (Menunggu Pembayaran)*`);
+        lines.push(`Pembeli: ${buyerName}`);
+        lines.push(`--------------------------------`);
+        cart.forEach((it, i) => {
+            lines.push(`${i + 1}. *${it.nama_barang}*`);
+            lines.push(`   ${it.qty} ${it.satuan || 'Pcs'} x ${fmtRp(it.harga_jual)} = ${fmtRp(it.qty * it.harga_jual)}`);
+        });
+        lines.push(`--------------------------------`);
+        lines.push(`Subtotal: ${fmtRp(totals.subtotal)}`);
+        if (totals.diskon > 0) lines.push(`Diskon: -${fmtRp(totals.diskon)}`);
+        if (totals.potonganJerigen > 0) lines.push(`Tukar Jerigen (${totals.qtyJerigen}x): -${fmtRp(totals.potonganJerigen)}`);
+        if (totals.potonganVoucher > 0) lines.push(`Voucher Member: -${fmtRp(totals.potonganVoucher)}`);
+        if (totals.pembulatan !== 0) lines.push(`Pembulatan: ${(totals.pembulatan > 0 ? '+' : '')}${fmtRp(totals.pembulatan)}`);
+        lines.push(`*TOTAL TAGIHAN: ${fmtRp(totals.grandTotal)}*`);
+        if (bankText) {
+            lines.push('');
+            lines.push('*Transfer Bank:*');
+            lines.push(bankText);
+        }
+        lines.push('');
+        lines.push('Mohon kirimkan bukti transfer / QRIS agar pesanan segera kami proses. Terima kasih!');
+        return lines.join('\n');
+    }
+
+    $('#btn-capture-tagihan-wa').on('click', function() {
+        if (cart.length === 0) {
+            Swal.fire('Keranjang Kosong', 'Tambahkan minimal 1 barang terlebih dahulu sebelum membuat capture tagihan WA.', 'warning');
+            return;
+        }
+        const savedBank = localStorage.getItem(BANK_STORAGE_KEY) || '';
+        $('#wa-capture-rekening').val(savedBank);
+        if (!$('#wa-capture-nama').val() && selectedMember) {
+            $('#wa-capture-nama').val(selectedMember.nama || '');
+        }
+        const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCaptureTagihanWa'));
+        modal.show();
+        renderCaptureTagihanCanvas();
+    });
+
+    $('#wa-capture-include-qris, #wa-capture-nama').on('input change', function() {
+        renderCaptureTagihanCanvas();
+    });
+    $('#wa-capture-rekening').on('input change', function() {
+        try { localStorage.setItem(BANK_STORAGE_KEY, $(this).val()); } catch (e) {}
+        renderCaptureTagihanCanvas();
+    });
+
+    $('#btn-copy-tagihan-img').on('click', function() {
+        const canvas = document.getElementById('canvas-tagihan-wa');
+        if (!canvas) return;
+        const $btn = $(this);
+        $btn.prop('disabled', true);
+        canvas.toBlob(async function(blob) {
+            try {
+                if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+                    throw new Error('Clipboard gambar tidak didukung browser/HTTP ini.');
+                }
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                if (typeof Toast !== 'undefined') {
+                    Toast.fire({ icon: 'success', title: 'Gambar Tagihan + QRIS disalin! Tinggal Ctrl+V di WhatsApp.' });
+                } else {
+                    Swal.fire('Tersalin!', 'Gambar Tagihan disalin ke clipboard. Buka WhatsApp Web lalu tekan Ctrl+V.', 'success');
+                }
+            } catch (err) {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Gunakan Tombol Download PNG',
+                    text: 'Browser memblokir copy gambar langsung. Silakan klik "Download PNG" lalu kirim file-nya ke WhatsApp.',
+                });
+            } finally {
+                $btn.prop('disabled', false);
+            }
+        }, 'image/png');
+    });
+
+    $('#btn-download-tagihan-img').on('click', function() {
+        const canvas = document.getElementById('canvas-tagihan-wa');
+        if (!canvas) return;
+        const ts = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+        const link = document.createElement('a');
+        link.download = 'Tagihan-KSP-' + ts + '.png';
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+    });
+
+    $('#btn-copy-tagihan-txt').on('click', async function() {
+        const txt = buildTagihanPlainText();
+        try {
+            await navigator.clipboard.writeText(txt);
+            if (typeof Toast !== 'undefined') {
+                Toast.fire({ icon: 'success', title: 'Teks tagihan disalin! Siap paste ke WhatsApp.' });
+            } else {
+                Swal.fire('Tersalin!', 'Teks rincian tagihan disalin ke clipboard.', 'success');
+            }
+        } catch (e) {
+            Swal.fire('Salin Teks Tagihan', `<textarea class="form-control small" rows="8" readonly>${txt}</textarea>`, 'info');
+        }
+    });
+
+    // =========================================================================
+    // TAHAN / HOLD PESANAN DI KERANJANG (LOCALSTORAGE PER CABANG)
+    // =========================================================================
+    function getHeldOrders() {
+        try {
+            const raw = localStorage.getItem(HOLD_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function saveHeldOrders(list) {
+        try {
+            localStorage.setItem(HOLD_STORAGE_KEY, JSON.stringify(list));
+        } catch (e) {}
+        refreshHoldOrdersBadge();
+    }
+
+    function refreshHoldOrdersBadge() {
+        const list = getHeldOrders();
+        $('#hold-orders-count').text(list.length);
+        if (list.length > 0) {
+            $('#btn-list-hold-orders').removeClass('d-none');
+        } else {
+            $('#btn-list-hold-orders').addClass('d-none');
+        }
+    }
+
+    window.removeActiveHeldOrderOnCheckout = function() {
+        if (!activeHeldOrderId) return;
+        const remaining = getHeldOrders().filter(h => h.id !== activeHeldOrderId);
+        activeHeldOrderId = null;
+        saveHeldOrders(remaining);
+    };
+
+    $('#btn-hold-order').on('click', function() {
+        if (cart.length === 0) {
+            Swal.fire('Keranjang Kosong', 'Tidak ada pesanan di keranjang untuk ditahan.', 'warning');
+            return;
+        }
+        const defaultLabel = selectedMember ? selectedMember.nama : 'Pembeli WA';
+        Swal.fire({
+            icon: 'question',
+            title: 'Tahan Pesanan Sementara?',
+            input: 'text',
+            inputLabel: 'Label / Nama Pembeli (agar mudah dikenali nanti)',
+            inputValue: defaultLabel,
+            showCancelButton: true,
+            confirmButtonText: '<i class="bi bi-pause-circle me-1"></i> Ya, Tahan Pesanan',
+            cancelButtonText: 'Batal',
+            confirmButtonColor: '#f59e0b'
+        }).then((res) => {
+            if (!res.isConfirmed) return;
+            const totals = computeCartTotals();
+            const list = getHeldOrders().filter(h => h.id !== activeHeldOrderId);
+            list.unshift({
+                id: 'HOLD-' + Date.now(),
+                held_at: new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' }),
+                label: (res.value || '').trim() || 'Pesanan Ditahan',
+                customer_type: $('input[name="customer_type"]:checked').val() || 'umum',
+                member: selectedMember ? JSON.parse(JSON.stringify(selectedMember)) : null,
+                items: JSON.parse(JSON.stringify(cart)),
+                diskon: $('#input-diskon').val() || '0',
+                jerigen_checked: $('#chk-jerigen').is(':checked'),
+                qty_jerigen: $('#input-qty-jerigen').val() || '1',
+                grand_total: totals.grandTotal,
+                total_qty: totals.totalQty
+            });
+            activeHeldOrderId = null;
+            saveHeldOrders(list);
+
+            cart = [];
+            $('#input-diskon').val(0);
+            $('#chk-jerigen').prop('checked', false).trigger('change');
+            $('#type-umum').prop('checked', true).trigger('change');
+            renderCart();
+
+            if (typeof Toast !== 'undefined') {
+                Toast.fire({ icon: 'success', title: 'Pesanan ditahan! Anda bisa melayani pembeli lain dulu.' });
+            }
+        });
+    });
+
+    function renderHoldOrdersModal() {
+        const list = getHeldOrders();
+        const $wrap = $('#hold-orders-list');
+        if (list.length === 0) {
+            $wrap.html('<div class="text-center text-muted py-4"><i class="bi bi-inbox fs-2 d-block mb-1"></i>Belum ada pesanan yang ditahan.</div>');
+            return;
+        }
+        let html = '<div class="list-group list-group-flush">';
+        list.forEach((h) => {
+            const summary = (h.items || []).slice(0, 3).map(i => `${i.qty}x ${i.nama_barang}`).join(', ');
+            const more = (h.items || []).length > 3 ? ` (+${h.items.length - 3} item)` : '';
+            html += `
+                <div class="list-group-item px-2 py-3 d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom">
+                    <div>
+                        <div class="fw-bold text-dark">${h.label} <span class="badge bg-light text-muted border ms-1">${h.held_at}</span></div>
+                        <div class="small text-muted">${summary}${more}</div>
+                        <div class="fw-bold text-primary small mt-1">${(h.items || []).length} macam (${h.total_qty} qty) &bull; Total: ${fmtRp(h.grand_total)}</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-primary fw-bold btn-resume-hold" data-id="${h.id}">
+                            <i class="bi bi-play-fill me-1"></i> Muat &amp; Bayar
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-danger btn-delete-hold" data-id="${h.id}" title="Hapus">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
+        html += '</div>';
+        $wrap.html(html);
+    }
+
+    $('#btn-list-hold-orders').on('click', function() {
+        renderHoldOrdersModal();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalHoldOrders')).show();
+    });
+
+    $(document).on('click', '.btn-delete-hold', function() {
+        const id = $(this).data('id');
+        saveHeldOrders(getHeldOrders().filter(h => h.id !== id));
+        renderHoldOrdersModal();
+    });
+
+    $(document).on('click', '.btn-resume-hold', function() {
+        const id = $(this).data('id');
+        const target = getHeldOrders().find(h => h.id === id);
+        if (!target) return;
+
+        const doLoad = () => {
+            cart = JSON.parse(JSON.stringify(target.items || []));
+            activeHeldOrderId = target.id;
+            if (target.customer_type === 'member' && target.member && typeof selectMember === 'function') {
+                $('#type-member').prop('checked', true).trigger('change');
+                selectMember(target.member);
+            } else {
+                $('#type-umum').prop('checked', true).trigger('change');
+            }
+            $('#input-diskon').val(target.diskon || '0');
+            $('#chk-jerigen').prop('checked', !!target.jerigen_checked);
+            $('#input-qty-jerigen').val(target.qty_jerigen || '1');
+            if (target.jerigen_checked) {
+                $('#jerigen-container').removeClass('d-none');
+            } else {
+                $('#jerigen-container').addClass('d-none');
+            }
+            renderCart();
+            const m = bootstrap.Modal.getInstance(document.getElementById('modalHoldOrders'));
+            if (m) m.hide();
+            if (typeof Toast !== 'undefined') {
+                Toast.fire({ icon: 'info', title: `Pesanan "${target.label}" dimuat ke keranjang.` });
+            }
+        };
+
+        if (cart.length > 0) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Ganti Keranjang Saat Ini?',
+                text: 'Keranjang kasir saat ini masih berisi barang. Muat pesanan ditahan akan menggantikan keranjang saat ini.',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Ganti Keranjang',
+                cancelButtonText: 'Batal'
+            }).then(r => { if (r.isConfirmed) doLoad(); });
+        } else {
+            doLoad();
+        }
+    });
+
+    $(document).ready(function() {
+        refreshHoldOrdersBadge();
+    });
 </script>
 
 <?= $this->include('layout/modal_lookup_barang') ?>
