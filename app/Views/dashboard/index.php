@@ -189,7 +189,7 @@
                             <th class="text-center">Metode</th>
                             <th class="text-end">Total Tagihan</th>
                             <th class="text-center">Status Jadwal</th>
-                            <th class="text-center pe-3" style="width: 220px;">Aksi</th>
+                            <th class="text-center pe-3 text-nowrap" style="width: 1%; white-space: nowrap;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -238,14 +238,14 @@
                                         </span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="text-center pe-3">
-                                    <div class="d-flex justify-content-center gap-1 flex-wrap">
-                                        <a href="<?= base_url('pos/cetak-struk/' . $df['no_draft']) ?>" target="_blank" class="btn btn-xs btn-outline-secondary py-1 px-2" title="Lihat / Cetak Ulang Struk Draft">
+                                <td class="text-center pe-3 text-nowrap">
+                                    <div class="d-inline-flex justify-content-center align-items-center gap-1 flex-nowrap">
+                                        <a href="<?= base_url('pos/cetak-struk/' . $df['no_draft']) ?>" target="_blank" class="btn btn-xs btn-outline-secondary py-1 px-2 text-nowrap" title="Lihat / Cetak Ulang Struk Draft">
                                             <i class="bi bi-printer"></i>
                                         </a>
                                         <?php if ($isReady): ?>
                                             <button type="button"
-                                                class="btn btn-xs btn-success fw-bold py-1 px-2 btn-simpan-draft-hari-ini"
+                                                class="btn btn-xs btn-success fw-bold py-1 px-2 text-nowrap btn-simpan-draft-hari-ini"
                                                 data-id="<?= (int)$df['id'] ?>"
                                                 data-nodraft="<?= esc($df['no_draft']) ?>"
                                                 data-total="<?= (float)$df['grand_total'] ?>"
@@ -254,12 +254,12 @@
                                                 <i class="bi bi-save2 me-1"></i> Simpan ke POS Hari Ini
                                             </button>
                                         <?php else: ?>
-                                            <button type="button" class="btn btn-xs btn-light border text-muted py-1 px-2" disabled title="Draft hari ini baru dapat disimpan ke POS mulai tanggal <?= date('d/m/Y', strtotime($df['tanggal_target'])) ?>">
-                                                <i class="bi bi-lock me-1"></i> Simpan Besok
+                                            <button type="button" class="btn btn-xs btn-light border text-muted py-1 px-2 text-nowrap" disabled title="Draft hari ini baru dapat disimpan ke POS mulai tanggal <?= date('d/m/Y', strtotime($df['tanggal_target'])) ?>">
+                                                <i class="bi bi-lock me-1"></i> Simpan
                                             </button>
                                         <?php endif; ?>
                                         <button type="button"
-                                            class="btn btn-xs btn-outline-danger fw-bold py-1 px-2 btn-batal-draft"
+                                            class="btn btn-xs btn-outline-danger fw-bold py-1 px-2 text-nowrap btn-batal-draft"
                                             data-id="<?= (int)$df['id'] ?>"
                                             data-nodraft="<?= esc($df['no_draft']) ?>"
                                             data-total="<?= (float)$df['grand_total'] ?>"
