@@ -1157,6 +1157,192 @@ class Pos extends BaseController
     }
 
     /**
+     * Batalkan transaksi Draft pasca-closing & kembalikan stok, kartu stok, poin member, serta voucher.
+     * Wajib password Admin jika dilakukan dari akun Kasir.
+     */
+    public function batalDraft()
+    {
+        $rawBody = trim((string) $this->request->getBody());
+        $payload = $this->request->getPost();
+        if (empty($payload) && $rawBody !== '') {
+            $decoded = json_decode($rawBody, true);
+            if (is_array($decoded)) {
+                $payload = $decoded;
+            }
+        }
+
+        $draftId = (int) ($payload['id_draft'] ?? $payload['id'] ?? 0);
+        if ($draftId <= 0) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 'error',
+                'message' => 'ID Draft transaksi wajib disertakan.'
+            ]);
+        }
+
+        $isAdmin = (session()->get('role') === 'admin');
+        if (!$isAdmin) {
+            $passwordAdmin = trim((string) ($payload['password_admin'] ?? ''));
+            if (!$this->verifyRealSuperAdminPassword($passwordAdmin)) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'status'  => 'error',
+                    'message' => 'Akses ditolak! Password Admin/Owner salah atau kosong.'
+                ]);
+            }
+        }
+
+        $db = \Config\Database::connect();
+        $draftModel = new \App\Models\PosDraftModel();
+        $draftModel->ensureSchema();
+
+        $userCabangId = (int) (session()->get('id_cabang') ?: 1);
+        $callerNama = session()->get('nama_user') ?? session()->get('kode_user') ?? 'User';
+        $nowTs = date('Y-m-d H:i:s');
+
+        $isMysql = (stripos((string) $db->DBDriver, 'mysql') !== false);
+        $lockName = 'pos_draft_cancel_' . $draftId;
+        if ($isMysql) {
+            try {
+                $db->query("SELECT GET_LOCK(?, 10)", [$lockName]);
+            } catch (\Throwable $e) {}
+        }
+
+        try {
+            $draft = $db->table('pos_draft_transaksi')->where('id', $draftId)->get()->getRowArray();
+            if (!$draft) {
+                return $this->response->setStatusCode(404)->setJSON([
+                    'status'  => 'error',
+                    'message' => 'Data Draft transaksi tidak ditemukan.'
+                ]);
+            }
+
+            $draftCabangId = (int) ($draft['id_cabang'] ?: 1);
+            if (!$isAdmin && $draftCabangId !== $userCabangId) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'status'  => 'error',
+                    'message' => 'Akses ditolak! Anda tidak dapat membatalkan Draft cabang lain.'
+                ]);
+            }
+
+            if (($draft['status'] ?? '') !== 'Draft') {
+                return $this->response->setStatusCode(400)->setJSON([
+                    'status'  => 'error',
+                    'message' => 'Draft ' . $draft['no_draft'] . ' sudah berstatus "' . ($draft['status'] ?? '-') . '" sehingga tidak dapat dibatalkan lagi.'
+                ]);
+            }
+
+            $items = $db->table('pos_draft_detail')->where('id_draft', $draftId)->get()->getResultArray();
+            $stokCabangModel = new \App\Models\StokCabangModel();
+
+            $db->transStart();
+
+            // 1. Kembalikan stok setiap barang yang sempat terpotong saat Draft dibuat
+            foreach ($items as $item) {
+                $qtyRestore = (float) ($item['qty'] ?? 0);
+                if ($qtyRestore <= 0) continue;
+
+                $stokBaru = $stokCabangModel->updateStok($item['id_barang'], $draftCabangId, $qtyRestore);
+                $db->query(
+                    "UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?) WHERE id_barang = ?",
+                    [$item['id_barang'], $item['id_barang']]
+                );
+
+                $db->table('kartu_stok')->insert([
+                    'tanggal'      => $nowTs,
+                    'id_barang'    => $item['id_barang'],
+                    'tipe'         => 'MASUK',
+                    'no_referensi' => $draft['no_draft'],
+                    'masuk'        => $qtyRestore,
+                    'keluar'       => 0,
+                    'sisa'         => $stokBaru,
+                    'keterangan'   => 'Pembatalan Draft POS ' . $draft['no_draft'] . ' (Cabang #' . $draftCabangId . ')'
+                ]);
+            }
+
+            // 2. Kembalikan poin/belanja member & aktifkan kembali voucher jika dipakai
+            if (!empty($draft['kode_member'])) {
+                $member = $db->table('member')->where('kode_member', $draft['kode_member'])->get()->getRowArray();
+                if ($member) {
+                    $grandTotal = (float) ($draft['grand_total'] ?? 0);
+                    $pointKurang = floor($grandTotal / 10000);
+                    $db->table('member')->where('kode_member', $draft['kode_member'])->update([
+                        'point'         => max(0, (float) ($member['point'] ?? 0) - $pointKurang),
+                        'total_belanja' => max(0, (float) ($member['total_belanja'] ?? 0) - $grandTotal),
+                    ]);
+                }
+            }
+
+            if (!empty($draft['kode_voucher'])) {
+                $db->table('voucher')->where('kode_voucher', $draft['kode_voucher'])->update([
+                    'is_aktif'           => 1,
+                    'tgl_terpakai'       => null,
+                    'no_faktur_terpakai' => null,
+                ]);
+            }
+
+            // 3. Pastikan tidak ada catatan kas/penjualan & ubah status Draft menjadi 'Dibatalkan'
+            $catatanOrigin = trim((string) ($draft['catatan'] ?? ''));
+            $catatanBatal = trim(($catatanOrigin !== '' ? $catatanOrigin . ' | ' : '') . '[DIBATALKAN ' . $nowTs . ' oleh ' . $callerNama . ($isAdmin ? ' (Admin)' : ' (Kasir via Otorisasi Admin)') . ']');
+
+            $db->table('pos_draft_transaksi')->where('id', $draftId)->update([
+                'status'   => 'Dibatalkan',
+                'moved_at' => $nowTs,
+                'moved_by' => $callerNama,
+                'catatan'  => $catatanBatal,
+            ]);
+
+            \App\Models\AuditLogModel::log(
+                'BATAL_DRAFT_POS',
+                'POS',
+                "Pembatalan Draft POS {$draft['no_draft']} (Rp " . number_format((float) ($draft['grand_total'] ?? 0), 0, ',', '.') . ") oleh {$callerNama}" . ($isAdmin ? ' (Admin)' : ' (Otorisasi Admin)'),
+                null,
+                ['no_draft' => $draft['no_draft'], 'grand_total' => (float) ($draft['grand_total'] ?? 0), 'items_restored' => count($items)],
+                $draftCabangId
+            );
+
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return $this->response->setStatusCode(500)->setJSON([
+                    'status'  => 'error',
+                    'message' => 'Gagal membatalkan Draft transaksi!'
+                ]);
+            }
+
+            return $this->response->setJSON([
+                'status'   => 'success',
+                'no_draft' => $draft['no_draft'],
+                'message'  => "Draft {$draft['no_draft']} berhasil dibatalkan, stok barang, poin member & voucher telah dikembalikan!"
+            ]);
+        } finally {
+            if ($isMysql) {
+                try {
+                    $db->query("SELECT RELEASE_LOCK(?)", [$lockName]);
+                } catch (\Throwable $e) {}
+            }
+        }
+    }
+
+    private function verifyRealSuperAdminPassword(?string $password): bool
+    {
+        if (empty($password)) {
+            return false;
+        }
+        $db = \Config\Database::connect();
+        $admins = $db->table('users')
+            ->where('role', 'admin')
+            ->where('is_active', 1)
+            ->get()
+            ->getResultArray();
+
+        foreach ($admins as $adm) {
+            if (password_verify($password, $adm['password'])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Membangun teks struk monospace thermal 32-karakter yang 100% identik dengan print preview POS & struk cetak
      */
     public static function formatThermalText($penjualan, $items, $profil, $member = null)

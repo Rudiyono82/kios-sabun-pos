@@ -239,7 +239,7 @@
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-center pe-3">
-                                    <div class="d-flex justify-content-center gap-1">
+                                    <div class="d-flex justify-content-center gap-1 flex-wrap">
                                         <a href="<?= base_url('pos/cetak-struk/' . $df['no_draft']) ?>" target="_blank" class="btn btn-xs btn-outline-secondary py-1 px-2" title="Lihat / Cetak Ulang Struk Draft">
                                             <i class="bi bi-printer"></i>
                                         </a>
@@ -258,6 +258,16 @@
                                                 <i class="bi bi-lock me-1"></i> Simpan Besok
                                             </button>
                                         <?php endif; ?>
+                                        <button type="button"
+                                            class="btn btn-xs btn-outline-danger fw-bold py-1 px-2 btn-batal-draft"
+                                            data-id="<?= (int)$df['id'] ?>"
+                                            data-nodraft="<?= esc($df['no_draft']) ?>"
+                                            data-total="<?= (float)$df['grand_total'] ?>"
+                                            data-metode="<?= esc($df['metode_bayar'] ?? 'Cash') ?>"
+                                            data-waktu="<?= date('d/m/Y H:i', strtotime($df['waktu_input'])) ?>"
+                                            title="<?= $isAdmin ? 'Batalkan / Hapus Draft & Kembalikan Stok' : 'Batalkan Draft (Wajib Otorisasi Password Admin)' ?>">
+                                            <i class="bi bi-trash"></i><?= $isAdmin ? ' Hapus' : ' Batal' ?>
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -857,6 +867,100 @@
                 Swal.fire('Gagal', xhr.responseJSON?.message || 'Terjadi kesalahan sistem.', 'error');
             });
         });
+    });
+
+    // Batalkan / Hapus Draft Transaksi POS (Kembalikan Stok, Poin Member & Voucher; Kasir wajib Password Admin)
+    $(document).on('click', '.btn-batal-draft', function() {
+        const $btn = $(this);
+        const idDraft = $btn.data('id');
+        const noDraft = $btn.data('nodraft');
+        const total = parseFloat($btn.data('total') || 0);
+        const metode = $btn.data('metode') || 'Cash';
+        const waktu = $btn.data('waktu') || '-';
+        const summaryHtml = `
+            <div class="text-start small bg-light border rounded-3 p-3 mb-2">
+                <div><strong>No. Draft:</strong> <span class="font-monospace">${noDraft}</span></div>
+                <div><strong>Waktu Transaksi:</strong> ${waktu}</div>
+                <div><strong>Metode Bayar:</strong> ${metode}</div>
+                <div><strong>Total Tagihan:</strong> <span class="text-danger fw-bold">Rp ${total.toLocaleString('id-ID')}</span></div>
+            </div>
+            <p class="small text-muted mb-0">
+                Pembatalan ini akan mengubah status draft menjadi <strong>Dibatalkan</strong> serta <strong>mengembalikan stok barang, kartu stok, poin member, dan voucher</strong> (jika digunakan).
+            </p>
+        `;
+
+        const eksekusiBatalDraft = (passwordAdmin) => {
+            $btn.prop('disabled', true);
+            Swal.fire({
+                title: 'Membatalkan Draft...',
+                text: 'Mengembalikan stok barang dan memulihkan data...',
+                allowOutsideClick: false,
+                didOpen: () => { Swal.showLoading(); }
+            });
+            $.post('<?= base_url('pos/batal-draft') ?>', {
+                id_draft: idDraft,
+                password_admin: passwordAdmin || ''
+            }, function(resp) {
+                if (resp.status === 'success') {
+                    Swal.fire('Draft Dibatalkan!', resp.message, 'success').then(() => {
+                        window.location.reload();
+                    });
+                } else {
+                    $btn.prop('disabled', false);
+                    Swal.fire('Gagal!', resp.message || 'Gagal membatalkan Draft.', 'error');
+                }
+            }).fail(function(xhr) {
+                $btn.prop('disabled', false);
+                Swal.fire('Akses Ditolak / Gagal!', xhr.responseJSON?.message || 'Gagal membatalkan Draft.', 'error');
+            });
+        };
+
+        if (isAdmin) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Konfirmasi Hapus / Batalkan Draft?',
+                html: summaryHtml,
+                showCancelButton: true,
+                confirmButtonText: '<i class="bi bi-trash3 me-1"></i> Ya, Batalkan & Kembalikan Stok!',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#dc2626'
+            }).then((res) => {
+                if (res.isConfirmed) {
+                    eksekusiBatalDraft('');
+                }
+            });
+        } else {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Otorisasi Admin Diperlukan',
+                html: summaryHtml + `
+                    <div class="alert alert-warning p-2 small mt-2 mb-2 text-start">
+                        <i class="bi bi-shield-lock-fill me-1"></i>Karena stok sudah terpotong, pembatalan dari akun <strong>Kasir</strong> wajib memasukkan <strong>Password Admin / Owner</strong>.
+                    </div>
+                    <input type="password" id="swal-batal-draft-admin-pw" class="form-control" placeholder="Masukkan Password Admin / Owner..." autocomplete="off">
+                `,
+                showCancelButton: true,
+                confirmButtonText: '<i class="bi bi-shield-check me-1"></i> Otorisasi & Batalkan Draft',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#dc2626',
+                didOpen: () => {
+                    const inp = document.getElementById('swal-batal-draft-admin-pw');
+                    if (inp) inp.focus();
+                },
+                preConfirm: () => {
+                    const pw = (document.getElementById('swal-batal-draft-admin-pw')?.value || '').trim();
+                    if (!pw) {
+                        Swal.showValidationMessage('Password Admin wajib diisi!');
+                        return false;
+                    }
+                    return pw;
+                }
+            }).then((res) => {
+                if (res.isConfirmed) {
+                    eksekusiBatalDraft(res.value);
+                }
+            });
+        }
     });
 </script>
 <?= $this->endSection() ?>
