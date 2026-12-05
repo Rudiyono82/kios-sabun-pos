@@ -108,7 +108,7 @@ class WaGateway
                 // Jika ada media (gambar logo)
                 if (!empty($media)) {
                     if (is_string($media) && file_exists($media)) {
-                        $postFields['file'] = new \CURLFile(realpath($media), 'image/png', 'logo_ksp.png');
+                        $postFields['file'] = new \CURLFile(realpath($media), 'image/png', basename($media));
                     } elseif (is_string($media) && (str_starts_with($media, 'http://') || str_starts_with($media, 'https://'))) {
                         $postFields['url'] = $media;
                     }

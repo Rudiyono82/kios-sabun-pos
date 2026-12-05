@@ -207,6 +207,14 @@ $pageHeightMm = max(55, ceil($lineCount * 3.55 + $logoHeightMm + 2));
         .btn-act:hover {
             background: #e2e8f0;
         }
+        .btn-act-wa {
+            background: #15803d;
+            border-color: #166534;
+            color: #fff;
+        }
+        .btn-act-wa:hover {
+            background: #166534;
+        }
         .receipt-logo {
             text-align: center;
             margin: 0 auto 3px auto;
@@ -225,7 +233,7 @@ $pageHeightMm = max(55, ceil($lineCount * 3.55 + $logoHeightMm + 2));
         .receipt-wrapper {
             width: 58mm;
             max-width: 58mm;
-            margin: 86px auto 24px auto; /* Memberikan ruang di atas agar tidak tertutup tombol fixed */
+            margin: 112px auto 24px auto; /* Memberikan ruang di atas agar logo & struk tidak tertutup toolbar */
             background: #fff;
             padding: 8px 0 24px 0;
             box-shadow: 0 0 10px rgba(0,0,0,0.08);
@@ -302,6 +310,12 @@ $pageHeightMm = max(55, ceil($lineCount * 3.55 + $logoHeightMm + 2));
         <button type="button" id="btn-raw-print" class="btn-act btn-act-print" onclick="kspCetakStruk()">
             &#128438; CETAK STRUK
         </button>
+        <button type="button" id="btn-capture-wa" class="btn-act btn-act-wa" style="flex:0 0 auto;" onclick="captureStrukPosToWa(false)" title="Capture seluruh kertas struk & salin ke clipboard untuk Ctrl+V di WhatsApp">
+            &#128247; CAPTURE WA
+        </button>
+        <button type="button" id="btn-download-wa" class="btn-act" style="flex:0 0 auto;" onclick="captureStrukPosToWa(true)" title="Download gambar full struk (.PNG)">
+            &#11015; PNG
+        </button>
         <button type="button" id="btn-browser-print" class="btn-act" style="display:none; flex:0 0 auto;" onclick="window.print()" title="Buka dialog cetak browser Chrome">
             Dialog Browser
         </button>
@@ -326,5 +340,107 @@ $pageHeightMm = max(55, ceil($lineCount * 3.55 + $logoHeightMm + 2));
         <pre class="receipt-pre"><?= esc(implode("\n", $lines)) ?></pre>
     </div>
     <script src="<?= base_url('assets/js/ksp-raw-print.js') ?>?v=1"></script>
+    <script>
+        window.captureStrukPosToWa = async function (forceDownloadOnly) {
+            var btnCopy = document.getElementById('btn-capture-wa');
+            var btnDl = document.getElementById('btn-download-wa');
+            var pre = document.querySelector('.receipt-pre');
+            var logoEl = document.querySelector('.receipt-logo-img');
+            if (!pre) return;
+
+            var origCopyHtml = btnCopy ? btnCopy.innerHTML : '';
+            if (btnCopy) btnCopy.disabled = true;
+            if (btnDl) btnDl.disabled = true;
+
+            try {
+                var rawText = (pre.textContent || pre.innerText || '').replace(/\u00a0/g, ' ').replace(/\r\n/g, '\n');
+                var textLines = rawText.split('\n');
+
+                var logoImg = await new Promise(function (resolve) {
+                    if (!logoEl || !logoEl.src) return resolve(null);
+                    var img = new Image();
+                    img.onload = function () { resolve(img); };
+                    img.onerror = function () { resolve(null); };
+                    img.src = logoEl.src;
+                });
+
+                var fontStr = 'bold 20px Consolas, "Courier New", Monaco, monospace';
+                var lineHeight = 27;
+                var padX = 28;
+                var padY = 26;
+
+                var tmpCanvas = document.createElement('canvas');
+                var tmpCtx = tmpCanvas.getContext('2d');
+                tmpCtx.font = fontStr;
+                var maxLineW = tmpCtx.measureText('================================').width;
+                for (var i = 0; i < textLines.length; i++) {
+                    var lw = tmpCtx.measureText(textLines[i]).width;
+                    if (lw > maxLineW) maxLineW = lw;
+                }
+
+                var logoSize = logoImg ? 132 : 0;
+                var logoGap = logoImg ? 14 : 0;
+                var canvasW = Math.ceil(maxLineW + padX * 2);
+                var canvasH = Math.ceil(padY * 2 + logoSize + logoGap + textLines.length * lineHeight);
+
+                var canvas = document.createElement('canvas');
+                canvas.width = canvasW;
+                canvas.height = canvasH;
+
+                var ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvasW, canvasH);
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(1, 1, canvasW - 2, canvasH - 2);
+
+                var y = padY;
+                if (logoImg) {
+                    ctx.drawImage(logoImg, (canvasW - logoSize) / 2, y, logoSize, logoSize);
+                    y += logoSize + logoGap;
+                }
+
+                ctx.fillStyle = '#000000';
+                ctx.font = fontStr;
+                ctx.textBaseline = 'top';
+                for (var j = 0; j < textLines.length; j++) {
+                    ctx.fillText(textLines[j], padX, y);
+                    y += lineHeight;
+                }
+
+                var blob = await new Promise(function (resolve) {
+                    canvas.toBlob(resolve, 'image/png');
+                });
+
+                var downloadPng = function () {
+                    var a = document.createElement('a');
+                    a.download = 'Struk-<?= esc($penjualan['no_faktur']) ?>.png';
+                    a.href = URL.createObjectURL(blob);
+                    a.click();
+                    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+                };
+
+                if (forceDownloadOnly) {
+                    downloadPng();
+                } else if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+                    try {
+                        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                        if (btnCopy) {
+                            btnCopy.innerHTML = '&#10004; TERSALIN (Ctrl+V di WA)';
+                            setTimeout(function () { btnCopy.innerHTML = origCopyHtml; }, 2800);
+                        }
+                    } catch (clipErr) {
+                        downloadPng();
+                        alert('Browser memblokir copy clipboard langsung, gambar struk sudah di-download sebagai PNG.');
+                    }
+                } else {
+                    downloadPng();
+                }
+            } finally {
+                if (btnCopy) btnCopy.disabled = false;
+                if (btnDl) btnDl.disabled = false;
+            }
+        };
+    </script>
 </body>
 </html>

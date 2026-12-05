@@ -767,25 +767,23 @@ class Pos extends BaseController
                     'kode_member'            => $json['kode_member'],
                 ];
 
+                // Generate gambar PNG struk penjualan penuh berlogo (identik fitur Capture WA) agar rapi di WhatsApp HP pembeli
                 $receiptPlain = self::formatThermalText($txDataForReceipt, $itemHolders, $profil, ['point' => $totalPoin]);
+                $strukPngPath = \App\Libraries\StrukImageRenderer::renderThermalReceiptPng($receiptPlain, $noFaktur);
 
-                $itemCount = count($itemHolders);
                 $receiptUrl = 'https://kios-sabun-parfum.up.railway.app/pos/cetak-struk/' . $noFaktur;
                 if (!empty($_SERVER['HTTP_HOST']) && strpos($_SERVER['HTTP_HOST'], 'railway') !== false) {
                     $receiptUrl = base_url('pos/cetak-struk/' . $noFaktur);
                 }
 
-                // File logo gambar resmi untuk dikirim via WA
+                // File logo gambar sebagai fallback jika GD belum tersedia
                 $localLogo = FCPATH . 'assets/images/logo_ksp_thermal.png';
                 $publicLogo = 'https://raw.githubusercontent.com/Rudiyono82/kios-sabun-pos/main/public/assets/images/logo_ksp_thermal.png';
                 $logoMedia = file_exists($localLogo) ? $localLogo : $publicLogo;
 
-                // Selalu sertakan link Struk Digital Berlogo agar pelanggan bisa melihat logo resmi toko
-                // (terutama jika akun Fonnte masih berstatus Free Package yang membatasi pengiriman gambar langsung)
-                $mediaToSend = ($itemCount <= 5 && strlen($receiptPlain) <= 950) ? $logoMedia : null;
-                $waText = "```\n" . $receiptPlain . "\n```\n\n"
-                        . "📄 *Lihat Struk Digital Berlogo:*\n"
-                        . $receiptUrl;
+                // Prioritaskan kirim file gambar PNG struk utuh; caption teks dibuat ringkas tanpa garis panjang yg turun baris
+                $mediaToSend = ($strukPngPath && file_exists($strukPngPath)) ? $strukPngPath : $logoMedia;
+                $waText = self::formatWaCaptionText($txDataForReceipt, $itemHolders, $profil, ['point' => $totalPoin, 'nama' => $memberData['nama'] ?? ''], $receiptUrl);
 
                 if (!empty($phoneClean) && strlen($phoneClean) >= 8) {
                     $waUrl = 'https://api.whatsapp.com/send?phone=' . $phoneClean . '&text=' . rawurlencode($waText);
@@ -1453,6 +1451,61 @@ class Pos extends BaseController
         $lines[] = "********* Terima Kasih *********";
         $lines[] = "**** Selamat Datang Kembali ****";
         $lines[] = "********************************";
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Format pesan/caption WhatsApp yang bersih dan proporsional di layar HP (tanpa garis monospace ====== yang turun baris).
+     */
+    public static function formatWaCaptionText(array $penjualan, array $items, array $profil, ?array $member = null, string $receiptUrl = ''): string
+    {
+        $namaToko = trim($profil['nama_toko'] ?? 'KSP Metland Cileungsi (Pusat)');
+        if (stripos($namaToko, 'kios') !== false && stripos($namaToko, 'metland') !== false) {
+            $namaToko = 'KSP Metland Cileungsi (Pusat)';
+        }
+
+        $tglWaktu = date('d/m/Y H:i', strtotime($penjualan['tanggal'] ?? date('Y-m-d H:i:s')));
+        $fmtRp = fn($n) => 'Rp ' . number_format((float)$n, 0, ',', '.');
+
+        $lines = [];
+        $lines[] = "*STRUK BELANJA - {$namaToko}*";
+        $lines[] = "No. Struk: *" . ($penjualan['no_faktur'] ?? '-') . "*";
+        $lines[] = "Tgl/Waktu: {$tglWaktu} | Kasir: " . ($penjualan['nama_kasir'] ?? 'Kasir');
+        if (!empty($member['nama'])) {
+            $lines[] = "Member: *{$member['nama']}*";
+        }
+        $lines[] = "";
+        $lines[] = "*Rincian Item:*";
+        foreach ($items as $idx => $it) {
+            $satuan = !empty($it['satuan']) ? str_replace('#', '', trim((string)$it['satuan'])) : 'Pcs';
+            $qty = (float)($it['qty'] ?? 0);
+            $lines[] = ($idx + 1) . ". " . strtoupper(trim((string)($it['nama_barang'] ?? '-')));
+            $lines[] = "   {$qty} {$satuan} x " . $fmtRp($it['harga_jual'] ?? 0) . " = *" . $fmtRp($it['subtotal'] ?? 0) . "*";
+        }
+        $lines[] = "";
+        if (!empty($penjualan['potongan_tukar_jerigen']) && (float)$penjualan['potongan_tukar_jerigen'] > 0) {
+            $lines[] = "Tukar Jerigen: -" . $fmtRp($penjualan['potongan_tukar_jerigen']);
+        }
+        if (!empty($penjualan['potongan_voucher']) && (float)$penjualan['potongan_voucher'] > 0) {
+            $lines[] = "Pot. Voucher: -" . $fmtRp($penjualan['potongan_voucher']);
+        }
+        if (!empty($penjualan['diskon']) && (float)$penjualan['diskon'] > 0) {
+            $lines[] = "Diskon: -" . $fmtRp($penjualan['diskon']);
+        }
+        $metode = $penjualan['metode_bayar'] ?? 'Cash';
+        $lines[] = "*Total Belanja: " . $fmtRp($penjualan['grand_total'] ?? 0) . "* ({$metode})";
+        $lines[] = "Bayar: " . $fmtRp($penjualan['bayar'] ?? 0) . " | Kembali: " . $fmtRp($penjualan['kembalian'] ?? 0);
+        if (!empty($penjualan['kode_member'])) {
+            $lines[] = "Poin Member: *" . number_format((float)($member['point'] ?? 0), 0, ',', '.') . " Poin*";
+        }
+        if ($receiptUrl !== '') {
+            $lines[] = "";
+            $lines[] = "📄 *Lihat Struk Digital:*";
+            $lines[] = $receiptUrl;
+        }
+        $lines[] = "";
+        $lines[] = "Terima kasih atas kunjungan Anda!";
 
         return implode("\n", $lines);
     }
