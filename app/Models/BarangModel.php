@@ -59,22 +59,47 @@ class BarangModel extends Model
     public function getStokMenipis($idCabang = null, $limit = 100)
     {
         $cbg = (int)($idCabang ?: (session()->get('id_cabang') ?: 1));
+        $oneYearAgo = date('Y-m-d', strtotime('-1 year')) . ' 00:00:00';
 
-        $builder = $this->db->table('barang b')
-            ->select('b.id, b.id_barang, b.barcode, b.nama_barang, b.kategori_id, k.nama_kategori, b.satuan, b.harga_beli, b.harga_jual, b.gambar, b.kode_supplier_1, s.nama_supplier, COALESCE(sc.stok, b.stok) as stok, COALESCE(sc.min_stok, b.min_stok) as min_stok')
-            ->join('kategori k', 'k.id = b.kategori_id', 'left')
-            ->join('supplier s', 's.kode_supplier = b.kode_supplier_1', 'left')
-            ->join('stok_cabang sc', "sc.id_barang = b.id_barang AND sc.id_cabang = {$cbg}", 'left')
-            ->where('b.status', 'Aktif')
-            ->where('(COALESCE(sc.stok, b.stok) <= COALESCE(sc.min_stok, b.min_stok) OR COALESCE(sc.stok, b.stok) <= 0)')
-            ->orderBy('stok', 'ASC')
-            ->orderBy('b.nama_barang', 'ASC');
+        // Prioritaskan barang aktif yang memiliki histori pembelian/restock dalam 1 tahun terakhir,
+        // diurutkan berdasarkan frekuensi restock terbanyak (mengabaikan barang mati yang lama kosong).
+        $sql = "
+            SELECT
+                b.id, b.id_barang, b.barcode, b.nama_barang, b.kategori_id,
+                k.nama_kategori, b.satuan, b.harga_beli, b.harga_jual, b.gambar,
+                b.kode_supplier_1, s.nama_supplier,
+                COALESCE(sc.stok, b.stok) AS stok,
+                COALESCE(sc.min_stok, b.min_stok) AS min_stok,
+                pb_stats.freq_restock,
+                pb_stats.total_qty_restock,
+                pb_stats.last_restock
+            FROM barang b
+            INNER JOIN (
+                SELECT
+                    pd.id_barang,
+                    COUNT(DISTINCT p.no_beli) AS freq_restock,
+                    COALESCE(SUM(pd.qty), 0) AS total_qty_restock,
+                    MAX(p.tanggal) AS last_restock
+                FROM pembelian_detail pd
+                INNER JOIN pembelian p ON p.no_beli = pd.no_beli
+                WHERE p.tanggal >= ?
+                  AND COALESCE(p.id_cabang, 1) = ?
+                GROUP BY pd.id_barang
+            ) pb_stats ON pb_stats.id_barang = b.id_barang
+            LEFT JOIN kategori k ON k.id = b.kategori_id
+            LEFT JOIN supplier s ON s.kode_supplier = b.kode_supplier_1
+            LEFT JOIN stok_cabang sc ON sc.id_barang = b.id_barang AND sc.id_cabang = ?
+            WHERE b.status = 'Aktif'
+              AND (COALESCE(sc.stok, b.stok) <= COALESCE(sc.min_stok, b.min_stok) OR COALESCE(sc.stok, b.stok) <= 0)
+            ORDER BY pb_stats.freq_restock DESC, pb_stats.last_restock DESC, stok ASC, b.nama_barang ASC
+        ";
 
+        $params = [$oneYearAgo, $cbg, $cbg];
         if ($limit > 0) {
-            $builder->limit($limit);
+            $sql .= " LIMIT " . (int)$limit;
         }
 
-        $rows = $builder->get()->getResultArray();
+        $rows = $this->db->query($sql, $params)->getResultArray();
         self::sanitizeImageList($rows);
         return $rows;
     }

@@ -389,7 +389,7 @@
                         <div>
                             <h5 class="fw-bold mb-0 text-dark">Data Barang Akan &amp; Sudah Habis (Perlu Restock)</h5>
                             <small class="text-muted">
-                                Monitoring barang dengan stok saat ini &le; batas minimum pada cabang 
+                                Prioritas barang dari pembelian <strong>1 tahun terakhir</strong> (urut frekuensi restock terbanyak) pada cabang 
                                 <strong class="text-primary font-monospace"><?= esc(session()->get('nama_cabang') ?? 'KSP Metland Cileungsi (Pusat)') ?></strong>
                             </small>
                         </div>
@@ -440,6 +440,7 @@
                                 <th class="text-center" style="width: 100px;">Stok Saat Ini</th>
                             <?php endif; ?>
                             <th class="text-center" style="width: 90px;">Min. Stok</th>
+                            <th class="text-center" style="width: 115px;">Restock 1 Thn</th>
                             <th style="width: 160px;">Supplier Utama</th>
                             <th class="text-center" style="width: 100px;">Status</th>
                             <?php if ($isAdmin): ?>
@@ -450,7 +451,7 @@
                     <tbody id="tbody-stok-menipis">
                         <?php if (empty($stokMenipis)): ?>
                             <tr>
-                                <td colspan="<?= $isAdmin ? '11' : '9' ?>" class="text-center py-5 text-muted">
+                                <td colspan="<?= $isAdmin ? '12' : '10' ?>" class="text-center py-5 text-muted">
                                     <i class="bi bi-check-circle-fill text-success fs-1 mb-2 d-block"></i>
                                     <strong>Semua Stok Barang Aman!</strong>
                                     <div class="small">Tidak ada produk yang habis atau di bawah batas minimum stok saat ini.</div>
@@ -498,6 +499,14 @@
                                         </td>
                                     <?php endif; ?>
                                     <td class="text-center font-monospace text-muted fw-semibold"><?= $minStok ?></td>
+                                    <td class="text-center">
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold">
+                                            <?= (int)($item['freq_restock'] ?? 0) ?>x Beli
+                                        </span>
+                                        <?php if (!empty($item['last_restock'])): ?>
+                                            <div class="text-muted" style="font-size: 0.68rem;">Terakhir: <?= date('d/m/y', strtotime($item['last_restock'])) ?></div>
+                                        <?php endif; ?>
+                                    </td>
                                     <td>
                                         <div class="small text-truncate" style="max-width: 150px;" title="<?= esc($item['nama_supplier'] ?? '-') ?>">
                                             <i class="bi bi-truck text-muted me-1"></i><?= esc($item['nama_supplier'] ?? 'Supplier Umum') ?>
