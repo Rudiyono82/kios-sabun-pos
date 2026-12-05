@@ -284,6 +284,13 @@
                     <i class="bi bi-box-arrow-in-right fs-5" id="btn-icon"></i>
                     <span id="btn-text">Login ke Program</span>
                 </button>
+
+                <div class="form-check form-switch mt-2 d-flex align-items-center justify-content-center gap-2">
+                    <input class="form-check-input" type="checkbox" name="redirect_to" value="absensi" id="chk-login-absensi" <?= (($redirect_to ?? '') === 'absensi') ? 'checked' : '' ?>>
+                    <label class="form-check-label small fw-semibold text-muted" for="chk-login-absensi">
+                        <i class="bi bi-phone-fill text-primary me-1"></i>Langsung ke Mode Absensi Karyawan (HP Android)
+                    </label>
+                </div>
             </form>
         </div>
 

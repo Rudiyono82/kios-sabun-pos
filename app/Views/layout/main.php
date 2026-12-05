@@ -1086,7 +1086,7 @@
             $isMasterActive = (!str_contains($uri, 'laporan') && (str_contains($uri, 'barang') || str_contains($uri, 'kategori') || str_contains($uri, 'satuan') || str_contains($uri, 'supplier') || str_contains($uri, 'member') || str_contains($uri, 'barcode')));
             $isTransaksiActive = (!str_contains($uri, 'laporan') && (str_contains($uri, 'pos') || str_contains($uri, 'penjualan') || str_contains($uri, 'pembelian') || str_contains($uri, 'pending-stok') || str_contains($uri, 'retur') || str_contains($uri, 'produksi') || str_contains($uri, 'keuangan') || str_contains($uri, 'stok-opname') || str_contains($uri, 'transfer-stok')));
             $isLaporanActive = (str_contains($uri, 'laporan') || str_contains($uri, 'owner'));
-            $isConfigActive = (str_contains($uri, 'karyawan') || str_contains($uri, 'cabang') || str_contains($uri, 'profile') || str_contains($uri, 'audit-trail') || str_contains($uri, 'system-errors') || str_contains($uri, 'live-kasir') || str_contains($uri, 'monitoring-kasir'));
+            $isConfigActive = (str_contains($uri, 'karyawan') || str_contains($uri, 'penggajian') || str_contains($uri, 'absensi') || str_contains($uri, 'cabang') || str_contains($uri, 'profile') || str_contains($uri, 'audit-trail') || str_contains($uri, 'system-errors') || str_contains($uri, 'live-kasir') || str_contains($uri, 'monitoring-kasir'));
             $countErrorBaru = 0;
             if (session()->get('role') === 'admin') {
                 $countErrorBaru = (new \App\Models\SystemErrorModel())->countBaru();
@@ -1100,6 +1100,12 @@
                     <a href="<?= base_url('dashboard') ?>" class="nav-link <?= uri_string() == 'dashboard' || uri_string() == '' ? 'active' : '' ?>">
                         <i class="bi bi-grid-1x2-fill text-primary"></i>
                         <span>Dashboard</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="<?= base_url('absensi') ?>" class="nav-link <?= $uri === 'absensi' ? 'active' : '' ?>">
+                        <i class="bi bi-phone-fill text-success"></i>
+                        <span>Absensi Karyawan (HP)</span>
                     </a>
                 </li>
 
@@ -1336,6 +1342,19 @@
                                 <a href="<?= base_url('karyawan') ?>" class="nav-link <?= str_contains($uri, 'karyawan') ? 'active' : '' ?>">
                                     <i class="bi bi-people-gear"></i>
                                     <span>Monitoring Karyawan & User</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="<?= base_url('absensi/rekap') ?>" class="nav-link <?= str_contains($uri, 'absensi/rekap') ? 'active' : '' ?>">
+                                    <i class="bi bi-calendar2-check-fill text-info"></i>
+                                    <span>Rekap Absensi &amp; GPS Toko</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a href="<?= base_url('penggajian') ?>" class="nav-link <?= str_contains($uri, 'penggajian') ? 'active' : '' ?>" style="background: rgba(16, 185, 129, 0.14); border-left: 3px solid #10b981; color: #34d399; font-weight: 700;">
+                                    <i class="bi bi-cash-coin text-success"></i>
+                                    <span>Program Penggajian Owner</span>
+                                    <span class="badge bg-success text-white ms-auto" style="font-size: 0.62rem;">GAJI</span>
                                 </a>
                             </li>
                             <li class="nav-item">

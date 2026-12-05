@@ -174,6 +174,33 @@ $routes->group('karyawan', ['filter' => 'admin'], function($routes) {
     $routes->get('toggle-status/(:num)', 'Karyawan::toggleStatus/$1');
 });
 
+// Sistem Absensi Karyawan (Mobile Android PWA + Monitoring Admin)
+$routes->get('absensi/manifest.webmanifest', 'Absensi::manifest');
+$routes->group('absensi', ['filter' => 'auth'], function($routes) {
+    $routes->get('/', 'Absensi::index');
+    $routes->post('clock', 'Absensi::clock');
+    $routes->post('ajukan-izin', 'Absensi::ajukanIzin');
+    $routes->get('rekap', 'Absensi::rekap', ['filter' => 'admin']);
+    $routes->post('simpan-manual', 'Absensi::simpanManual', ['filter' => 'admin']);
+    $routes->post('hapus/(:num)', 'Absensi::hapus/$1', ['filter' => 'admin']);
+    $routes->post('simpan-pengaturan', 'Absensi::simpanPengaturan', ['filter' => 'admin']);
+});
+
+// Program Penggajian Karyawan & Kasbon (Khusus Owner / Admin)
+$routes->get('penggajian/slip-saya/(:num)', 'Penggajian::slip/$1', ['filter' => 'auth']);
+$routes->group('penggajian', ['filter' => 'admin'], function($routes) {
+    $routes->get('/', 'Penggajian::index');
+    $routes->post('simpan-komponen', 'Penggajian::simpanKomponen');
+    $routes->post('generate-bulan', 'Penggajian::generateBulan');
+    $routes->post('update-slip', 'Penggajian::updateSlip');
+    $routes->post('bayar-slip/(:num)', 'Penggajian::bayarSlip/$1');
+    $routes->post('bayar-semua', 'Penggajian::bayarSemua');
+    $routes->post('hapus-slip/(:num)', 'Penggajian::hapusSlip/$1');
+    $routes->post('simpan-kasbon', 'Penggajian::simpanKasbon');
+    $routes->post('hapus-kasbon/(:num)', 'Penggajian::hapusKasbon/$1');
+    $routes->get('slip/(:num)', 'Penggajian::slip/$1');
+});
+
 // Member & Loyalitas
 $routes->group('member', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'Member::index');

@@ -16,10 +16,12 @@ class Auth extends BaseController
         $session = session();
         $attempts = $session->get('login_attempts') ?? 0;
         $remaining = max(0, 3 - $attempts);
+        $redirectTo = trim((string) ($this->request->getGet('redirect') ?? ''));
 
         return view('auth/login', [
             'title' => 'Login Kios Sabun & Parfum',
             'remaining_attempts' => $remaining,
+            'redirect_to' => $redirectTo,
         ]);
     }
 
@@ -154,15 +156,18 @@ class Auth extends BaseController
             $session->setFlashdata('show_modal_kas_awal', true);
         }
 
+        $redirectTo = trim((string) ($this->request->getPost('redirect_to') ?? ''));
+        $targetUrl = ($redirectTo === 'absensi') ? base_url('absensi') : base_url('dashboard');
+
         if ($this->request->isAJAX()) {
             return $this->response->setJSON([
                 'status' => 'success',
                 'message' => "Selamat datang, {$user['nama_user']}!",
-                'redirect' => base_url('dashboard')
+                'redirect' => $targetUrl
             ]);
         }
 
-        return redirect()->to(base_url('dashboard'))->with('success', "Selamat datang, {$user['nama_user']}!");
+        return redirect()->to($targetUrl)->with('success', "Selamat datang, {$user['nama_user']}!");
     }
 
     public function simpanKasAwal()

@@ -11,9 +11,17 @@
             <h5 class="fw-bold mb-1">Monitoring Karyawan & Akun Pengguna</h5>
             <small class="text-muted">Pantau aktivitas akun kasir, performa transaksi per kasir, dan kelola hak akses sistem</small>
         </div>
-        <button type="button" class="btn btn-primary rounded-pill px-4 fw-medium" data-bs-toggle="modal" data-bs-target="#modalKaryawan">
-            <i class="bi bi-person-plus-fill me-1"></i> Tambah Karyawan Baru
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="<?= base_url('absensi/rekap') ?>" class="btn btn-outline-primary rounded-pill px-3 fw-medium">
+                <i class="bi bi-calendar2-check me-1"></i> Absensi &amp; GPS
+            </a>
+            <a href="<?= base_url('penggajian') ?>" class="btn btn-success rounded-pill px-3 fw-medium">
+                <i class="bi bi-cash-coin me-1"></i> Penggajian Bulanan
+            </a>
+            <button type="button" class="btn btn-primary rounded-pill px-4 fw-medium" data-bs-toggle="modal" data-bs-target="#modalKaryawan">
+                <i class="bi bi-person-plus-fill me-1"></i> Tambah Karyawan Baru
+            </button>
+        </div>
     </div>
 
     <div class="table-responsive">
