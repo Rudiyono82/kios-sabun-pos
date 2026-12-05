@@ -1,6 +1,27 @@
 <?= $this->extend('layout/main') ?>
 
 <?= $this->section('content') ?>
+<style>
+    /* Header grid detail faktur lebih ramping proporsional dibanding header tabel utama */
+    #table-penjualan .child-detail-wrapper .table-detail-faktur thead th {
+        padding: 5px 10px !important;
+        font-size: 0.72rem !important;
+        line-height: 1.2 !important;
+        letter-spacing: 0.4px !important;
+    }
+    #table-penjualan .child-detail-wrapper .table-detail-faktur tbody td {
+        padding: 6px 10px !important;
+    }
+    #table-penjualan .child-detail-wrapper .table-detail-faktur tfoot tr.row-total-akhir td {
+        padding: 8px 10px !important;
+        vertical-align: middle !important;
+    }
+    #table-penjualan .child-detail-wrapper .table-detail-faktur .nilai-total-akhir {
+        font-size: 1.18rem !important;
+        font-weight: 800 !important;
+        line-height: 1.2 !important;
+    }
+</style>
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
     <div>
         <h4 class="fw-bold mb-1 text-dark"><i class="bi bi-receipt-cutoff text-primary me-2"></i>Daftar Faktur Penjualan Kasir</h4>
@@ -436,8 +457,8 @@
                     </div>
                 </div>
                 <div class="table-responsive rounded border bg-white shadow-sm">
-                    <table class="table table-sm table-bordered table-hover align-middle mb-0">
-                        <thead class="table-light small text-uppercase" style="font-size: 0.72rem;">
+                    <table class="table table-sm table-bordered table-hover align-middle mb-0 table-detail-faktur">
+                        <thead class="table-light small text-uppercase">
                             <tr>
                                 <th style="width: 35px;" class="text-center">No</th>
                                 <th style="width: 120px;">ID Barang</th>
@@ -452,11 +473,11 @@
                             ${rowsHtml || '<tr><td colspan="7" class="text-center text-muted py-2 small">Tidak ada data item produk.</td></tr>'}
                         </tbody>
                         <tfoot class="table-light small">
-                            <tr>
+                            <tr class="row-total-akhir">
                                 <td colspan="3" class="text-muted fw-semibold">Total: ${items.length} Macam Barang</td>
                                 <td class="text-center fw-bold text-primary font-monospace">${new Intl.NumberFormat('id-ID').format(p.total_qty || 0)}</td>
-                                <td class="text-end text-muted fw-bold">TOTAL AKHIR:</td>
-                                <td class="text-end fw-bold text-success font-monospace">Rp&nbsp;${new Intl.NumberFormat('id-ID').format(p.grand_total)}</td>
+                                <td class="text-end text-muted fw-bold align-middle">TOTAL AKHIR:</td>
+                                <td class="text-end fw-bold text-success font-monospace nilai-total-akhir">Rp&nbsp;${new Intl.NumberFormat('id-ID').format(p.grand_total)}</td>
                                 ${isAdminUser ? '<td></td>' : ''}
                             </tr>
                         </tfoot>
