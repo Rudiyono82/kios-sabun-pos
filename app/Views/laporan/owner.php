@@ -463,8 +463,21 @@
                                         <td class="text-start">
                                             <?php if (!empty($r['pembelian_items'])): ?>
                                                 <?php foreach ($r['pembelian_items'] as $pb): ?>
-                                                    <span class="item-tag" style="background: #eef2ff; border: 1px solid #c7d2fe;">
-                                                        <i class="bi bi-truck me-1"></i><?= esc($pb['supplier']) ?> <strong class="text-primary">(Rp <?= number_format($pb['total'], 0, ',', '.') ?>)</strong>
+                                                    <?php
+                                                        $metodePb = $pb['metode'] ?? 'Cash';
+                                                        $waktuPb  = $pb['waktu'] ?? '';
+                                                        $metodeBg = $metodePb === 'Transfer'
+                                                            ? 'background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;'
+                                                            : ($metodePb === 'Tempo'
+                                                                ? 'background:#fef3c7;color:#92400e;border:1px solid #fcd34d;'
+                                                                : 'background:#dcfce7;color:#15803d;border:1px solid #86efac;');
+                                                    ?>
+                                                    <span class="item-tag d-inline-flex align-items-center flex-wrap gap-1" style="background: #eef2ff; border: 1px solid #c7d2fe;">
+                                                        <span><i class="bi bi-truck me-1"></i><?= esc($pb['supplier']) ?> <strong class="text-primary">(Rp <?= number_format($pb['total'], 0, ',', '.') ?>)</strong></span>
+                                                        <span class="badge rounded-pill px-1.5 py-0" style="<?= $metodeBg ?> font-size:0.65rem;"><?= esc($metodePb) ?></span>
+                                                        <?php if ($waktuPb !== ''): ?>
+                                                            <span class="text-muted" style="font-size:0.68rem;"><i class="bi bi-clock"></i> <?= esc($waktuPb) ?></span>
+                                                        <?php endif; ?>
                                                     </span>
                                                 <?php endforeach; ?>
                                             <?php else: ?>

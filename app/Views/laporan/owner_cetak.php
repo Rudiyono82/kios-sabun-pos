@@ -208,7 +208,7 @@
                     <td class="text-start">
                         <?php if (!empty($r['pembelian_items'])): ?>
                             <?php foreach ($r['pembelian_items'] as $pb): ?>
-                                <span><?= esc($pb['supplier']) ?> (<?= number_format($pb['total']) ?>); </span>
+                                <span><?= esc($pb['supplier']) ?> (<?= number_format($pb['total']) ?>) [<?= esc($pb['metode'] ?? 'Cash') ?><?= !empty($pb['waktu']) ? ' ' . esc($pb['waktu']) : '' ?>]; </span>
                             <?php endforeach; ?>
                         <?php else: ?>
                             -

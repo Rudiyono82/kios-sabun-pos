@@ -139,9 +139,11 @@ class LaporanOwner extends BaseController
         $qKeuangan = $db->query("
             SELECT 
                 DATE(k.tanggal) as tgl,
+                k.tanggal as waktu_full,
                 k.jenis_keuangan,
                 k.tipe_pengeluaran,
                 k.nama_keuangan,
+                k.keterangan,
                 k.total
             FROM data_keuangan k
             WHERE DATE(k.tanggal) >= '{$startDate}' AND DATE(k.tanggal) <= '{$endDate}' {$cabangSqlKeuangan}
@@ -229,9 +231,21 @@ class LaporanOwner extends BaseController
                     $mapPengeluaran[$tgl]['pribadi_total'] += $nominal;
                 } elseif ($isSupplier) {
                     // Masuk ke Belanja Modal Supplier (Tab 2 - Buku Modal & Kas)
+                    $ketUpper = strtoupper($nama . ' ' . ($k['keterangan'] ?? ''));
+                    if (strpos($ketUpper, 'TRANSFER') !== false || preg_match('/\bTF\b/', $ketUpper) || strpos($ketUpper, 'NON-KAS') !== false) {
+                        $metodeSup = 'Transfer';
+                    } elseif (strpos($ketUpper, 'QRIS') !== false) {
+                        $metodeSup = 'QRIS';
+                    } else {
+                        $metodeSup = 'Cash';
+                    }
+                    $waktuSup = !empty($k['waktu_full']) ? date('H:i', strtotime($k['waktu_full'])) : '';
+
                     $mapSupplierKeuangan[$tgl]['items'][] = [
                         'supplier' => $nama,
-                        'total' => $nominal
+                        'total'    => $nominal,
+                        'metode'   => $metodeSup,
+                        'waktu'    => $waktuSup,
                     ];
                     $mapSupplierKeuangan[$tgl]['total'] += $nominal;
                 } else {
@@ -249,7 +263,9 @@ class LaporanOwner extends BaseController
         $qPembelian = $db->query("
             SELECT 
                 DATE(pb.tanggal) as tgl,
+                pb.tanggal as waktu_full,
                 pb.nama_supplier,
+                pb.status_bayar,
                 pb.total_biaya
             FROM pembelian pb
             WHERE DATE(pb.tanggal) >= '{$startDate}' AND DATE(pb.tanggal) <= '{$endDate}' {$cabangSqlPembelian}
@@ -267,9 +283,21 @@ class LaporanOwner extends BaseController
             }
             $tot = (float)$pb['total_biaya'];
             if ($tot > 0) {
+                $sbLower = strtolower((string)($pb['status_bayar'] ?? ''));
+                if (strpos($sbLower, 'transfer') !== false || strpos($sbLower, 'non-kas') !== false || strpos($sbLower, 'tidak potong kas') !== false) {
+                    $metodeBeli = 'Transfer';
+                } elseif (strpos($sbLower, 'hutang') !== false || strpos($sbLower, 'tempo') !== false) {
+                    $metodeBeli = 'Tempo';
+                } else {
+                    $metodeBeli = 'Cash';
+                }
+                $waktuBeli = !empty($pb['waktu_full']) ? date('H:i', strtotime($pb['waktu_full'])) : '';
+
                 $mapPembelian[$tgl]['items'][] = [
                     'supplier' => $pb['nama_supplier'] ?: 'Supplier',
-                    'total' => $tot
+                    'total'    => $tot,
+                    'metode'   => $metodeBeli,
+                    'waktu'    => $waktuBeli,
                 ];
                 $mapPembelian[$tgl]['total'] += $tot;
             }

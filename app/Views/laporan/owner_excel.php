@@ -126,7 +126,8 @@
                             if (!empty($r['pembelian_items'])) {
                                 $arr = [];
                                 foreach ($r['pembelian_items'] as $pb) {
-                                    $arr[] = $pb['supplier'] . ' (' . number_format($pb['total']) . ')';
+                                    $meta = ($pb['metode'] ?? 'Cash') . (!empty($pb['waktu']) ? ' ' . $pb['waktu'] : '');
+                                    $arr[] = $pb['supplier'] . ' (' . number_format($pb['total']) . ') [' . $meta . ']';
                                 }
                                 echo implode('; ', $arr);
                             } else {
