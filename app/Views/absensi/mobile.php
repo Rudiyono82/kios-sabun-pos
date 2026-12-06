@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#0284c7">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,13 +23,14 @@
 
     <style>
         :root {
+            color-scheme: light;
             --brand-primary: #0284c7;
             --brand-dark: #0f172a;
         }
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
-            background: #f1f5f9;
-            color: #0f172a;
+            background: #f1f5f9 !important;
+            color: #0f172a !important;
             padding-bottom: 84px;
             min-height: 100vh;
         }
@@ -41,18 +43,19 @@
             color: #ffffff;
             border-bottom-left-radius: 26px;
             border-bottom-right-radius: 26px;
-            padding: 18px 18px 26px;
+            padding: 16px 16px 24px;
             box-shadow: 0 10px 25px -10px rgba(2, 132, 199, 0.5);
         }
         .clock-display {
-            font-size: 2.35rem;
+            font-size: 2.1rem;
             font-weight: 800;
             letter-spacing: 1px;
             line-height: 1.1;
             font-variant-numeric: tabular-nums;
         }
         .card-app {
-            background: #ffffff;
+            background: #ffffff !important;
+            color: #0f172a !important;
             border: 1px solid rgba(226, 232, 240, 0.9);
             border-radius: 18px;
             box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
@@ -60,9 +63,10 @@
         .camera-box {
             position: relative;
             width: 100%;
-            aspect-ratio: 4 / 3;
+            aspect-ratio: 16 / 10;
+            max-height: 220px;
             background: #0f172a;
-            border-radius: 16px;
+            border-radius: 14px;
             overflow: hidden;
             display: flex;
             align-items: center;
@@ -277,9 +281,14 @@
                     <video id="video-selfie" autoplay playsinline muted></video>
                     <img id="img-selfie-preview" class="d-none" alt="Preview Selfie">
                     <div id="camera-placeholder" class="text-center text-white p-3 d-none">
-                        <i class="bi bi-camera-video-off fs-1 text-warning d-block mb-2"></i>
-                        <div class="small fw-semibold mb-2">Kamera live belum aktif / izin ditolak</div>
-                        <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" onclick="startCamera()">Aktifkan Kamera</button>
+                        <i class="bi bi-camera-fill fs-2 text-info d-block mb-1"></i>
+                        <div class="small fw-semibold mb-2">Kamera live browser belum aktif</div>
+                        <div class="d-flex flex-wrap justify-content-center gap-2">
+                            <label class="btn btn-sm btn-warning text-dark fw-bold rounded-pill px-3 mb-0" for="input-camera-fallback">
+                                <i class="bi bi-camera-fill me-1"></i>Ambil Selfie HP
+                            </label>
+                            <button type="button" class="btn btn-sm btn-outline-light rounded-pill px-3" onclick="startCamera()">Coba Live</button>
+                        </div>
                     </div>
                 </div>
 
@@ -560,13 +569,13 @@ function updateGpsUi() {
     }
 }
 
-function detectGPS() {
+function detectGPS(lowAccuracyRetry = false) {
     if (!navigator.geolocation) {
         $('#gps-title').text('Browser tidak mendukung GPS');
-        $('#gps-subtitle').text('Gunakan Google Chrome terbaru di HP Android');
+        $('#gps-subtitle').text('Buka link di Google Chrome HP Android');
         return;
     }
-    $('#gps-title').text('Mengambil koordinat GPS akurat...');
+    $('#gps-title').text(lowAccuracyRetry ? 'Mencari lokasi jaringan/WiFi toko...' : 'Mengambil koordinat GPS...');
     navigator.geolocation.getCurrentPosition(
         (pos) => {
             currentLat = pos.coords.latitude;
@@ -574,12 +583,21 @@ function detectGPS() {
             updateGpsUi();
         },
         (err) => {
+            if (!lowAccuracyRetry && err && err.code !== 1) {
+                detectGPS(true);
+                return;
+            }
             $('#gps-status-box').css('background', '#fffbeb');
             $('#gps-icon').attr('class', 'bi bi-geo-alt text-warning fs-5');
-            $('#gps-title').text('GPS belum aktif / izin ditolak');
-            $('#gps-subtitle').text('Aktifkan Lokasi di pengaturan HP lalu klik Refresh');
+            if (err && err.code === 1) {
+                $('#gps-title').text('Izin Lokasi Browser Ditolak');
+                $('#gps-subtitle').text('Ketuk ikon perisai/gembok di bar atas -> Izinkan Lokasi -> Refresh');
+            } else {
+                $('#gps-title').text('GPS HP belum aktif / sinyal lemah');
+                $('#gps-subtitle').text('Nyalakan Lokasi/GPS di panel atas HP lalu klik Refresh');
+            }
         },
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        { enableHighAccuracy: !lowAccuracyRetry, timeout: lowAccuracyRetry ? 12000 : 10000, maximumAge: 15000 }
     );
 }
 
