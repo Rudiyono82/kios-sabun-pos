@@ -10,6 +10,7 @@ class Pembelian extends BaseController
     // 1. Tampilkan Daftar List Pembelian yang Sudah Tersimpan
     public function index()
     {
+        (new PembelianModel())->ensurePaymentSchema();
         $db = \Config\Database::connect();
 
         // Default filter dari awal bulan sampai hari ini
@@ -89,6 +90,7 @@ class Pembelian extends BaseController
     // 3. Simpan Transaksi Pembelian Baru
     public function simpan()
     {
+        (new PembelianModel())->ensurePaymentSchema();
         $db = \Config\Database::connect();
         $db->transStart();
 
@@ -232,18 +234,23 @@ class Pembelian extends BaseController
 
         $finalTotalBiaya = roundPosTotal($totalBiaya);
 
+        $statusBayar = $json['status_bayar'] ?? 'Lunas (Transfer)';
+        $isTempoInit = (stripos($statusBayar, 'hutang') !== false || stripos($statusBayar, 'tempo') !== false);
+        $nowStr = date('Y-m-d H:i:s');
+
         // Insert Master
         $db->table('pembelian')->insert([
             'no_beli' => $noBeli,
-            'tanggal' => date('Y-m-d H:i:s'),
+            'tanggal' => $nowStr,
+            'tanggal_bayar' => $isTempoInit ? null : $nowStr,
             'id_cabang' => $idCabang,
             'kode_supplier' => $json['kode_supplier'] ?? null,
             'nama_supplier' => $json['nama_supplier'] ?? null,
             'kode_user' => session()->get('kode_user') ?? 'ADMIN',
             'total_biaya' => $finalTotalBiaya,
-            'status_bayar' => $json['status_bayar'] ?? 'Lunas (Transfer)',
+            'status_bayar' => $statusBayar,
             'catatan' => $json['catatan'] ?? null,
-            'created_at' => date('Y-m-d H:i:s'),
+            'created_at' => $nowStr,
         ]);
 
         if (!empty($detailRecords)) {
@@ -255,8 +262,7 @@ class Pembelian extends BaseController
         }
 
         // Catat pengeluaran di keuangan jika lunas tunai (potong kas toko)
-        // Jika status_bayar == 'Lunas (Transfer)' atau 'Hutang / Tempo', TIDAK memotong kas toko hari ini
-        $statusBayar = $json['status_bayar'] ?? 'Lunas (Transfer)';
+        // Jika status_bayar == 'Lunas (Transfer)', 'Lunas (Tidak Potong Kas)', atau 'Hutang / Tempo', TIDAK memotong kas toko hari ini
         if ($statusBayar === 'Lunas' || $statusBayar === 'Lunas (Tunai)') {
             $catatanText = trim((string)($json['catatan'] ?? ''));
             // Jika kasir mengisi kolom keterangan/catatan, gunakan keterangan tersebut sebagai nama pengeluaran
@@ -265,8 +271,9 @@ class Pembelian extends BaseController
             $namaKeuangan = !empty($catatanText) ? $catatanText : ('Belanja Restock ' . $noBeli);
 
             $db->table('data_keuangan')->insert([
-                'tanggal' => date('Y-m-d H:i:s'),
+                'tanggal' => $nowStr,
                 'jenis_keuangan' => 'Pengeluaran',
+                'tipe_pengeluaran' => 'supplier',
                 'nama_keuangan' => $namaKeuangan,
                 'total' => $finalTotalBiaya,
                 'keterangan' => 'Supplier: ' . ($json['nama_supplier'] ?? '-') . ' (Nota: ' . $noBeli . ' - Tunai Kas Laci)',
@@ -297,6 +304,7 @@ class Pembelian extends BaseController
     // 4. Detail Item Pembelian (JSON untuk Modal Popup)
     public function detail($noBeli)
     {
+        (new PembelianModel())->ensurePaymentSchema();
         $db = \Config\Database::connect();
         $pembelian = $db->table('pembelian')->where('no_beli', $noBeli)->get()->getRowArray();
 
@@ -533,9 +541,10 @@ class Pembelian extends BaseController
         ]);
     }
 
-    // 7. Update Status Bayar Transaksi Pembelian (Misal: Ubah ke Lunas Transfer agar Tidak Potong Kas)
+    // 7. Update Status Bayar Transaksi Pembelian & Pelunasan Tempo (Cash Potong Kas / Cash Non-Kas / Transfer)
     public function updateStatusBayar()
     {
+        (new PembelianModel())->ensurePaymentSchema();
         $db = \Config\Database::connect();
         $noBeli = trim($this->request->getPost('no_beli') ?? '');
         $statusBaru = trim($this->request->getPost('status_bayar') ?? '');
@@ -555,13 +564,47 @@ class Pembelian extends BaseController
             ]);
         }
 
-        $isCurrentAdmin = (session()->get('role') === 'admin');
-        $tglBeli = substr($pembelian['tanggal'], 0, 10);
+        $isCurrentAdmin = (strtolower((string) session()->get('role')) === 'admin');
+        $tglBeli = substr((string) $pembelian['tanggal'], 0, 10);
         $today = date('Y-m-d');
         $isPastDate = ($tglBeli < $today);
 
-        // Jika nota bertanggal lampau dan bukan admin, wajib verifikasi password admin
-        if ($isPastDate && !$isCurrentAdmin) {
+        $statusLama = (string) ($pembelian['status_bayar'] ?? '');
+        $wasTempo = (stripos($statusLama, 'hutang') !== false || stripos($statusLama, 'tempo') !== false);
+
+        $isTargetCashPotongKas = ($statusBaru === 'Lunas' || $statusBaru === 'Lunas (Tunai)');
+        $isTargetCashNonKas    = ($statusBaru === 'Lunas (Tidak Potong Kas)');
+        $isTargetTransfer      = ($statusBaru === 'Lunas (Transfer)');
+        $isTargetTempo         = (stripos($statusBaru, 'hutang') !== false || stripos($statusBaru, 'tempo') !== false);
+
+        $opsiTgl = trim((string) ($this->request->getPost('tgl_potong_kas') ?? 'hari_ini'));
+        $tglBayarInput = trim((string) ($this->request->getPost('tanggal_bayar') ?? ''));
+
+        // Aturan Otorisasi Pelunasan Tempo & Perubahan Status:
+        // 1) Tempo -> Transfer: HANYA login Admin
+        if ($isTargetTransfer && !$isCurrentAdmin && ($wasTempo || $isPastDate)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status' => 'error',
+                'message' => 'Akses ditolak! Pelunasan nota Tempo via Transfer hanya dapat diinput melalui login Admin / Owner.'
+            ]);
+        }
+        // 2) Tempo -> Cash Tidak Potong Kas: HANYA login Admin
+        if ($isTargetCashNonKas && !$isCurrentAdmin && ($wasTempo || $isPastDate)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status' => 'error',
+                'message' => 'Akses ditolak! Pelunasan Cash Tidak Potong Kas hanya dapat diinput melalui login Admin / Owner.'
+            ]);
+        }
+        // 3) Kasir melunasi Tempo -> Cash Potong Kas Hari Ini: DIIZINKAN tanpa password Admin!
+        //    Tetapi jika Kasir mencoba mengubah tanggal potong kas ke tanggal nota lampau, wajib Admin.
+        if ($wasTempo && $isTargetCashPotongKas && !$isCurrentAdmin && $opsiTgl === 'tgl_nota' && $isPastDate) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status' => 'error',
+                'message' => 'Akses ditolak! Kasir hanya diperbolehkan melunasi Tempo dengan potong kas hari ini.'
+            ]);
+        }
+        // 4) Mengubah nota non-Tempo bertanggal lampau oleh bukan Admin tetap wajib password Admin
+        if (!$wasTempo && $isPastDate && !$isCurrentAdmin) {
             $passwordAdmin = trim($this->request->getPost('password_admin') ?? '');
             if (!$this->verifySuperAdminPassword($passwordAdmin)) {
                 return $this->response->setStatusCode(403)->setJSON([
@@ -571,36 +614,55 @@ class Pembelian extends BaseController
             }
         }
 
+        // Tentukan timestamp tanggal_bayar aktual
+        $nowFull = date('Y-m-d H:i:s');
+        if ($isTargetTempo) {
+            $tglBayarFinal = null;
+        } elseif ($isCurrentAdmin && $opsiTgl === 'tgl_nota' && $isTargetCashPotongKas) {
+            $tglBayarFinal = $pembelian['tanggal'];
+        } elseif ($isCurrentAdmin && preg_match('/^\d{4}-\d{2}-\d{2}$/', $tglBayarInput)) {
+            $tglBayarFinal = ($tglBayarInput === $today) ? $nowFull : ($tglBayarInput . ' ' . date('H:i:s'));
+        } else {
+            $tglBayarFinal = $nowFull;
+        }
+
+        $statusDisimpan = ($statusBaru === 'Lunas') ? 'Lunas (Tunai)' : $statusBaru;
+
         $db->transStart();
 
-        // Update status_bayar di master pembelian
+        // Update status_bayar & tanggal_bayar di master pembelian
         $db->table('pembelian')->where('no_beli', $noBeli)->update([
-            'status_bayar' => $statusBaru
+            'status_bayar'  => $statusDisimpan,
+            'tanggal_bayar' => $tglBayarFinal,
         ]);
 
         // Cek penyesuaian kas di data_keuangan
-        if ($statusBaru === 'Lunas' || $statusBaru === 'Lunas (Tunai)') {
-            // Pastikan ada catatan pengeluaran di buku kas
+        if ($isTargetCashPotongKas) {
             $existingKeu = $db->table('data_keuangan')
                 ->groupStart()
                     ->like('nama_keuangan', $noBeli)
                     ->orLike('keterangan', $noBeli)
                 ->groupEnd()
                 ->get()->getRowArray();
-            if (!$existingKeu) {
-                $opsiTgl = $this->request->getPost('tgl_potong_kas') ?? 'hari_ini';
-                $tglBayar = ($opsiTgl === 'tgl_nota') ? $pembelian['tanggal'] : date('Y-m-d H:i:s');
+
+            if ($existingKeu) {
+                $db->table('data_keuangan')->where('id', $existingKeu['id'])->update([
+                    'tanggal'          => $tglBayarFinal,
+                    'tipe_pengeluaran' => 'supplier',
+                ]);
+            } else {
                 $catatanText = trim((string)($pembelian['catatan'] ?? ''));
                 $namaKeuangan = !empty($catatanText) ? $catatanText : ('Belanja Restock ' . $noBeli);
 
                 $db->table('data_keuangan')->insert([
-                    'tanggal' => $tglBayar,
-                    'jenis_keuangan' => 'Pengeluaran',
-                    'nama_keuangan' => $namaKeuangan,
-                    'total' => (float)$pembelian['total_biaya'],
-                    'keterangan' => 'Supplier: ' . ($pembelian['nama_supplier'] ?: '-') . ' (Nota: ' . $noBeli . ' - Tunai Kas Laci)',
-                    'kode_user' => session()->get('kode_user') ?: 'ADMIN',
-                    'id_cabang' => (int)($pembelian['id_cabang'] ?? (session()->get('id_cabang') ?: 1))
+                    'tanggal'          => $tglBayarFinal,
+                    'jenis_keuangan'   => 'Pengeluaran',
+                    'tipe_pengeluaran' => 'supplier',
+                    'nama_keuangan'    => $namaKeuangan,
+                    'total'            => (float)$pembelian['total_biaya'],
+                    'keterangan'       => 'Supplier: ' . ($pembelian['nama_supplier'] ?: '-') . ' (Nota: ' . $noBeli . ' - Tunai Kas Laci)',
+                    'kode_user'        => session()->get('kode_user') ?: 'ADMIN',
+                    'id_cabang'        => (int)($pembelian['id_cabang'] ?? (session()->get('id_cabang') ?: 1))
                 ]);
             }
         } else {
@@ -613,13 +675,13 @@ class Pembelian extends BaseController
                 ->delete();
         }
 
-        if ($isPastDate) {
+        if ($isPastDate || $wasTempo) {
             \App\Models\AuditLogModel::log(
-                'UBAH_STATUS_BAYAR_LAMPAU',
+                $wasTempo ? 'PELUNASAN_TEMPO_PEMBELIAN' : 'UBAH_STATUS_BAYAR_LAMPAU',
                 'PEMBELIAN',
-                "Perubahan status bayar nota lampau {$noBeli} (tgl: {$tglBeli}) menjadi '{$statusBaru}' oleh " . (session()->get('nama_user') ?? 'User') . ($isCurrentAdmin ? ' (Admin Langsung)' : ' (Otorisasi Password Admin)'),
+                "Perubahan status bayar nota {$noBeli} (tgl nota: {$tglBeli}) dari '{$statusLama}' menjadi '{$statusDisimpan}'" . ($tglBayarFinal ? " pada tgl bayar {$tglBayarFinal}" : '') . " oleh " . (session()->get('nama_user') ?? 'User'),
                 null,
-                ['no_beli' => $noBeli, 'status_baru' => $statusBaru, 'tgl_nota' => $tglBeli],
+                ['no_beli' => $noBeli, 'status_baru' => $statusDisimpan, 'tgl_nota' => $tglBeli, 'tgl_bayar' => $tglBayarFinal],
                 (int)($pembelian['id_cabang'] ?? 1)
             );
         }
@@ -634,10 +696,11 @@ class Pembelian extends BaseController
         }
 
         return $this->response->setJSON([
-            'status' => 'success',
-            'message' => "Status pembayaran pembelian {$noBeli} berhasil diubah menjadi '{$statusBaru}'!",
-            'no_beli' => $noBeli,
-            'status_bayar' => $statusBaru
+            'status'       => 'success',
+            'message'      => "Status pembayaran {$noBeli} berhasil diperbarui menjadi '{$statusDisimpan}'!",
+            'no_beli'      => $noBeli,
+            'status_bayar' => $statusDisimpan,
+            'tanggal_bayar'=> $tglBayarFinal,
         ]);
     }
 

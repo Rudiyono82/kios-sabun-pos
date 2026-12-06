@@ -123,11 +123,14 @@
                     <td class="text-end"><?= $r['has_data'] ? $r['total_modal_berjalan'] : '-' ?></td>
                     <td>
                         <?php 
-                            if (!empty($r['pembelian_items'])) {
+                            if (!empty($r['pembelian_items']) || !empty($r['pembelian_info_items'])) {
                                 $arr = [];
                                 foreach ($r['pembelian_items'] as $pb) {
-                                    $meta = ($pb['metode'] ?? 'Cash') . (!empty($pb['waktu']) ? ' ' . $pb['waktu'] : '');
+                                    $meta = ($pb['metode'] ?? 'Cash') . (!empty($pb['nota_ref']) ? ' ' . $pb['nota_ref'] : '') . (!empty($pb['waktu']) ? ' ' . $pb['waktu'] : '');
                                     $arr[] = $pb['supplier'] . ' (' . number_format($pb['total']) . ') [' . $meta . ']';
+                                }
+                                foreach (($r['pembelian_info_items'] ?? []) as $inf) {
+                                    $arr[] = '[Masuk: ' . $inf['supplier'] . ' ' . number_format($inf['total']) . ' -> Lunas ' . $inf['metode'] . ' ' . $inf['tgl_bayar_fmt'] . ']';
                                 }
                                 echo implode('; ', $arr);
                             } else {

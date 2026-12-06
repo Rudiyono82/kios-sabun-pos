@@ -9,9 +9,26 @@ class PembelianModel extends Model
     protected $table = 'pembelian';
     protected $primaryKey = 'id';
     protected $allowedFields = [
-        'no_beli', 'tanggal', 'kode_supplier', 'nama_supplier', 'kode_user',
+        'no_beli', 'tanggal', 'tanggal_bayar', 'kode_supplier', 'nama_supplier', 'kode_user',
         'total_biaya', 'status_bayar', 'catatan', 'created_at'
     ];
+
+    /**
+     * Pastikan kolom `tanggal_bayar` tersedia pada tabel `pembelian` (kompatibel SQLite & MySQL).
+     */
+    public function ensurePaymentSchema(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $db = \Config\Database::connect();
+        if (!$db->fieldExists('tanggal_bayar', 'pembelian')) {
+            $db->query("ALTER TABLE `pembelian` ADD COLUMN `tanggal_bayar` DATETIME NULL");
+            $db->resetDataCache();
+        }
+        $done = true;
+    }
 
     public function generateNoBeli()
     {

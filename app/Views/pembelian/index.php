@@ -169,18 +169,31 @@
                             </td>
                             <td><span class="badge bg-secondary-subtle text-secondary"><?= esc($r['kode_user']) ?></span></td>
                             <td>
-                                <?php if ($r['status_bayar'] === 'Lunas (Transfer)' || $r['status_bayar'] === 'Lunas (Tidak Potong Kas)'): ?>
+                                <?php if ($r['status_bayar'] === 'Lunas (Transfer)'): ?>
                                     <span class="badge bg-info text-dark rounded-pill">
-                                        <i class="bi bi-bank me-1"></i><?= esc($r['status_bayar']) ?>
+                                        <i class="bi bi-bank me-1"></i>Lunas (Transfer)
+                                    </span>
+                                <?php elseif ($r['status_bayar'] === 'Lunas (Tidak Potong Kas)'): ?>
+                                    <span class="badge bg-secondary text-white rounded-pill">
+                                        <i class="bi bi-wallet2 me-1"></i>Cash (Tidak Potong Kas)
                                     </span>
                                 <?php elseif ($r['status_bayar'] === 'Lunas' || $r['status_bayar'] === 'Lunas (Tunai)'): ?>
                                     <span class="badge bg-success rounded-pill">
-                                        <i class="bi bi-cash-stack me-1"></i>Lunas (Tunai)
+                                        <i class="bi bi-cash-stack me-1"></i>Cash (Potong Kas)
                                     </span>
                                 <?php else: ?>
                                     <span class="badge bg-warning text-dark rounded-pill">
                                         <i class="bi bi-clock-history me-1"></i><?= esc($r['status_bayar']) ?>
                                     </span>
+                                <?php endif; ?>
+                                <?php
+                                    $tglNotaRow = substr((string)$r['tanggal'], 0, 10);
+                                    $tglBayarRow = !empty($r['tanggal_bayar']) ? substr((string)$r['tanggal_bayar'], 0, 10) : '';
+                                ?>
+                                <?php if ($tglBayarRow !== '' && $tglBayarRow !== $tglNotaRow): ?>
+                                    <small class="d-block text-muted mt-1" style="font-size: 0.68rem;">
+                                        <i class="bi bi-calendar-check text-success me-1"></i>Dibayar: <?= date('d/m/Y H:i', strtotime($r['tanggal_bayar'])) ?>
+                                    </small>
                                 <?php endif; ?>
                             </td>
                             <td class="text-end fw-bold text-dark fs-6">
@@ -473,13 +486,16 @@
                     if (p.status_bayar === 'Lunas (Transfer)') {
                         $('#detail-status').attr('class', 'text-info small fw-bold').html('<i class="bi bi-bank me-1"></i>Lunas (Transfer)');
                     } else if (p.status_bayar === 'Lunas (Tidak Potong Kas)') {
-                        $('#detail-status').attr('class', 'text-info small fw-bold').html('<i class="bi bi-wallet2 me-1"></i>Lunas (Tidak Potong Kas)');
+                        $('#detail-status').attr('class', 'text-secondary small fw-bold').html('<i class="bi bi-wallet2 me-1"></i>Cash (Tidak Potong Kas)');
                     } else if (p.status_bayar === 'Lunas' || p.status_bayar === 'Lunas (Tunai)') {
-                        $('#detail-status').attr('class', 'text-success small fw-bold').html('<i class="bi bi-cash-stack me-1"></i>Lunas (Tunai)');
+                        $('#detail-status').attr('class', 'text-success small fw-bold').html('<i class="bi bi-cash-stack me-1"></i>Cash (Potong Kas)');
                     } else {
                         $('#detail-status').attr('class', 'text-warning text-dark small fw-bold').html('<i class="bi bi-clock-history me-1"></i>' + (p.status_bayar || 'Hutang / Tempo'));
                     }
-                    $('#btn-edit-status-bayar').data('nobeli', p.no_beli).data('status', p.status_bayar).data('tanggal', p.tanggal);
+                    if (p.tanggal_bayar && p.tanggal_bayar.substring(0, 10) !== (p.tanggal || '').substring(0, 10)) {
+                        $('#detail-status').append(`<small class="d-block text-muted fw-normal" style="font-size:0.7rem;">Dibayar: ${p.tanggal_bayar}</small>`);
+                    }
+                    $('#btn-edit-status-bayar').data('nobeli', p.no_beli).data('status', p.status_bayar).data('tanggal', p.tanggal).data('tglbayar', p.tanggal_bayar || '');
                     $('#detail-petugas').text(p.kode_user);
                     $('#detail-catatan').text(p.catatan || 'Tidak ada catatan.');
                     $('#detail-total-biaya').text('Rp ' + new Intl.NumberFormat('id-ID').format(p.total_biaya));
@@ -511,18 +527,31 @@
             });
         });
 
-        // 2. Klik Ubah Status Pembayaran
+        // 2. Klik Ubah Status Pembayaran / Pelunasan Tempo
         $(document).on('click', '#btn-edit-status-bayar', function() {
             const noBeli = $(this).data('nobeli');
             const currentStatus = $(this).data('status') || 'Lunas';
             const tglNotaRaw = $(this).data('tanggal') || '';
             const tglNota = tglNotaRaw ? tglNotaRaw.substring(0, 10) : '';
+            const tglBayarRaw = $(this).data('tglbayar') || '';
+            const tglBayarExisting = tglBayarRaw ? tglBayarRaw.substring(0, 10) : '';
             const todayStr = '<?= date('Y-m-d') ?>';
             const isPastDate = tglNota && (tglNota < todayStr);
-            const isAdmin = <?= (session()->get('role') === 'admin') ? 'true' : 'false' ?>;
+            const isAdmin = <?= (strtolower((string)session()->get('role')) === 'admin') ? 'true' : 'false' ?>;
+            const wasTempo = (currentStatus.toLowerCase().indexOf('hutang') !== -1 || currentStatus.toLowerCase().indexOf('tempo') !== -1);
 
             let warningHtml = '';
-            if (isPastDate) {
+            if (wasTempo && !isAdmin) {
+                warningHtml = `
+                    <div class="alert alert-info py-2 px-3 small text-start mb-3 d-flex align-items-center gap-2 border-info shadow-sm">
+                        <i class="bi bi-cash-coin text-primary fs-4"></i>
+                        <div>
+                            <strong class="text-dark">Pelunasan Nota Tempo (${tglNota})</strong><br>
+                            <span class="text-muted">Kasir dapat melunasi nota Tempo menggunakan <strong>Cash (Potong Kas Hari Ini)</strong>. Pelunasan <strong>Transfer</strong> atau <strong>Cash Tidak Potong Kas</strong> wajib diinput melalui login Admin.</span>
+                        </div>
+                    </div>
+                `;
+            } else if (isPastDate) {
                 warningHtml = `
                     <div class="alert alert-warning py-2 px-3 small text-start mb-3 d-flex align-items-center gap-2 border-warning shadow-sm">
                         <i class="bi bi-shield-lock-fill text-warning fs-4"></i>
@@ -535,7 +564,7 @@
             }
 
             let passwordHtml = '';
-            if (isPastDate && !isAdmin) {
+            if (!wasTempo && isPastDate && !isAdmin) {
                 passwordHtml = `
                     <div class="text-start mt-3 p-2 bg-light rounded border border-danger">
                         <label class="small fw-bold text-danger d-block mb-1">
@@ -547,34 +576,52 @@
                 `;
             }
 
+            const showTglPotongInit = (wasTempo && !isAdmin) || (currentStatus === 'Lunas' || currentStatus === 'Lunas (Tunai)');
             let tglPotongHtml = `
-                <div id="wrapper-tgl-potong" class="text-start mt-2" style="${(currentStatus.indexOf('Lunas') !== -1 && currentStatus.indexOf('Transfer') === -1) ? '' : 'display: none;'}">
+                <div id="wrapper-tgl-potong" class="text-start mt-2" style="${showTglPotongInit ? '' : 'display: none;'}">
                     <label class="small fw-bold text-muted mb-1">
                         <i class="bi bi-calendar2-check text-primary me-1"></i>Pemotongan Buku Kas Fisik:
                     </label>
-                    <select id="swal-tgl-potong" class="form-select form-select-sm">
-                        <option value="hari_ini">Potong Kas Hari Ini (<?= date('d/m/Y') ?>) - Rekomendasi Kas Riil</option>
-                        <option value="tgl_nota">Potong Kas di Tanggal Nota (${tglNota}) - Koreksi Riwayat</option>
+                    <select id="swal-tgl-potong" class="form-select form-select-sm" ${(!isAdmin && wasTempo) ? 'disabled' : ''}>
+                        <option value="hari_ini" selected>Potong Kas Hari Ini (<?= date('d/m/Y') ?>) - Kas Laci Riil</option>
+                        ${isAdmin ? `<option value="tgl_nota">Potong Kas di Tanggal Nota (${tglNota}) - Koreksi Riwayat</option>` : ''}
                     </select>
                 </div>
             `;
 
+            let tglBayarAdminHtml = '';
+            if (isAdmin) {
+                const defaultTglBayar = wasTempo ? todayStr : (tglBayarExisting || todayStr);
+                tglBayarAdminHtml = `
+                    <div id="wrapper-tgl-bayar-admin" class="text-start mt-2" style="${wasTempo ? '' : (currentStatus.indexOf('Tempo') === -1 && currentStatus.indexOf('Hutang') === -1 ? '' : 'display:none;')}">
+                        <label class="small fw-bold text-muted mb-1">
+                            <i class="bi bi-calendar-event text-success me-1"></i>Tanggal Pembayaran Aktual (Masuk Laporan Owner):
+                        </label>
+                        <input type="date" id="swal-tanggal-bayar" class="form-control form-control-sm" value="${defaultTglBayar}">
+                    </div>
+                `;
+            }
+
+            const lockNonCashForKasir = (wasTempo && !isAdmin) ? 'disabled' : '';
+            const lockNote = (wasTempo && !isAdmin) ? ' [Khusus Login Admin]' : '';
+
             Swal.fire({
-                title: 'Ubah Status Pembayaran',
+                title: wasTempo ? 'Pelunasan Nota Tempo' : 'Ubah Status Pembayaran',
                 html: `
                     ${warningHtml}
                     <div class="text-start small text-muted mb-2">
-                        Pilih status pembayaran baru untuk nota pembelian <strong>${noBeli}</strong>:
+                        Pilih metode / status pembayaran untuk nota pembelian <strong>${noBeli}</strong>:
                     </div>
                     <select id="swal-select-status" class="form-select form-select-sm fw-bold">
-                        <option value="Lunas" ${currentStatus === 'Lunas' || currentStatus === 'Lunas (Tunai)' ? 'selected' : ''}>Lunas (Tunai - Potong Kas Toko)</option>
-                        <option value="Lunas (Transfer)" ${currentStatus === 'Lunas (Transfer)' ? 'selected' : ''}>Lunas (Transfer - TIDAK Potong Kas Toko)</option>
-                        <option value="Lunas (Tidak Potong Kas)" ${currentStatus === 'Lunas (Tidak Potong Kas)' ? 'selected' : ''}>Lunas (Non-Kas / TIDAK Potong Kas)</option>
-                        <option value="Hutang / Tempo" ${currentStatus.indexOf('Hutang') !== -1 || currentStatus.indexOf('Tempo') !== -1 ? 'selected' : ''}>Hutang / Tempo (Kredit)</option>
+                        <option value="Lunas" ${(wasTempo && !isAdmin) || currentStatus === 'Lunas' || currentStatus === 'Lunas (Tunai)' ? 'selected' : ''}>Cash — Potong Kas Hari Ini (Lunas Tunai)</option>
+                        <option value="Lunas (Tidak Potong Kas)" ${currentStatus === 'Lunas (Tidak Potong Kas)' ? 'selected' : ''} ${lockNonCashForKasir}>Cash — Tidak Potong Kas (Dana Owner)${lockNote}</option>
+                        <option value="Lunas (Transfer)" ${currentStatus === 'Lunas (Transfer)' ? 'selected' : ''} ${lockNonCashForKasir}>Transfer Bank (Tidak Potong Kas)${lockNote}</option>
+                        <option value="Hutang / Tempo" ${(wasTempo && isAdmin) ? 'selected' : ''} ${(!isAdmin && wasTempo) ? 'disabled' : ''}>Hutang / Tempo (Belum Lunas)</option>
                     </select>
                     ${tglPotongHtml}
-                    <div class="text-start small mt-2 text-danger">
-                        <i class="bi bi-info-circle me-1"></i>Jika diubah ke <strong>Transfer / Tidak Potong Kas</strong>, sistem otomatis membatalkan pemotongan buku kas laci.
+                    ${tglBayarAdminHtml}
+                    <div class="text-start small mt-2 text-muted">
+                        <i class="bi bi-info-circle me-1"></i><strong>Transfer</strong> &amp; <strong>Cash Tidak Potong Kas</strong> tidak memotong kas laci kasir.
                     </div>
                     ${passwordHtml}
                 `,
@@ -586,10 +633,17 @@
                         } else {
                             $('#wrapper-tgl-potong').slideUp(150);
                         }
+                        if ($('#wrapper-tgl-bayar-admin').length) {
+                            if (val === 'Hutang / Tempo') {
+                                $('#wrapper-tgl-bayar-admin').slideUp(150);
+                            } else {
+                                $('#wrapper-tgl-bayar-admin').slideDown(150);
+                            }
+                        }
                     });
                 },
                 showCancelButton: true,
-                confirmButtonText: '<i class="bi bi-check-circle me-1"></i>Simpan Perubahan',
+                confirmButtonText: '<i class="bi bi-check-circle me-1"></i>Simpan Pembayaran',
                 cancelButtonText: 'Batal',
                 confirmButtonColor: '#2563eb',
                 preConfirm: () => {
@@ -599,15 +653,17 @@
                         return false;
                     }
                     const pwd = $('#swal-password-admin').length ? $('#swal-password-admin').val() : '';
-                    if (isPastDate && !isAdmin && !pwd) {
+                    if (!wasTempo && isPastDate && !isAdmin && !pwd) {
                         Swal.showValidationMessage('Password otorisasi Admin / Owner wajib diisi!');
                         return false;
                     }
                     const tglPotong = $('#swal-tgl-potong').val() || 'hari_ini';
+                    const tglBayarVal = $('#swal-tanggal-bayar').length ? $('#swal-tanggal-bayar').val() : '';
                     return {
                         status: selected,
                         password_admin: pwd,
-                        tgl_potong_kas: tglPotong
+                        tgl_potong_kas: tglPotong,
+                        tanggal_bayar: tglBayarVal
                     };
                 }
             }).then((result) => {
@@ -616,7 +672,8 @@
                         no_beli: noBeli,
                         status_bayar: result.value.status,
                         password_admin: result.value.password_admin,
-                        tgl_potong_kas: result.value.tgl_potong_kas
+                        tgl_potong_kas: result.value.tgl_potong_kas,
+                        tanggal_bayar: result.value.tanggal_bayar
                     };
                     $.post('<?= base_url('pembelian/update-status-bayar') ?>', payload, function(resp) {
                         if (resp.status === 'success') {

@@ -69,6 +69,7 @@ class LaporanOwner extends BaseController
      */
     private function getRekapDataHarian($db, $bulan, $tahun, $filterCabang)
     {
+        (new \App\Models\PembelianModel())->ensurePaymentSchema();
         $bulanPad = sprintf('%02d', (int)$bulan);
         $startDate = "{$tahun}-{$bulanPad}-01";
         $daysInMonth = (int)date('t', strtotime("{$tahun}-{$bulanPad}-01"));
@@ -242,10 +243,11 @@ class LaporanOwner extends BaseController
                     $waktuSup = !empty($k['waktu_full']) ? date('H:i', strtotime($k['waktu_full'])) : '';
 
                     $mapSupplierKeuangan[$tgl]['items'][] = [
-                        'supplier' => $nama,
-                        'total'    => $nominal,
-                        'metode'   => $metodeSup,
-                        'waktu'    => $waktuSup,
+                        'supplier'   => $nama,
+                        'total'      => $nominal,
+                        'metode'     => $metodeSup,
+                        'waktu'      => $waktuSup,
+                        'keterangan' => (string)($k['keterangan'] ?? ''),
                     ];
                     $mapSupplierKeuangan[$tgl]['total'] += $nominal;
                 } else {
@@ -259,64 +261,125 @@ class LaporanOwner extends BaseController
             }
         }
 
-        // 3. Query Pembelian / Restock Supplier dari tabel pembelian
+        // 3. Query Pembelian / Restock Supplier dari tabel pembelian (mencakup nota di periode ini maupun pelunasan Tempo di periode ini)
         $qPembelian = $db->query("
             SELECT 
+                pb.no_beli,
                 DATE(pb.tanggal) as tgl,
                 pb.tanggal as waktu_full,
+                pb.tanggal_bayar,
                 pb.nama_supplier,
                 pb.status_bayar,
                 pb.total_biaya
             FROM pembelian pb
-            WHERE DATE(pb.tanggal) >= '{$startDate}' AND DATE(pb.tanggal) <= '{$endDate}' {$cabangSqlPembelian}
+            WHERE (
+                (DATE(pb.tanggal) >= '{$startDate}' AND DATE(pb.tanggal) <= '{$endDate}')
+                OR (pb.tanggal_bayar IS NOT NULL AND DATE(pb.tanggal_bayar) >= '{$startDate}' AND DATE(pb.tanggal_bayar) <= '{$endDate}')
+            ) {$cabangSqlPembelian}
             ORDER BY pb.id ASC
         ")->getResultArray();
 
         $mapPembelian = [];
+        $notaNumbersInScope = [];
         foreach ($qPembelian as $pb) {
-            $tgl = $pb['tgl'];
-            if (!isset($mapPembelian[$tgl])) {
-                $mapPembelian[$tgl] = [
-                    'items' => [],
-                    'total' => 0
-                ];
+            if (!empty($pb['no_beli'])) {
+                $notaNumbersInScope[strtoupper(trim((string)$pb['no_beli']))] = true;
             }
             $tot = (float)$pb['total_biaya'];
-            if ($tot > 0) {
-                $sbLower = strtolower((string)($pb['status_bayar'] ?? ''));
-                if (strpos($sbLower, 'transfer') !== false || strpos($sbLower, 'non-kas') !== false || strpos($sbLower, 'tidak potong kas') !== false) {
-                    $metodeBeli = 'Transfer';
-                } elseif (strpos($sbLower, 'hutang') !== false || strpos($sbLower, 'tempo') !== false) {
-                    $metodeBeli = 'Tempo';
-                } else {
-                    $metodeBeli = 'Cash';
-                }
-                $waktuBeli = !empty($pb['waktu_full']) ? date('H:i', strtotime($pb['waktu_full'])) : '';
+            if ($tot <= 0) {
+                continue;
+            }
 
-                $mapPembelian[$tgl]['items'][] = [
-                    'supplier' => $pb['nama_supplier'] ?: 'Supplier',
-                    'total'    => $tot,
-                    'metode'   => $metodeBeli,
-                    'waktu'    => $waktuBeli,
-                ];
-                $mapPembelian[$tgl]['total'] += $tot;
+            $tglNota = $pb['tgl'];
+            $hasTglBayar = !empty($pb['tanggal_bayar']);
+            $tglBayar = $hasTglBayar ? substr((string)$pb['tanggal_bayar'], 0, 10) : $tglNota;
+            $sbLower = strtolower((string)($pb['status_bayar'] ?? ''));
+            $isTempoUnpaid = (strpos($sbLower, 'hutang') !== false || strpos($sbLower, 'tempo') !== false);
+
+            if ($isTempoUnpaid) {
+                $metodeBeli = 'Tempo';
+            } elseif (strpos($sbLower, 'transfer') !== false) {
+                $metodeBeli = 'Transfer';
+            } elseif (strpos($sbLower, 'tidak potong kas') !== false || strpos($sbLower, 'non-kas') !== false) {
+                $metodeBeli = 'Cash (Non-Kas)';
+            } else {
+                $metodeBeli = 'Cash';
+            }
+
+            $supName = $pb['nama_supplier'] ?: 'Supplier';
+
+            if ($isTempoUnpaid) {
+                if ($tglNota >= $startDate && $tglNota <= $endDate) {
+                    if (!isset($mapPembelian[$tglNota])) $mapPembelian[$tglNota] = ['items' => [], 'info_items' => [], 'total' => 0];
+                    $mapPembelian[$tglNota]['items'][] = [
+                        'supplier' => $supName,
+                        'total'    => $tot,
+                        'metode'   => 'Tempo',
+                        'waktu'    => !empty($pb['waktu_full']) ? date('H:i', strtotime($pb['waktu_full'])) : '',
+                    ];
+                    $mapPembelian[$tglNota]['total'] += $tot;
+                }
+            } elseif ($tglBayar !== $tglNota) {
+                // Barang datang di Tgl 1 ($tglNota), dibayar di Tgl 2 ($tglBayar)
+                if ($tglNota >= $startDate && $tglNota <= $endDate) {
+                    if (!isset($mapPembelian[$tglNota])) $mapPembelian[$tglNota] = ['items' => [], 'info_items' => [], 'total' => 0];
+                    $mapPembelian[$tglNota]['info_items'][] = [
+                        'supplier' => $supName,
+                        'total'    => $tot,
+                        'metode'   => $metodeBeli,
+                        'tgl_bayar_fmt' => date('d/m', strtotime($tglBayar)),
+                    ];
+                }
+                if ($tglBayar >= $startDate && $tglBayar <= $endDate) {
+                    if (!isset($mapPembelian[$tglBayar])) $mapPembelian[$tglBayar] = ['items' => [], 'info_items' => [], 'total' => 0];
+                    $mapPembelian[$tglBayar]['items'][] = [
+                        'supplier' => $supName,
+                        'total'    => $tot,
+                        'metode'   => $metodeBeli,
+                        'waktu'    => $hasTglBayar ? date('H:i', strtotime($pb['tanggal_bayar'])) : '',
+                        'nota_ref' => 'Nota ' . date('d/m', strtotime($tglNota)),
+                    ];
+                    $mapPembelian[$tglBayar]['total'] += $tot;
+                }
+            } else {
+                // Lunas di hari yang sama
+                if ($tglNota >= $startDate && $tglNota <= $endDate) {
+                    if (!isset($mapPembelian[$tglNota])) $mapPembelian[$tglNota] = ['items' => [], 'info_items' => [], 'total' => 0];
+                    $waktuEff = $hasTglBayar ? $pb['tanggal_bayar'] : $pb['waktu_full'];
+                    $mapPembelian[$tglNota]['items'][] = [
+                        'supplier' => $supName,
+                        'total'    => $tot,
+                        'metode'   => $metodeBeli,
+                        'waktu'    => !empty($waktuEff) ? date('H:i', strtotime($waktuEff)) : '',
+                    ];
+                    $mapPembelian[$tglNota]['total'] += $tot;
+                }
             }
         }
 
-        // Gabungkan belanja supplier dari data_keuangan ke Tab 2 (tanpa menduplikasi nominal yang sama di tanggal yang sama)
+        // Gabungkan belanja supplier dari data_keuangan ke Tab 2 (cegah duplikasi nota baik di tanggal sama maupun lintas tanggal)
         foreach ($mapSupplierKeuangan as $tgl => $kSup) {
             if (!isset($mapPembelian[$tgl])) {
                 $mapPembelian[$tgl] = [
                     'items' => [],
+                    'info_items' => [],
                     'total' => 0
                 ];
             }
             foreach ($kSup['items'] as $item) {
                 $alreadyExists = false;
-                foreach ($mapPembelian[$tgl]['items'] as $existing) {
-                    if (abs($existing['total'] - $item['total']) < 1) {
+                $ketItem = strtoupper((string)($item['keterangan'] ?? ''));
+                if (preg_match('/NOTA[:\s]+([A-Z0-9\-]+)/i', $ketItem, $mNota)) {
+                    if (isset($notaNumbersInScope[strtoupper($mNota[1])])) {
                         $alreadyExists = true;
-                        break;
+                    }
+                }
+                if (!$alreadyExists) {
+                    foreach ($mapPembelian[$tgl]['items'] as $existing) {
+                        if (abs($existing['total'] - $item['total']) < 1) {
+                            $alreadyExists = true;
+                            break;
+                        }
                     }
                 }
                 if (!$alreadyExists) {
@@ -417,8 +480,9 @@ class LaporanOwner extends BaseController
                 'hpp_modal' => $hppModal,
                 'total_modal_berjalan' => $runningCumulativeModal,
                 'pembelian_items' => $beli['items'],
+                'pembelian_info_items' => $beli['info_items'] ?? [],
                 'total_pembelian' => $totalBeli,
-                'has_data' => ($omzet > 0 || $pengToko > 0 || $pengPribadi > 0 || $totalBeli > 0 || $kasAwal > 0)
+                'has_data' => ($omzet > 0 || $pengToko > 0 || $pengPribadi > 0 || $totalBeli > 0 || !empty($beli['info_items']) || $kasAwal > 0)
             ];
         }
 

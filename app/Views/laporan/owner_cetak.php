@@ -206,9 +206,12 @@
                     <td class="text-end"><?= $r['hpp_modal'] > 0 ? number_format($r['hpp_modal'], 0, ',', '.') : '-' ?></td>
                     <td class="text-end"><?= $r['has_data'] ? number_format($r['total_modal_berjalan'], 0, ',', '.') : '-' ?></td>
                     <td class="text-start">
-                        <?php if (!empty($r['pembelian_items'])): ?>
+                        <?php if (!empty($r['pembelian_items']) || !empty($r['pembelian_info_items'])): ?>
                             <?php foreach ($r['pembelian_items'] as $pb): ?>
-                                <span><?= esc($pb['supplier']) ?> (<?= number_format($pb['total']) ?>) [<?= esc($pb['metode'] ?? 'Cash') ?><?= !empty($pb['waktu']) ? ' ' . esc($pb['waktu']) : '' ?>]; </span>
+                                <span><?= esc($pb['supplier']) ?> (<?= number_format($pb['total']) ?>) [<?= esc($pb['metode'] ?? 'Cash') ?><?= !empty($pb['nota_ref']) ? ' ' . esc($pb['nota_ref']) : '' ?><?= !empty($pb['waktu']) ? ' ' . esc($pb['waktu']) : '' ?>]; </span>
+                            <?php endforeach; ?>
+                            <?php foreach (($r['pembelian_info_items'] ?? []) as $inf): ?>
+                                <span style="color:#64748b;">[Barang Masuk: <?= esc($inf['supplier']) ?> <?= number_format($inf['total']) ?> &rarr; Lunas <?= esc($inf['metode']) ?> <?= esc($inf['tgl_bayar_fmt']) ?>]; </span>
                             <?php endforeach; ?>
                         <?php else: ?>
                             -
