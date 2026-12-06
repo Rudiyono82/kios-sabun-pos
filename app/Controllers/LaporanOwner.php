@@ -128,6 +128,13 @@ class LaporanOwner extends BaseController
             'indo sabun', 'bayar baygon', 'bayar barang', 'belanja barang'
         ];
 
+        // Beban konsumsi / operasional harian yang tetap termasuk Pengeluaran Toko meski mengandung kata 'supplier'/'suplier'
+        $operasionalNonModalKeywords = [
+            'beli air', 'air minum', 'air galon', 'beli minum', 'minum', 'makan',
+            'kopi', 'teh', 'rokok', 'snack', 'es batu', 'aqua', 'le minerale',
+            'buat suplier', 'buat supplier', 'untuk suplier', 'untuk supplier'
+        ];
+
         // 2. Query Pengeluaran (Toko & Pribadi) & Kas Awal dari data_keuangan
         $qKeuangan = $db->query("
             SELECT 
@@ -187,17 +194,27 @@ class LaporanOwner extends BaseController
                     if ($tipe === 'supplier' || $tipe === 'restock') {
                         $isSupplier = true;
                     } else {
-                        foreach ($supplierKeywords as $kw) {
-                            if (strpos($namaLower, $kw) !== false) {
-                                $isSupplier = true;
+                        $isOperasionalNonModal = false;
+                        foreach ($operasionalNonModalKeywords as $opKw) {
+                            if (strpos($namaLower, $opKw) !== false) {
+                                $isOperasionalNonModal = true;
                                 break;
                             }
                         }
-                        if (!$isSupplier) {
-                            foreach ($supplierNames as $sup) {
-                                if (!empty($sup) && strpos($namaLower, $sup) !== false) {
+
+                        if (!$isOperasionalNonModal) {
+                            foreach ($supplierKeywords as $kw) {
+                                if (strpos($namaLower, $kw) !== false) {
                                     $isSupplier = true;
                                     break;
+                                }
+                            }
+                            if (!$isSupplier) {
+                                foreach ($supplierNames as $sup) {
+                                    if (!empty($sup) && strpos($namaLower, $sup) !== false) {
+                                        $isSupplier = true;
+                                        break;
+                                    }
                                 }
                             }
                         }
