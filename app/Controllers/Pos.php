@@ -14,7 +14,8 @@ class Pos extends BaseController
         $db = \Config\Database::connect();
         $today = date('Y-m-d');
         $idCabang = (int)(session()->get('id_cabang') ?: 1);
-        return $db->table('data_keuangan')
+        $row = $db->table('data_keuangan')
+            ->select('COALESCE(SUM(total), 0) as total')
             ->where("DATE(tanggal)", $today)
             ->where('id_cabang', $idCabang)
             ->groupStart()
@@ -27,8 +28,10 @@ class Pos extends BaseController
                 ->groupEnd()
             ->groupEnd()
             ->where('total >', 0)
-            ->orderBy('id', 'DESC')
             ->get()->getRowArray();
+
+        $total = (float)($row['total'] ?? 0);
+        return ($total > 0) ? ['total' => $total] : null;
     }
 
     public function index()

@@ -210,10 +210,19 @@ class Auth extends BaseController
 
         // Hitung total akumulasi kas awal hari ini untuk cabang ini
         $totalKasAwalHariIni = (float)($db->table('data_keuangan')
+            ->select('COALESCE(SUM(total), 0) as total')
             ->where('id_cabang', $idCabang)
             ->where('DATE(tanggal)', date('Y-m-d'))
-            ->where('jenis_keuangan', 'Kas Awal')
-            ->selectSum('total')
+            ->groupStart()
+                ->where('jenis_keuangan', 'Kas Awal')
+                ->orGroupStart()
+                    ->where('jenis_keuangan', 'Pemasukan')
+                    ->like('nama_keuangan', 'KAS')
+                    ->notLike('nama_keuangan', 'Penjualan')
+                    ->notLike('nama_keuangan', 'J2')
+                ->groupEnd()
+            ->groupEnd()
+            ->where('total >', 0)
             ->get()->getRowArray()['total'] ?? $nominal);
 
         if ($this->request->isAJAX()) {
