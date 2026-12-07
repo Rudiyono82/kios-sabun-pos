@@ -180,10 +180,11 @@
 <?= $this->section('scripts') ?>
 <script>
     $('#table-karyawan').DataTable({
+        pageLength: 25,
         language: { search: "Cari Karyawan:" }
     });
 
-    $('.btn-edit-user').on('click', function() {
+    $(document).on('click', '.btn-edit-user', function() {
         const u = $(this).data('user');
         $('#form-user-id').val(u.id);
         $('#modalKaryawanHeader').removeClass('bg-primary text-white').addClass('bg-warning text-dark');
@@ -212,7 +213,7 @@
         $('#label-pass').text('Password');
         $('#help-pass').html('Password default: <code>123456</code> (jika dikosongkan untuk user baru)');
         $('#form-can_switch_cabang').prop('checked', false);
-        $('form')[0].reset();
+        $('#modalKaryawan form')[0].reset();
         $('#form-role').val('kasir').trigger('change');
         $('#form-id_cabang').val(1).trigger('change');
     });
