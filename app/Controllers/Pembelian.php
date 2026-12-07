@@ -53,11 +53,13 @@ class Pembelian extends BaseController
         }
 
         $suppliers = $db->table('supplier')->orderBy('nama_supplier', 'ASC')->get()->getResultArray();
+        $cabangList = $db->table('cabang')->where('status', 'Aktif')->orderBy('is_pusat', 'DESC')->orderBy('id', 'ASC')->get()->getResultArray();
 
         $data = [
             'title' => 'Daftar Pembelian Supplier & Restock',
             'list' => $list,
             'suppliers' => $suppliers,
+            'cabang_list' => $cabangList,
             'tgl_mulai' => $tglMulai,
             'tgl_selesai' => $tglSelesai,
             'kode_supplier_selected' => $kodeSupplier,
@@ -701,6 +703,171 @@ class Pembelian extends BaseController
             'no_beli'      => $noBeli,
             'status_bayar' => $statusDisimpan,
             'tanggal_bayar'=> $tglBayarFinal,
+        ]);
+    }
+
+    /**
+     * Konversi Nota Pembelian yang terlanjur diinput dari Cabang Sendiri menjadi Dokumen Mutasi / Transfer Stok Cabang
+     * (Menjaga stok cabang penerima tetap akurat tanpa masuk ke Belanja Supplier / Laporan Owner)
+     */
+    public function konversiTransfer()
+    {
+        if (strtolower((string) session()->get('role')) !== 'admin') {
+            return $this->response->setStatusCode(403)->setJSON([
+                'status'  => 'error',
+                'message' => 'Akses ditolak! Konversi nota pembelian ke transfer cabang khusus Administrator.'
+            ]);
+        }
+
+        $db = \Config\Database::connect();
+        $noBeli = trim((string) ($this->request->getPost('no_beli') ?? ''));
+        $idCabangAsal = (int) ($this->request->getPost('id_cabang_asal') ?? 0);
+        $potongStokAsal = ($this->request->getPost('potong_stok_asal') == '1');
+
+        if ($noBeli === '' || $idCabangAsal <= 0) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 'error',
+                'message' => 'Nomor nota pembelian dan cabang pengirim wajib dipilih.'
+            ]);
+        }
+
+        $pembelian = $db->table('pembelian')->where('no_beli', $noBeli)->get()->getRowArray();
+        if (!$pembelian) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'status'  => 'error',
+                'message' => "Nota pembelian {$noBeli} tidak ditemukan."
+            ]);
+        }
+
+        $idCabangTujuan = (int) ($pembelian['id_cabang'] ?: 1);
+        if ($idCabangAsal === $idCabangTujuan) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 'error',
+                'message' => 'Cabang pengirim tidak boleh sama dengan cabang penerima nota ini.'
+            ]);
+        }
+
+        $cabangAsal = $db->table('cabang')->where('id', $idCabangAsal)->get()->getRowArray();
+        $cabangTujuan = $db->table('cabang')->where('id', $idCabangTujuan)->get()->getRowArray();
+        $details = $db->table('pembelian_detail')->where('no_beli', $noBeli)->get()->getResultArray();
+        if (empty($details)) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'status'  => 'error',
+                'message' => "Detail item pada nota {$noBeli} kosong sehingga tidak dapat dikonversi."
+            ]);
+        }
+
+        $transferModel = new \App\Models\TransferStokModel();
+        $detailModel = new \App\Models\TransferStokDetailModel();
+        $stokCabangModel = new \App\Models\StokCabangModel();
+        $barangModel = new \App\Models\BarangModel();
+
+        $db->transStart();
+
+        $noTransfer = \App\Models\TransferStokModel::generateNoTransfer();
+        $totalItem = 0;
+        $totalQty = 0;
+        $transferDetails = [];
+
+        foreach ($details as $d) {
+            $qty = (float) ($d['qty'] ?? 0);
+            if ($qty <= 0) continue;
+
+            $idBarang = (string) $d['id_barang'];
+            $barang = $barangModel->where('id_barang', $idBarang)->first();
+            $satuan = $barang['satuan'] ?? 'Pcs';
+
+            if ($potongStokAsal) {
+                $stokAsalNow = $stokCabangModel->getStok($idBarang, $idCabangAsal);
+                if ($stokAsalNow > 0) {
+                    $stokCabangModel->updateStok($idBarang, $idCabangAsal, -min($stokAsalNow, $qty));
+                }
+                $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?) WHERE id_barang = ?", [$idBarang, $idBarang]);
+            }
+
+            $transferDetails[] = [
+                'id_barang'   => $idBarang,
+                'nama_barang' => $d['nama_barang'] ?: ($barang['nama_barang'] ?? $idBarang),
+                'satuan'      => $satuan,
+                'qty'         => $qty,
+                'qty_terima'  => $qty,
+                'catatan'     => 'Konversi dari ' . $noBeli,
+            ];
+            $totalItem++;
+            $totalQty += $qty;
+        }
+
+        $tglNota = $pembelian['tanggal'] ?: date('Y-m-d H:i:s');
+        $catatanTransfer = "Konversi dari {$noBeli} (" . ($pembelian['nama_supplier'] ?: 'Cabang') . ")";
+        if (!empty(trim((string) ($pembelian['catatan'] ?? '')))) {
+            $catatanTransfer .= ' - ' . trim((string) $pembelian['catatan']);
+        }
+
+        $transferId = $transferModel->insert([
+            'no_transfer'        => $noTransfer,
+            'tanggal'            => $tglNota,
+            'id_cabang_asal'     => $idCabangAsal,
+            'id_cabang_tujuan'   => $idCabangTujuan,
+            'total_item'         => $totalItem,
+            'total_qty'          => $totalQty,
+            'status'             => 'Diterima',
+            'catatan'            => $catatanTransfer,
+            'kode_user_pengirim' => 'CABANG',
+            'nama_user_pengirim' => ($cabangAsal['nama_cabang'] ?? 'Cabang') . ' (Fisik)',
+            'kode_user_penerima' => $pembelian['kode_user'] ?: (session()->get('kode_user') ?? 'KASIR'),
+            'nama_user_penerima' => $pembelian['kode_user'] ?: (session()->get('nama_user') ?? 'Kasir'),
+            'tgl_terima'         => $tglNota,
+            'created_at'         => $tglNota,
+            'updated_at'         => date('Y-m-d H:i:s'),
+        ]);
+
+        foreach ($transferDetails as $td) {
+            $td['transfer_id'] = $transferId;
+            $detailModel->insert($td);
+        }
+
+        // Perbarui referensi Kartu Stok agar tidak mengarah ke nota pembelian yang sudah dipindah
+        $db->table('kartu_stok')
+            ->where('no_referensi', $noBeli)
+            ->update([
+                'no_referensi' => $noTransfer,
+                'keterangan'   => 'Mutasi Masuk dari ' . ($cabangAsal['nama_cabang'] ?? 'Cabang') . " (Konversi {$noBeli})"
+            ]);
+
+        // Bersihkan catatan pengeluaran Buku Kas jika nota lama sempat memotong kas
+        $db->table('data_keuangan')
+            ->groupStart()
+                ->like('nama_keuangan', $noBeli)
+                ->orLike('keterangan', $noBeli)
+            ->groupEnd()
+            ->delete();
+
+        // Hapus header & detail dari pembelian (stok di cabang penerima tidak diubah agar tetap akurat)
+        $db->table('pembelian_detail')->where('no_beli', $noBeli)->delete();
+        $db->table('pembelian')->where('no_beli', $noBeli)->delete();
+
+        \App\Models\AuditLogModel::log(
+            'KONVERSI_PEMBELIAN_TRANSFER',
+            'PEMBELIAN',
+            "Mengonversi nota pembelian {$noBeli} (Rp " . number_format((float)$pembelian['total_biaya'], 0, ',', '.') . ") menjadi Mutasi Transfer {$noTransfer} dari " . ($cabangAsal['nama_cabang'] ?? 'Cabang') . " ke " . ($cabangTujuan['nama_cabang'] ?? 'Pusat'),
+            ['no_beli' => $noBeli, 'total_biaya' => $pembelian['total_biaya']],
+            ['no_transfer' => $noTransfer, 'id_cabang_asal' => $idCabangAsal, 'potong_stok_asal' => $potongStokAsal],
+            $idCabangTujuan
+        );
+
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'status'  => 'error',
+                'message' => 'Gagal mengonversi nota pembelian ke transfer cabang.'
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'status'      => 'success',
+            'no_transfer' => $noTransfer,
+            'message'     => "Nota {$noBeli} berhasil dipindahkan menjadi Mutasi Transfer {$noTransfer} (" . ($cabangAsal['nama_cabang'] ?? 'Cabang') . " → " . ($cabangTujuan['nama_cabang'] ?? 'Pusat') . "). Stok penerima tetap akurat & belanja supplier di Laporan Owner sudah dibersihkan!"
         ]);
     }
 

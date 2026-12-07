@@ -93,6 +93,8 @@ $routes->group('transfer-stok', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'TransferStok::index');
     $routes->get('tambah', 'TransferStok::tambah');
     $routes->post('simpan', 'TransferStok::simpan');
+    $routes->get('terima-langsung', 'TransferStok::terimaLangsung');
+    $routes->post('simpan-terima-langsung', 'TransferStok::simpanTerimaLangsung');
     $routes->get('detail/(:num)', 'TransferStok::detail/$1');
     $routes->match(['get', 'post'], 'terima/(:num)', 'TransferStok::terima/$1');
     $routes->get('cetak/(:num)', 'TransferStok::cetak/$1');
@@ -115,6 +117,7 @@ $routes->group('pembelian', ['filter' => 'auth'], function($routes) {
     $routes->get('detail/(:segment)', 'Pembelian::detail/$1');
     $routes->post('simpan', 'Pembelian::simpan');
     $routes->post('update-status-bayar', 'Pembelian::updateStatusBayar');
+    $routes->post('konversi-transfer', 'Pembelian::konversiTransfer', ['filter' => 'admin']);
     $routes->post('update-harga-barang', 'Pembelian::updateHargaBarang');
     $routes->post('hapus/(:segment)', 'Pembelian::hapus/$1');
 });

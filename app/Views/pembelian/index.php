@@ -200,11 +200,16 @@
                                 Rp <?= number_format($r['total_biaya'], 0, ',', '.') ?>
                             </td>
                             <td class="small text-muted"><?= esc($r['catatan'] ?: '-') ?></td>
-                            <td class="text-center">
+                            <td class="text-center text-nowrap">
                                 <div class="btn-group btn-group-sm">
                                     <button type="button" class="btn btn-outline-primary btn-detail-pembelian" data-nobeli="<?= esc($r['no_beli']) ?>" title="Lihat Detail Item (Popup Modal)">
                                         <i class="bi bi-eye-fill"></i>
                                     </button>
+                                    <?php if (strtolower((string)session()->get('role')) === 'admin'): ?>
+                                        <button type="button" class="btn btn-outline-success btn-konversi-transfer" data-nobeli="<?= esc($r['no_beli']) ?>" data-supplier="<?= esc($r['nama_supplier'] ?? '') ?>" data-cabang="<?= (int)($r['id_cabang'] ?? 1) ?>" title="Pindahkan ke Mutasi Transfer Cabang (Khusus Admin)">
+                                            <i class="bi bi-arrow-left-right"></i>
+                                        </button>
+                                    <?php endif; ?>
                                     <button type="button" class="btn btn-outline-danger btn-hapus-pembelian" data-nobeli="<?= esc($r['no_beli']) ?>" title="Hapus (Wajib Password Super Admin)">
                                         <i class="bi bi-trash3-fill"></i>
                                     </button>
@@ -278,7 +283,14 @@
                     <strong>Catatan Pembelian:</strong> <span id="detail-catatan">-</span>
                 </div>
             </div>
-            <div class="modal-footer">
+            <div class="modal-footer justify-content-between">
+                <div>
+                    <?php if (strtolower((string)session()->get('role')) === 'admin'): ?>
+                        <button type="button" class="btn btn-outline-success rounded-pill px-3 fw-semibold btn-konversi-transfer" id="btn-modal-konversi-transfer" data-nobeli="" data-supplier="" data-cabang="1">
+                            <i class="bi bi-arrow-left-right me-1"></i> Pindah ke Mutasi Transfer Cabang
+                        </button>
+                    <?php endif; ?>
+                </div>
                 <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>
             </div>
         </div>
@@ -496,6 +508,9 @@
                         $('#detail-status').append(`<small class="d-block text-muted fw-normal" style="font-size:0.7rem;">Dibayar: ${p.tanggal_bayar}</small>`);
                     }
                     $('#btn-edit-status-bayar').data('nobeli', p.no_beli).data('status', p.status_bayar).data('tanggal', p.tanggal).data('tglbayar', p.tanggal_bayar || '');
+                    if ($('#btn-modal-konversi-transfer').length) {
+                        $('#btn-modal-konversi-transfer').data('nobeli', p.no_beli).data('supplier', p.nama_supplier || '').data('cabang', p.id_cabang || 1);
+                    }
                     $('#detail-petugas').text(p.kode_user);
                     $('#detail-catatan').text(p.catatan || 'Tidak ada catatan.');
                     $('#detail-total-biaya').text('Rp ' + new Intl.NumberFormat('id-ID').format(p.total_biaya));
@@ -789,6 +804,67 @@
                 }
             });
         }
+
+        // 4. Konversi Nota Pembelian -> Mutasi Transfer Cabang (Khusus Admin)
+        const CABANG_LIST_PEMBELIAN = <?= json_encode($cabang_list ?? []) ?>;
+        $(document).on('click', '.btn-konversi-transfer', function() {
+            const noBeli = $(this).data('nobeli');
+            const supName = String($(this).data('supplier') || '');
+            const idCabangTujuan = parseInt($(this).data('cabang') || 1, 10);
+
+            let optHtml = '';
+            CABANG_LIST_PEMBELIAN.forEach(cb => {
+                if (parseInt(cb.id, 10) !== idCabangTujuan) {
+                    optHtml += `<option value="${cb.id}">${cb.nama_cabang} (${cb.kode_cabang})</option>`;
+                }
+            });
+            if (!optHtml) {
+                Swal.fire('Tidak Ada Cabang Lain', 'Belum ada cabang lain yang aktif selain cabang penerima nota ini.', 'warning');
+                return;
+            }
+
+            Swal.fire({
+                title: `Pindahkan ${noBeli} ke Mutasi Transfer Cabang?`,
+                html: `
+                    <div class="text-start small text-muted mb-3">
+                        Nota dari <strong>${supName || 'Cabang'}</strong> akan dipindahkan dari <strong>Pembelian Supplier</strong> ke <strong>Mutasi / Transfer Stok</strong>:<br>
+                        &bull; Stok cabang penerima <strong>tetap aman (tidak bertambah dobel)</strong>.<br>
+                        &bull; Tidak lagi dihitung sebagai Belanja Supplier di Laporan Owner.
+                    </div>
+                    <div class="text-start mb-2">
+                        <label class="form-label small fw-bold">Pilih Cabang Pengirim (Asal Barang):</label>
+                        <select id="swal-konv-cabang-asal" class="form-select form-select-sm">${optHtml}</select>
+                    </div>
+                    <div class="form-check form-switch text-start mt-2">
+                        <input class="form-check-input" type="checkbox" id="swal-konv-potong-asal" value="1">
+                        <label class="form-check-label small fw-semibold" for="swal-konv-potong-asal">
+                            Kurangi juga stok Web POS di cabang pengirim (centang jika perlu)
+                        </label>
+                    </div>
+                `,
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#16a34a',
+                confirmButtonText: '<i class="bi bi-arrow-left-right me-1"></i>Ya, Pindahkan ke Transfer',
+                cancelButtonText: 'Batal'
+            }).then((res) => {
+                if (!res.isConfirmed) return;
+                const idCabangAsal = $('#swal-konv-cabang-asal').val();
+                const potongAsal = $('#swal-konv-potong-asal').is(':checked') ? '1' : '0';
+
+                Swal.fire({ title: 'Memindahkan Nota...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                $.post('<?= base_url('pembelian/konversi-transfer') ?>', {
+                    no_beli: noBeli,
+                    id_cabang_asal: idCabangAsal,
+                    potong_stok_asal: potongAsal
+                }, function(resp) {
+                    Swal.fire('Berhasil!', resp.message, 'success').then(() => location.reload());
+                }).fail(function(xhr) {
+                    const msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : 'Gagal memindahkan nota.';
+                    Swal.fire('Gagal', msg, 'error');
+                });
+            });
+        });
     });
 </script>
 <?= $this->endSection() ?>

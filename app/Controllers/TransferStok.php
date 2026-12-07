@@ -184,7 +184,7 @@ class TransferStok extends BaseController
             'total_qty'          => $totalQty,
             'status'             => 'Dikirim',
             'catatan'            => $catatan,
-            'kode_user_pengirim' => $session->get('username') ?? 'KASIR',
+            'kode_user_pengirim' => $session->get('kode_user') ?? 'KASIR',
             'nama_user_pengirim' => $session->get('nama_user') ?? 'Kasir / Staf',
             'created_at'         => date('Y-m-d H:i:s'),
             'updated_at'         => date('Y-m-d H:i:s'),
@@ -271,7 +271,7 @@ class TransferStok extends BaseController
         // Update status header transfer
         $this->transferModel->update($id, [
             'status'             => 'Diterima',
-            'kode_user_penerima' => $session->get('username') ?? 'KASIR',
+            'kode_user_penerima' => $session->get('kode_user') ?? 'KASIR',
             'nama_user_penerima' => $session->get('nama_user') ?? 'Kasir / Staf',
             'tgl_terima'         => date('Y-m-d H:i:s'),
             'updated_at'         => date('Y-m-d H:i:s'),
@@ -293,6 +293,182 @@ class TransferStok extends BaseController
         );
 
         return redirect()->to('/transfer-stok')->with('success', "Penerimaan transfer stok {$transfer['no_transfer']} berhasil! Stok cabang {$transfer['nama_cabang_tujuan']} telah bertambah.");
+    }
+
+    /**
+     * Form Terima Kiriman Langsung dari Cabang Lain (untuk cabang pengirim yang tidak menginput di Web POS)
+     */
+    public function terimaLangsung()
+    {
+        $session = session();
+        $currentCabangId = (int)($session->get('id_cabang') ?? 1);
+        $currentCabang = $this->cabangModel->find($currentCabangId);
+
+        $cabangAsalList = $this->cabangModel->where('status', 'Aktif')
+            ->where('id !=', $currentCabangId)
+            ->orderBy('id', 'ASC')
+            ->findAll();
+
+        $db = \Config\Database::connect();
+        $barangList = $db->table('barang as b')
+            ->select('b.id, b.id_barang, b.id_barang as kode_barang, b.nama_barang, b.satuan, COALESCE(sc.stok, 0) as stok_cabang')
+            ->join('stok_cabang as sc', 'sc.id_barang = b.id_barang AND sc.id_cabang = ' . $currentCabangId, 'left')
+            ->where('b.status', 'Aktif')
+            ->orderBy('b.nama_barang', 'ASC')
+            ->get()->getResultArray();
+
+        return view('transfer_stok/terima_langsung', [
+            'title'          => 'Terima Kiriman Langsung dari Cabang',
+            'no_transfer'    => TransferStokModel::generateNoTransfer(),
+            'currentCabang'  => $currentCabang,
+            'cabangAsalList' => $cabangAsalList,
+            'barangList'     => $barangList,
+        ]);
+    }
+
+    /**
+     * Simpan Penerimaan Barang Langsung dari Cabang Lain (Status langsung Diterima, tidak masuk Pembelian / Kas)
+     */
+    public function simpanTerimaLangsung()
+    {
+        $session = session();
+        $currentCabangId = (int)($session->get('id_cabang') ?? 1);
+        $idCabangAsal    = (int)$this->request->getPost('id_cabang_asal');
+        $catatan         = trim((string)$this->request->getPost('catatan'));
+        $potongStokAsal  = ($this->request->getPost('potong_stok_asal') == '1');
+        $items           = $this->request->getPost('items');
+
+        if (empty($idCabangAsal)) {
+            return redirect()->back()->with('error', 'Pilih cabang pengirim barang!');
+        }
+        if ($idCabangAsal === $currentCabangId) {
+            return redirect()->back()->with('error', 'Cabang pengirim tidak boleh sama dengan cabang penerima saat ini!');
+        }
+        if (empty($items) || !is_array($items)) {
+            return redirect()->back()->with('error', 'Tambahkan minimal satu barang yang diterima dari cabang!');
+        }
+
+        $cabangAsal   = $this->cabangModel->find($idCabangAsal);
+        $cabangTujuan = $this->cabangModel->find($currentCabangId);
+        $db = \Config\Database::connect();
+
+        // Anti double-click 3 detik
+        $threeSecAgo = date('Y-m-d H:i:s', time() - 3);
+        $recentDuplicate = $db->table('transfer_stok')
+            ->where('id_cabang_asal', $idCabangAsal)
+            ->where('id_cabang_tujuan', $currentCabangId)
+            ->where('created_at >=', $threeSecAgo)
+            ->orderBy('id', 'DESC')
+            ->get()->getRowArray();
+        if ($recentDuplicate) {
+            return redirect()->to('/transfer-stok')->with('success', 'Penerimaan transfer cabang berhasil dicatat (No: ' . $recentDuplicate['no_transfer'] . ').');
+        }
+
+        $db->transStart();
+        $noTransfer = TransferStokModel::generateNoTransfer();
+        $now = date('Y-m-d H:i:s');
+        $totalQty = 0;
+        $totalItem = 0;
+        $detailToInsert = [];
+        $kartuStokRecords = [];
+
+        foreach ($items as $item) {
+            $idBarang = trim((string)($item['id_barang'] ?? ''));
+            $qty = (float)($item['qty'] ?? 0);
+            if ($idBarang === '' || $qty <= 0) {
+                continue;
+            }
+
+            $barang = $this->barangModel->where('id_barang', $idBarang)->first() ?? $this->barangModel->find($idBarang);
+            $namaBarang = $barang ? $barang['nama_barang'] : "Barang #$idBarang";
+
+            // Tambah stok di cabang penerima (Pusat)
+            $stokTujuanBaru = $this->stokCabangModel->updateStok($idBarang, $currentCabangId, $qty);
+
+            // Opsional: kurangi stok cabang pengirim bila dicentang (jangan blokir jika cabang tidak pakai Web POS)
+            if ($potongStokAsal) {
+                $stokAsalNow = $this->stokCabangModel->getStok($idBarang, $idCabangAsal);
+                if ($stokAsalNow > 0) {
+                    $deltaAsal = -min($stokAsalNow, $qty);
+                    $this->stokCabangModel->updateStok($idBarang, $idCabangAsal, $deltaAsal);
+                }
+            }
+
+            // Sinkronkan stok konsolidasi pada master barang
+            $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?) WHERE id_barang = ?", [$idBarang, $idBarang]);
+
+            $detailToInsert[] = [
+                'id_barang'   => $idBarang,
+                'nama_barang' => $namaBarang,
+                'satuan'      => $barang['satuan'] ?? 'Pcs',
+                'qty'         => $qty,
+                'qty_terima'  => $qty,
+                'catatan'     => $item['catatan'] ?? '',
+            ];
+
+            $kartuStokRecords[] = [
+                'tanggal'      => $now,
+                'id_barang'    => $idBarang,
+                'tipe'         => 'MASUK',
+                'no_referensi' => $noTransfer,
+                'masuk'        => $qty,
+                'keluar'       => 0,
+                'sisa'         => $stokTujuanBaru,
+                'keterangan'   => 'Terima Transfer Langsung dari ' . ($cabangAsal['nama_cabang'] ?? 'Cabang') . ' ke ' . ($cabangTujuan['nama_cabang'] ?? 'Pusat'),
+            ];
+
+            $totalQty += $qty;
+            $totalItem++;
+        }
+
+        if ($totalItem === 0) {
+            $db->transRollback();
+            return redirect()->back()->with('error', 'Tidak ada barang valid dengan qty > 0!');
+        }
+
+        $transferId = $this->transferModel->insert([
+            'no_transfer'        => $noTransfer,
+            'tanggal'            => $now,
+            'id_cabang_asal'     => $idCabangAsal,
+            'id_cabang_tujuan'   => $currentCabangId,
+            'total_item'         => $totalItem,
+            'total_qty'          => $totalQty,
+            'status'             => 'Diterima',
+            'catatan'            => $catatan ?: 'Penerimaan langsung dari ' . ($cabangAsal['nama_cabang'] ?? 'Cabang') . ' (Cabang non-Web POS)',
+            'kode_user_pengirim' => 'CABANG',
+            'nama_user_pengirim' => ($cabangAsal['nama_cabang'] ?? 'Cabang') . ' (Fisik)',
+            'kode_user_penerima' => $session->get('kode_user') ?? 'KASIR',
+            'nama_user_penerima' => $session->get('nama_user') ?? 'Kasir / Staf',
+            'tgl_terima'         => $now,
+            'created_at'         => $now,
+            'updated_at'         => $now,
+        ]);
+
+        foreach ($detailToInsert as $detail) {
+            $detail['transfer_id'] = $transferId;
+            $this->detailModel->insert($detail);
+        }
+
+        if (!empty($kartuStokRecords)) {
+            $db->table('kartu_stok')->insertBatch($kartuStokRecords);
+        }
+
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return redirect()->back()->with('error', 'Gagal memproses penerimaan stok dari cabang!');
+        }
+
+        AuditLogModel::log(
+            'TRANSFER_TERIMA_LANGSUNG',
+            'TRANSFER_STOK',
+            "Penerimaan langsung {$noTransfer} ({$totalItem} item, {$totalQty} qty) dari {$cabangAsal['nama_cabang']} ke {$cabangTujuan['nama_cabang']}",
+            null,
+            ['no_transfer' => $noTransfer, 'asal' => $cabangAsal['nama_cabang'], 'tujuan' => $cabangTujuan['nama_cabang']],
+            $currentCabangId
+        );
+
+        return redirect()->to('/transfer-stok')->with('success', "Penerimaan {$noTransfer} dari {$cabangAsal['nama_cabang']} berhasil dicatat! Stok {$cabangTujuan['nama_cabang']} bertambah.");
     }
 
     public function cetak($id)
