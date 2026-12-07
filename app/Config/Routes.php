@@ -181,6 +181,7 @@ $routes->group('karyawan', ['filter' => 'admin'], function($routes) {
 $routes->get('absensi/manifest.webmanifest', 'Absensi::manifest');
 $routes->group('absensi', ['filter' => 'auth'], function($routes) {
     $routes->get('/', 'Absensi::index');
+    $routes->get('kalender-data', 'Absensi::kalenderData');
     $routes->post('clock', 'Absensi::clock');
     $routes->post('ajukan-izin', 'Absensi::ajukanIzin');
     $routes->get('rekap', 'Absensi::rekap', ['filter' => 'admin']);

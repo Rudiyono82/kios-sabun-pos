@@ -128,6 +128,43 @@
             color: #0284c7;
             background: #e0f2fe;
         }
+        /* Kalender Bulanan 1 s/d Akhir Bulan */
+        .cal-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 5px;
+        }
+        .cal-head {
+            text-align: center;
+            font-size: 0.68rem;
+            font-weight: 700;
+            color: #64748b;
+            padding: 4px 0;
+        }
+        .cal-cell {
+            border-radius: 10px;
+            padding: 5px 2px;
+            min-height: 54px;
+            text-align: center;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            transition: transform 0.12s;
+        }
+        .cal-cell:active { transform: scale(0.96); }
+        .cal-cell.cal-pad { background: transparent; border-color: transparent; cursor: default; }
+        .cal-cell.cal-hadir { background: #dcfce7; border-color: #86efac; color: #166534; }
+        .cal-cell.cal-telat { background: #fef9c3; border-color: #fde047; color: #854d0e; }
+        .cal-cell.cal-izin { background: #e0f2fe; border-color: #7dd3fc; color: #075985; }
+        .cal-cell.cal-alfa { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+        .cal-cell.cal-today { box-shadow: 0 0 0 2px #0284c7; }
+        .cal-num { font-size: 0.78rem; font-weight: 800; line-height: 1.1; }
+        .cal-time { font-size: 0.60rem; font-weight: 600; line-height: 1.1; opacity: 0.9; }
+        .cal-tag { font-size: 0.56rem; font-weight: 700; text-transform: uppercase; line-height: 1; }
     </style>
 </head>
 <body>
@@ -182,7 +219,7 @@
         </div>
 
         <!-- TAB 1: ABSEN HARI INI -->
-        <div id="tab-absen" class="tab-pane-mobile">
+        <div id="tab-absen" class="tab-pane-mobile <?= ($tabActive ?? 'absen') === 'absen' ? '' : 'd-none' ?>">
             <!-- Pilih Cabang Tugas & Info Shift -->
             <div class="card-app p-3 mb-3">
                 <div class="row g-2 align-items-center">
@@ -334,12 +371,33 @@
             <?php endif; ?>
         </div>
 
-        <!-- TAB 2: RIWAYAT ABSENSI SAYA -->
-        <div id="tab-riwayat" class="tab-pane-mobile d-none">
+        <!-- TAB 2: KALENDER & RIWAYAT ABSENSI SAYA -->
+        <div id="tab-riwayat" class="tab-pane-mobile <?= ($tabActive ?? 'absen') === 'riwayat' ? '' : 'd-none' ?>">
             <div class="card-app p-3 mb-3">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <h6 class="fw-bold mb-0"><i class="bi bi-calendar-check text-primary me-1"></i>Rekap Saya (<?= date('M Y', strtotime(sprintf('%04d-%02d-01', $tahun, $bulan))) ?>)</h6>
-                </div>
+                <form method="GET" action="<?= base_url('absensi') ?>" class="row g-2 align-items-center mb-3">
+                    <input type="hidden" name="tab" value="riwayat">
+                    <div class="col-5">
+                        <select name="bulan" class="form-select form-select-sm fw-semibold">
+                            <?php
+                                $blnMap = [1=>'Januari',2=>'Februari',3=>'Maret',4=>'April',5=>'Mei',6=>'Juni',7=>'Juli',8=>'Agustus',9=>'September',10=>'Oktober',11=>'November',12=>'Desember'];
+                                foreach ($blnMap as $num => $nm):
+                            ?>
+                                <option value="<?= $num ?>" <?= $num === (int)$bulan ? 'selected' : '' ?>><?= $nm ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <select name="tahun" class="form-select form-select-sm fw-semibold">
+                            <?php for ($t = (int)date('Y') - 1; $t <= (int)date('Y') + 1; $t++): ?>
+                                <option value="<?= $t ?>" <?= $t === (int)$tahun ? 'selected' : '' ?>><?= $t ?></option>
+                            <?php endfor; ?>
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <button type="submit" class="btn btn-primary btn-sm rounded-pill w-100 fw-semibold">Lihat</button>
+                    </div>
+                </form>
+
                 <div class="row g-2 text-center mb-3">
                     <div class="col-3">
                         <div class="p-2 rounded-3 bg-success-subtle text-success">
@@ -367,8 +425,81 @@
                     </div>
                 </div>
 
+                <!-- Kalender 1 Bulan (Tanggal 1 s/d Akhir Bulan) -->
+                <div class="mb-2 d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold mb-0 small"><i class="bi bi-calendar3 text-primary me-1"></i>Kalender <?= esc($blnMap[(int)$bulan] ?? $bulan) ?> <?= (int)$tahun ?></h6>
+                    <small class="text-muted" style="font-size: 0.68rem;">Ketuk tanggal utk detail</small>
+                </div>
+
+                <div class="cal-grid mb-1">
+                    <div class="cal-head">Sen</div>
+                    <div class="cal-head">Sel</div>
+                    <div class="cal-head">Rab</div>
+                    <div class="cal-head">Kam</div>
+                    <div class="cal-head">Jum</div>
+                    <div class="cal-head text-primary">Sab</div>
+                    <div class="cal-head text-danger">Min</div>
+                </div>
+
+                <div class="cal-grid mb-3">
+                    <?php
+                        $padCount = max(0, ((int)($firstDayIso ?? 1)) - 1);
+                        for ($p = 0; $p < $padCount; $p++):
+                    ?>
+                        <div class="cal-cell cal-pad"></div>
+                    <?php endfor; ?>
+
+                    <?php
+                        $ymPrefix = sprintf('%04d-%02d', $tahun, $bulan);
+                        for ($d = 1; $d <= (int)$daysInMonth; $d++):
+                            $dateKey = sprintf('%s-%02d', $ymPrefix, $d);
+                            $rec = $riwayatByDate[$dateKey] ?? null;
+                            $cls = '';
+                            $tagTxt = '-';
+                            $timeTxt = '';
+                            if ($rec) {
+                                if ($rec['status_kehadiran'] === 'Hadir') { $cls = 'cal-hadir'; $tagTxt = 'Hadir'; }
+                                elseif ($rec['status_kehadiran'] === 'Terlambat') { $cls = 'cal-telat'; $tagTxt = 'Telat'; }
+                                elseif (in_array($rec['status_kehadiran'], ['Izin', 'Sakit'], true)) { $cls = 'cal-izin'; $tagTxt = $rec['status_kehadiran']; }
+                                elseif ($rec['status_kehadiran'] === 'Alfa') { $cls = 'cal-alfa'; $tagTxt = 'Alfa'; }
+                                $timeTxt = !empty($rec['jam_masuk']) ? date('H:i', strtotime($rec['jam_masuk'])) : '';
+                            }
+                            if ($dateKey === $today) {
+                                $cls .= ' cal-today';
+                            }
+                            $detailPayload = $rec ? [
+                                'tanggal'   => date('d/m/Y', strtotime($dateKey)),
+                                'status'    => $rec['status_kehadiran'],
+                                'cabang'    => $rec['nama_cabang'] ?? 'Toko',
+                                'jam_masuk' => !empty($rec['jam_masuk']) ? date('H:i:s', strtotime($rec['jam_masuk'])) : '-',
+                                'jam_pulang'=> !empty($rec['jam_pulang']) ? date('H:i:s', strtotime($rec['jam_pulang'])) : '-',
+                                'telat'     => (int)$rec['menit_terlambat'],
+                                'lembur'    => (int)$rec['menit_lembur'],
+                                'durasi'    => (int)$rec['durasi_kerja_menit'],
+                                'catatan'   => $rec['catatan'] ?? '',
+                            ] : [
+                                'tanggal'   => date('d/m/Y', strtotime($dateKey)),
+                                'status'    => 'Belum ada catatan absensi',
+                            ];
+                    ?>
+                        <div class="cal-cell <?= trim($cls) ?>" onclick='showDetailKalenderMobile(<?= json_encode($detailPayload) ?>)'>
+                            <span class="cal-num"><?= $d ?></span>
+                            <span class="cal-time"><?= esc($timeTxt) ?></span>
+                            <span class="cal-tag"><?= esc($tagTxt) ?></span>
+                        </div>
+                    <?php endfor; ?>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 justify-content-center small mb-3" style="font-size: 0.68rem;">
+                    <span><span class="badge" style="background:#dcfce7;color:#166534;border:1px solid #86efac;">Hadir</span></span>
+                    <span><span class="badge" style="background:#fef9c3;color:#854d0e;border:1px solid #fde047;">Telat</span></span>
+                    <span><span class="badge" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;">Izin/Sakit</span></span>
+                    <span><span class="badge" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;">Alfa</span></span>
+                </div>
+
+                <h6 class="fw-bold small border-top pt-3 mb-2"><i class="bi bi-list-ul text-primary me-1"></i>Daftar Detail Harian</h6>
                 <?php if (empty($riwayatBulanIni)): ?>
-                    <div class="text-center text-muted py-4 small">Belum ada data absensi di bulan ini.</div>
+                    <div class="text-center text-muted py-3 small">Belum ada catatan absensi di bulan ini.</div>
                 <?php else: ?>
                     <div class="list-group list-group-flush">
                         <?php foreach ($riwayatBulanIni as $rw): ?>
@@ -403,7 +534,7 @@
         </div>
 
         <!-- TAB 3: SLIP GAJI & KASBON SAYA -->
-        <div id="tab-gaji" class="tab-pane-mobile d-none">
+        <div id="tab-gaji" class="tab-pane-mobile <?= ($tabActive ?? 'absen') === 'gaji' ? '' : 'd-none' ?>">
             <div class="card-app p-3 mb-3">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
@@ -484,15 +615,15 @@
 <!-- Bottom Mobile Navigation -->
 <nav class="bottom-nav">
     <div class="bottom-nav-inner">
-        <button type="button" class="bnav-btn active" onclick="switchMobileTab('absen', this)">
+        <button type="button" class="bnav-btn <?= ($tabActive ?? 'absen') === 'absen' ? 'active' : '' ?>" onclick="switchMobileTab('absen', this)">
             <i class="bi bi-camera-fill"></i>
             <span>Absen</span>
         </button>
-        <button type="button" class="bnav-btn" onclick="switchMobileTab('riwayat', this)">
-            <i class="bi bi-clock-history"></i>
-            <span>Riwayat</span>
+        <button type="button" class="bnav-btn <?= ($tabActive ?? 'absen') === 'riwayat' ? 'active' : '' ?>" onclick="switchMobileTab('riwayat', this)">
+            <i class="bi bi-calendar3"></i>
+            <span>Kalender</span>
         </button>
-        <button type="button" class="bnav-btn" onclick="switchMobileTab('gaji', this)">
+        <button type="button" class="bnav-btn <?= ($tabActive ?? 'absen') === 'gaji' ? 'active' : '' ?>" onclick="switchMobileTab('gaji', this)">
             <i class="bi bi-cash-stack"></i>
             <span>Gaji Saya</span>
         </button>
@@ -530,6 +661,30 @@ function switchMobileTab(tab, btn) {
     $(`#tab-${tab}`).removeClass('d-none');
     $('.bnav-btn').removeClass('active');
     $(btn).addClass('active');
+}
+
+function showDetailKalenderMobile(d) {
+    if (!d.jam_masuk && !d.cabang) {
+        Swal.fire({ title: d.tanggal, text: 'Tidak ada catatan absensi pada tanggal ini.', icon: 'info' });
+        return;
+    }
+    const durasiTxt = d.durasi > 0 ? `${Math.floor(d.durasi / 60)}j ${d.durasi % 60}m` : '-';
+    Swal.fire({
+        title: `Absensi ${d.tanggal}`,
+        html: `
+            <div class="text-start small">
+                <div class="mb-1"><strong>Status:</strong> ${d.status}</div>
+                <div class="mb-1"><strong>Cabang:</strong> ${d.cabang}</div>
+                <div class="mb-1"><strong>Jam Masuk:</strong> <span class="text-success fw-bold">${d.jam_masuk}</span></div>
+                <div class="mb-1"><strong>Jam Pulang:</strong> <span class="text-primary fw-bold">${d.jam_pulang}</span></div>
+                <div class="mb-1"><strong>Durasi Kerja:</strong> ${durasiTxt}</div>
+                ${d.telat > 0 ? `<div class="mb-1 text-danger"><strong>Terlambat:</strong> ${d.telat} menit</div>` : ''}
+                ${d.lembur > 0 ? `<div class="mb-1 text-primary"><strong>Lembur:</strong> ${d.lembur} menit</div>` : ''}
+                ${d.catatan ? `<div class="mt-2 p-2 bg-light rounded border"><strong>Catatan:</strong> ${d.catatan}</div>` : ''}
+            </div>
+        `,
+        confirmButtonText: 'Tutup'
+    });
 }
 
 function getActiveBranchSetting() {

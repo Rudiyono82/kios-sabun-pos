@@ -253,6 +253,7 @@
                             <th class="text-center text-danger">Alfa</th>
                             <th class="text-center">Total Masuk</th>
                             <th class="text-center">Lembur (Jam)</th>
+                            <th class="text-center">Kalender</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -271,6 +272,11 @@
                                 <td class="text-center fw-bold text-danger"><?= (int)$rk['hari_alfa'] ?></td>
                                 <td class="text-center fw-bold"><?= $totalMasuk ?> hari</td>
                                 <td class="text-center"><?= number_format((float)$rk['total_jam_lembur'], 1) ?> jam</td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-xs btn-outline-primary rounded-pill px-2 fw-semibold" onclick="bukaKalenderKaryawan(<?= (int)$kr['user_id'] ?>, <?= (int)$bulan ?>, <?= (int)$tahun ?>)">
+                                        <i class="bi bi-calendar3 me-1"></i>Kalender
+                                    </button>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -479,6 +485,30 @@
     </div>
 </div>
 
+<!-- Modal Kalender Absensi 1 Bulan (Admin View) -->
+<div class="modal fade" id="modalKalenderAdmin" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-primary text-white">
+                <h6 class="modal-title fw-bold mb-0"><i class="bi bi-calendar3 me-2"></i>Kalender Absensi: <span id="adm-cal-title"></span></h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+                    <div id="adm-cal-summary" class="d-flex flex-wrap gap-2 small"></div>
+                    <div class="d-flex gap-1 small" style="font-size:0.72rem;">
+                        <span class="badge" style="background:#dcfce7;color:#166534;border:1px solid #86efac;">Hadir</span>
+                        <span class="badge" style="background:#fef9c3;color:#854d0e;border:1px solid #fde047;">Telat</span>
+                        <span class="badge" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;">Izin/Sakit</span>
+                        <span class="badge" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;">Alfa</span>
+                    </div>
+                </div>
+                <div id="adm-cal-grid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -561,5 +591,83 @@ function copyLinkAbsensi() {
     navigator.clipboard.writeText(inp.value);
     Swal.fire({ icon: 'success', title: 'Link Disalin', text: inp.value, timer: 1400, showConfirmButton: false });
 }
+
+function bukaKalenderKaryawan(userId, bulan, tahun) {
+    $('#adm-cal-title').text('Memuat...');
+    $('#adm-cal-grid').html('<div class="col-12 text-center py-4 text-muted">Memuat kalender...</div>');
+    $('#modalKalenderAdmin').modal('show');
+
+    $.getJSON('<?= base_url('absensi/kalender-data') ?>', { user_id: userId, bulan: bulan, tahun: tahun }, function(res) {
+        if (!res || res.status !== 'success') return;
+        const u = res.user || {};
+        const namaBln = ['','Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+        $('#adm-cal-title').text(`${u.nama_user || ''} (${u.kode_user || ''}) - ${namaBln[res.bulan] || res.bulan} ${res.tahun}`);
+
+        const sm = res.summary || {};
+        $('#adm-cal-summary').html(`
+            <span class="badge bg-success-subtle text-success border">Hadir: ${sm.Hadir || 0}</span>
+            <span class="badge bg-warning-subtle text-dark border">Telat: ${sm.Terlambat || 0}</span>
+            <span class="badge bg-info-subtle text-info border">Izin/Sakit: ${sm.IzinSakit || 0}</span>
+            <span class="badge bg-danger-subtle text-danger border">Alfa: ${sm.Alfa || 0}</span>
+        `);
+
+        let html = '';
+        ['Sen','Sel','Rab','Kam','Jum','Sab','Min'].forEach(h => {
+            html += `<div class="text-center small fw-bold text-muted py-1">${h}</div>`;
+        });
+        const pad = Math.max(0, (res.first_day_iso || 1) - 1);
+        for (let p = 0; p < pad; p++) {
+            html += `<div></div>`;
+        }
+        const ym = `${res.tahun}-${String(res.bulan).padStart(2, '0')}`;
+        for (let d = 1; d <= res.days_in_month; d++) {
+            const key = `${ym}-${String(d).padStart(2, '0')}`;
+            const rec = (res.days && res.days[key]) ? res.days[key] : null;
+            let style = 'background:#f8fafc;border:1px solid #e2e8f0;color:#64748b;';
+            let badge = '-';
+            let jam = '';
+            if (rec) {
+                badge = rec.status;
+                jam = rec.jam_masuk ? `${rec.jam_masuk}${rec.jam_pulang ? '-' + rec.jam_pulang : ''}` : '';
+                if (rec.status === 'Hadir') style = 'background:#dcfce7;border:1px solid #86efac;color:#166534;';
+                else if (rec.status === 'Terlambat') style = 'background:#fef9c3;border:1px solid #fde047;color:#854d0e;';
+                else if (rec.status === 'Izin' || rec.status === 'Sakit') style = 'background:#e0f2fe;border:1px solid #7dd3fc;color:#075985;';
+                else if (rec.status === 'Alfa') style = 'background:#fee2e2;border:1px solid #fca5a5;color:#991b1b;';
+            }
+            html += `
+                <div class="rounded-3 p-1 text-center" style="${style} min-height:62px;">
+                    <div class="fw-bold small">${d}</div>
+                    <div style="font-size:0.65rem;font-weight:700;">${badge}</div>
+                    <div style="font-size:0.60rem;">${jam}</div>
+                </div>
+            `;
+        }
+        $('#adm-cal-grid').html(html);
+    });
+}
 </script>
+<!-- Modal Kalender Absensi 1 Bulan (Admin View) -->
+<div class="modal fade" id="modalKalenderAdmin" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-primary text-white">
+                <h6 class="modal-title fw-bold mb-0"><i class="bi bi-calendar3 me-2"></i>Kalender Absensi: <span id="adm-cal-title"></span></h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-3">
+                    <div id="adm-cal-summary" class="d-flex flex-wrap gap-2 small"></div>
+                    <div class="d-flex gap-1 small" style="font-size:0.72rem;">
+                        <span class="badge" style="background:#dcfce7;color:#166534;border:1px solid #86efac;">Hadir</span>
+                        <span class="badge" style="background:#fef9c3;color:#854d0e;border:1px solid #fde047;">Telat</span>
+                        <span class="badge" style="background:#e0f2fe;color:#075985;border:1px solid #7dd3fc;">Izin/Sakit</span>
+                        <span class="badge" style="background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;">Alfa</span>
+                    </div>
+                </div>
+                <div id="adm-cal-grid" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <?= $this->endSection() ?>

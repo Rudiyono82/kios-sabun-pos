@@ -30,7 +30,14 @@ class Absensi extends BaseController
         $today = date('Y-m-d');
         $bulan = (int) ($this->request->getGet('bulan') ?: date('m'));
         $tahun = (int) ($this->request->getGet('tahun') ?: date('Y'));
+        if ($bulan < 1 || $bulan > 12) $bulan = (int) date('m');
         $ym = sprintf('%04d-%02d', $tahun, $bulan);
+        $tabActive = (string) ($this->request->getGet('tab') ?: 'absen');
+        if (!in_array($tabActive, ['absen', 'riwayat', 'gaji'], true)) {
+            $tabActive = 'absen';
+        }
+        $daysInMonth = (int) date('t', strtotime($ym . '-01'));
+        $firstDayIso = (int) date('N', strtotime($ym . '-01')); // 1 (Senin) .. 7 (Minggu)
 
         // Ambil pengaturan absensi per cabang yang aktif
         $cabangList = $db->table('cabang')->where('status', 'Aktif')->orderBy('is_pusat', 'DESC')->orderBy('id', 'ASC')->get()->getResultArray();
@@ -58,9 +65,11 @@ class Absensi extends BaseController
             ->orderBy('a.tanggal', 'DESC')
             ->get()->getResultArray();
 
-        // Hitung ringkasan kehadiran bulan ini milik user sendiri
+        // Hitung ringkasan kehadiran bulan ini milik user sendiri & petakan per tanggal
         $summary = ['Hadir' => 0, 'Terlambat' => 0, 'IzinSakit' => 0, 'Alfa' => 0];
+        $riwayatByDate = [];
         foreach ($riwayatBulanIni as $r) {
+            $riwayatByDate[$r['tanggal']] = $r;
             if ($r['status_kehadiran'] === 'Hadir') $summary['Hadir']++;
             elseif ($r['status_kehadiran'] === 'Terlambat') $summary['Terlambat']++;
             elseif (in_array($r['status_kehadiran'], ['Izin', 'Sakit'], true)) $summary['IzinSakit']++;
@@ -87,6 +96,10 @@ class Absensi extends BaseController
             'today'            => $today,
             'bulan'            => $bulan,
             'tahun'            => $tahun,
+            'tabActive'        => $tabActive,
+            'daysInMonth'      => $daysInMonth,
+            'firstDayIso'      => $firstDayIso,
+            'riwayatByDate'    => $riwayatByDate,
             'user_id'          => $userId,
             'kode_user'        => $kodeUser,
             'nama_user'        => $session->get('nama_user'),
@@ -102,6 +115,71 @@ class Absensi extends BaseController
             'summary'          => $summary,
             'kasbonAktif'      => $kasbonAktif,
             'slipGajiSaya'     => $slipGajiSaya,
+        ]);
+    }
+
+    /**
+     * Endpoint JSON Data Kalender Absensi 1 Bulan (untuk Modal Admin maupun AJAX)
+     * Privasi: Kasir hanya dapat melihat datanya sendiri; Admin dapat melihat karyawan mana saja.
+     */
+    public function kalenderData()
+    {
+        $session = session();
+        if (!$session->get('is_logged_in')) {
+            return $this->response->setStatusCode(401)->setJSON(['status' => 'error', 'message' => 'Sesi login habis.']);
+        }
+
+        $hrdModel = new HrdModel();
+        $hrdModel->ensureSchema();
+        $db = \Config\Database::connect();
+
+        $isAdmin = ($session->get('role') === 'admin');
+        $targetUserId = $isAdmin
+            ? (int) ($this->request->getGet('user_id') ?: $session->get('user_id'))
+            : (int) $session->get('user_id');
+
+        $bulan = (int) ($this->request->getGet('bulan') ?: date('m'));
+        $tahun = (int) ($this->request->getGet('tahun') ?: date('Y'));
+        if ($bulan < 1 || $bulan > 12) $bulan = (int) date('m');
+        $ym = sprintf('%04d-%02d', $tahun, $bulan);
+
+        $user = $db->table('users')->select('id, kode_user, nama_user')->where('id', $targetUserId)->get()->getRowArray();
+        $rows = $db->table('hrd_absensi a')
+            ->select('a.id, a.tanggal, a.jam_masuk, a.jam_pulang, a.status_kehadiran, a.menit_terlambat, a.menit_lembur, a.durasi_kerja_menit, a.catatan, c.nama_cabang')
+            ->join('cabang c', 'c.id = a.id_cabang', 'left')
+            ->where('a.user_id', $targetUserId)
+            ->where("SUBSTR(a.tanggal, 1, 7) =", $ym)
+            ->orderBy('a.tanggal', 'ASC')
+            ->get()->getResultArray();
+
+        $summary = ['Hadir' => 0, 'Terlambat' => 0, 'IzinSakit' => 0, 'Alfa' => 0];
+        $daysMap = [];
+        foreach ($rows as $r) {
+            $daysMap[$r['tanggal']] = [
+                'status'     => $r['status_kehadiran'],
+                'jam_masuk'  => !empty($r['jam_masuk']) ? date('H:i', strtotime($r['jam_masuk'])) : null,
+                'jam_pulang' => !empty($r['jam_pulang']) ? date('H:i', strtotime($r['jam_pulang'])) : null,
+                'telat_mnt'  => (int) $r['menit_terlambat'],
+                'lembur_mnt' => (int) $r['menit_lembur'],
+                'durasi_mnt' => (int) $r['durasi_kerja_menit'],
+                'cabang'     => $r['nama_cabang'] ?? 'Toko',
+                'catatan'    => $r['catatan'] ?? '',
+            ];
+            if ($r['status_kehadiran'] === 'Hadir') $summary['Hadir']++;
+            elseif ($r['status_kehadiran'] === 'Terlambat') $summary['Terlambat']++;
+            elseif (in_array($r['status_kehadiran'], ['Izin', 'Sakit'], true)) $summary['IzinSakit']++;
+            elseif ($r['status_kehadiran'] === 'Alfa') $summary['Alfa']++;
+        }
+
+        return $this->response->setJSON([
+            'status'         => 'success',
+            'user'           => $user,
+            'bulan'          => $bulan,
+            'tahun'          => $tahun,
+            'days_in_month'  => (int) date('t', strtotime($ym . '-01')),
+            'first_day_iso'  => (int) date('N', strtotime($ym . '-01')),
+            'summary'        => $summary,
+            'days'           => $daysMap,
         ]);
     }
 
