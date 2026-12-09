@@ -108,9 +108,10 @@ class LaporanOwner extends BaseController
 
     /**
      * Hitung / ambil basis Modal Akhir Bulan Kemarin untuk tanggal 1 bulan terpilih.
-     * Prioritas: input manual owner untuk periode ini -> auto carry-over M. Akhir bulan kemarin (maks 6 bulan ke belakang).
+     * Menggunakan anchor tetap (entri manual terakhir <= bulan lalu, atau awal tahun 2026)
+     * agar M. Akhir bulan N selalu sama persis dengan Basis M. Awal Tgl 1 bulan N+1.
      */
-    private function resolveModalAkhirBulanKemarin($db, int $bulan, int $tahun, $filterCabang, int $depth = 0): array
+    private function resolveModalAkhirBulanKemarin($db, int $bulan, int $tahun, $filterCabang): array
     {
         $this->ensureOwnerSchema($db);
         $ym = sprintf('%04d-%02d', $tahun, $bulan);
@@ -122,53 +123,73 @@ class LaporanOwner extends BaseController
             ->get()
             ->getRowArray();
 
-        $autoCarryOver = 0.0;
-        $hasAutoPrev = false;
+        $prevTs = strtotime("{$ym}-01 -1 month");
+        $prevYm = date('Y-m', $prevTs);
+        $prevMonthEndDate = date('Y-m-t', $prevTs);
 
-        // Hitung auto carry-over dari M. Akhir bulan sebelumnya (hanya untuk depth < 6 agar cepat)
-        if ($depth < 6) {
-            $prevTs = strtotime("{$ym}-01 -1 month");
-            $prevBulan = (int) date('m', $prevTs);
-            $prevTahun = (int) date('Y', $prevTs);
-            $prevData = $this->getRekapDataHarian($db, $prevBulan, $prevTahun, $filterCabang, $depth + 1);
-            $autoCarryOver = (float) ($prevData['summary']['ending_modal_akhir'] ?? 0);
-            $hasAutoPrev = (
-                ($prevData['summary']['grand_omzet'] ?? 0) > 0
-                || ($prevData['summary']['grand_pembelian'] ?? 0) > 0
-                || ($prevData['summary']['modal_awal_bulan'] ?? 0) != 0
-            );
+        // Cari anchor manual paling akhir pada periode <= bulan sebelumnya
+        $anchorRow = $db->table('owner_modal_awal')
+            ->where('id_cabang', $cabangKey)
+            ->where('periode_ym <=', $prevYm)
+            ->orderBy('periode_ym', 'DESC')
+            ->limit(1)
+            ->get()
+            ->getRowArray();
+
+        if ($anchorRow) {
+            $anchorVal = (float) $anchorRow['modal_awal_bulan'];
+            $rangeStartDate = $anchorRow['periode_ym'] . '-01';
+        } else {
+            $anchorVal = 0.0;
+            $originYear = ($tahun >= 2026) ? 2026 : (int) $tahun;
+            $rangeStartDate = sprintf('%04d-01-01', $originYear);
+        }
+
+        $autoCarryOver = $anchorVal;
+        $hasAutoPrev = ($anchorRow !== null);
+
+        if ($rangeStartDate <= $prevMonthEndDate) {
+            $prevMaps = $this->buildLedgerMapsForRange($db, $rangeStartDate, $prevMonthEndDate, $filterCabang);
+            $sumHpp = 0.0;
+            foreach ($prevMaps['mapPenjualan'] as $pj) {
+                $sumHpp += (float) $pj['hpp_modal'];
+            }
+            $sumBeli = 0.0;
+            foreach ($prevMaps['mapPembelian'] as $pb) {
+                $sumBeli += (float) $pb['total'];
+            }
+            $autoCarryOver = $anchorVal + $sumHpp - $sumBeli;
+            if ($sumHpp > 0 || $sumBeli > 0) {
+                $hasAutoPrev = true;
+            }
         }
 
         if ($manualRow) {
             return [
-                'nilai'        => (float) $manualRow['modal_awal_bulan'],
-                'source'       => 'manual',
-                'auto_nilai'   => $autoCarryOver,
-                'has_auto_prev'=> $hasAutoPrev,
-                'catatan'      => (string) ($manualRow['catatan'] ?? ''),
+                'nilai'         => (float) $manualRow['modal_awal_bulan'],
+                'source'        => 'manual',
+                'auto_nilai'    => $autoCarryOver,
+                'has_auto_prev' => $hasAutoPrev,
+                'catatan'       => (string) ($manualRow['catatan'] ?? ''),
             ];
         }
 
         return [
-            'nilai'        => $autoCarryOver,
-            'source'       => $hasAutoPrev ? 'auto' : 'default',
-            'auto_nilai'   => $autoCarryOver,
-            'has_auto_prev'=> $hasAutoPrev,
-            'catatan'      => '',
+            'nilai'         => $autoCarryOver,
+            'source'        => $hasAutoPrev ? 'auto' : 'default',
+            'auto_nilai'    => $autoCarryOver,
+            'has_auto_prev' => $hasAutoPrev,
+            'catatan'       => '',
         ];
     }
 
     /**
-     * Hitung Rekapitulasi Data Harian Sesuai Format Buku Catatan Fisik Owner
+     * Kumpulkan map penjualan, pengeluaran, kas awal (Saldo Laci), dan pembelian supplier
+     * untuk rentang tanggal tertentu secara konsisten dan bebas duplikasi.
      */
-    private function getRekapDataHarian($db, $bulan, $tahun, $filterCabang, int $depth = 0)
+    private function buildLedgerMapsForRange($db, string $startDate, string $endDate, $filterCabang): array
     {
-        (new \App\Models\PembelianModel())->ensurePaymentSchema();
-        $this->ensureOwnerSchema($db);
-        $bulanPad = sprintf('%02d', (int)$bulan);
-        $startDate = "{$tahun}-{$bulanPad}-01";
-        $daysInMonth = (int)date('t', strtotime("{$tahun}-{$bulanPad}-01"));
-        $endDate = "{$tahun}-{$bulanPad}-{$daysInMonth}";
+        $endNextDate = date('Y-m-d', strtotime($endDate . ' +1 day'));
 
         // Filter Cabang SQL snippet
         $cabangSqlPenjualan = "";
@@ -192,7 +213,7 @@ class LaporanOwner extends BaseController
                 COALESCE(SUM(CASE WHEN UPPER(p.metode_bayar) NOT LIKE '%QRIS%' AND UPPER(p.metode_bayar) NOT LIKE '%TRF%' AND UPPER(p.metode_bayar) NOT LIKE '%TRANSFER%' THEN p.grand_total ELSE 0 END), 0) as cash,
                 COALESCE(SUM(p.total_profit), 0) as gross_profit
             FROM penjualan p
-            WHERE DATE(p.tanggal) >= '{$startDate}' AND DATE(p.tanggal) <= '{$endDate}' {$cabangSqlPenjualan}
+            WHERE p.tanggal >= '{$startDate}' AND p.tanggal < '{$endNextDate}' {$cabangSqlPenjualan}
             GROUP BY DATE(p.tanggal)
             ORDER BY DATE(p.tanggal) ASC
         ")->getResultArray();
@@ -242,7 +263,7 @@ class LaporanOwner extends BaseController
                 k.keterangan,
                 k.total
             FROM data_keuangan k
-            WHERE DATE(k.tanggal) >= '{$startDate}' AND DATE(k.tanggal) <= '{$endDate}' {$cabangSqlKeuangan}
+            WHERE k.tanggal >= '{$startDate}' AND k.tanggal < '{$endNextDate}' {$cabangSqlKeuangan}
             ORDER BY k.id ASC
         ")->getResultArray();
 
@@ -379,8 +400,8 @@ class LaporanOwner extends BaseController
                 pb.total_biaya
             FROM pembelian pb
             WHERE (
-                (DATE(pb.tanggal) >= '{$startDate}' AND DATE(pb.tanggal) <= '{$endDate}')
-                OR (pb.tanggal_bayar IS NOT NULL AND DATE(pb.tanggal_bayar) >= '{$startDate}' AND DATE(pb.tanggal_bayar) <= '{$endDate}')
+                (pb.tanggal >= '{$startDate}' AND pb.tanggal < '{$endNextDate}')
+                OR (pb.tanggal_bayar IS NOT NULL AND pb.tanggal_bayar >= '{$startDate}' AND pb.tanggal_bayar < '{$endNextDate}')
             ) {$cabangSqlPembelian}
             ORDER BY pb.id ASC
         ")->getResultArray();
@@ -426,7 +447,6 @@ class LaporanOwner extends BaseController
                     $mapPembelian[$tglNota]['total'] += $tot;
                 }
             } elseif ($tglBayar !== $tglNota) {
-                // Barang datang di Tgl 1 ($tglNota), dibayar di Tgl 2 ($tglBayar)
                 if ($tglNota >= $startDate && $tglNota <= $endDate) {
                     if (!isset($mapPembelian[$tglNota])) $mapPembelian[$tglNota] = ['items' => [], 'info_items' => [], 'total' => 0];
                     $mapPembelian[$tglNota]['info_items'][] = [
@@ -448,7 +468,6 @@ class LaporanOwner extends BaseController
                     $mapPembelian[$tglBayar]['total'] += $tot;
                 }
             } else {
-                // Lunas di hari yang sama
                 if ($tglNota >= $startDate && $tglNota <= $endDate) {
                     if (!isset($mapPembelian[$tglNota])) $mapPembelian[$tglNota] = ['items' => [], 'info_items' => [], 'total' => 0];
                     $waktuEff = $hasTglBayar ? $pb['tanggal_bayar'] : $pb['waktu_full'];
@@ -495,11 +514,37 @@ class LaporanOwner extends BaseController
             }
         }
 
+        return [
+            'mapPenjualan'   => $mapPenjualan,
+            'mapPengeluaran' => $mapPengeluaran,
+            'mapKasAwal'     => $mapKasAwal,
+            'mapPembelian'   => $mapPembelian,
+        ];
+    }
+
+    /**
+     * Hitung Rekapitulasi Data Harian Sesuai Format Buku Catatan Fisik Owner
+     */
+    private function getRekapDataHarian($db, $bulan, $tahun, $filterCabang)
+    {
+        (new \App\Models\PembelianModel())->ensurePaymentSchema();
+        $this->ensureOwnerSchema($db);
+        $bulanPad = sprintf('%02d', (int)$bulan);
+        $startDate = "{$tahun}-{$bulanPad}-01";
+        $daysInMonth = (int)date('t', strtotime("{$tahun}-{$bulanPad}-01"));
+        $endDate = "{$tahun}-{$bulanPad}-{$daysInMonth}";
+
+        $maps = $this->buildLedgerMapsForRange($db, $startDate, $endDate, $filterCabang);
+        $mapPenjualan = $maps['mapPenjualan'];
+        $mapPengeluaran = $maps['mapPengeluaran'];
+        $mapKasAwal = $maps['mapKasAwal'];
+        $mapPembelian = $maps['mapPembelian'];
+
         // 4. Bangun Rekap Baris per Tanggal (1..$daysInMonth) dengan Rolling Balance
         $rows = [];
         $hariIndonesia = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
-        $modalBasisInfo = $this->resolveModalAkhirBulanKemarin($db, (int)$bulan, (int)$tahun, $filterCabang, $depth);
+        $modalBasisInfo = $this->resolveModalAkhirBulanKemarin($db, (int)$bulan, (int)$tahun, $filterCabang);
         $modalAkhirBulanKemarin = (float)$modalBasisInfo['nilai'];
 
         $runningProfitAwal = 0;
