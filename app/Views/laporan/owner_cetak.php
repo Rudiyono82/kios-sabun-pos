@@ -172,24 +172,29 @@
     </table>
 
     <!-- 2. TABEL BUKU REKAP OMZET, METODE BAYAR & KULAKAN (FORMAT FEBRUARI) -->
-    <h2 style="font-size: 12px; font-weight: 700; margin-bottom: 6px; color: #0f172a; page-break-before: auto;">
-        2. REKAPITULASI OMZET, KAS &amp; BELANJA KULAKAN SUPPLIER (FORMAT BUKU OMZET)
+    <h2 style="font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #0f172a; page-break-before: auto;">
+        2. REKAPITULASI OMZET, SALDO LACI, MODAL &amp; BELANJA KULAKAN SUPPLIER (FORMAT BUKU OMZET)
     </h2>
+    <p style="font-size: 10px; color: #475569; margin-bottom: 6px;">
+        Basis Modal Akhir Bulan Kemarin (untuk M. Awal Tgl 1): <strong>Rp <?= number_format((float)($rekap['summary']['modal_awal_bulan'] ?? 0), 0, ',', '.') ?></strong>
+        | M. Akhir Periode Ini: <strong>Rp <?= number_format((float)($rekap['summary']['ending_modal_akhir'] ?? 0), 0, ',', '.') ?></strong>
+    </p>
     <table class="table-print mb-4">
         <thead>
             <tr>
                 <th style="width: 30px;">Tgl</th>
                 <th style="width: 55px;">Hari</th>
-                <th style="width: 90px;" class="text-end">OMZET</th>
-                <th style="width: 80px;" class="text-end">QRIS</th>
-                <th style="width: 80px;" class="text-end">TF Bank</th>
-                <th style="width: 80px;" class="text-end">Cash</th>
-                <th style="width: 80px;" class="text-end">M. Awal</th>
-                <th style="width: 80px;" class="text-end">Saldo Laci</th>
-                <th style="width: 85px;" class="text-end">Modal (HPP)</th>
-                <th style="width: 95px;" class="text-end">Total Modal</th>
+                <th style="width: 85px;" class="text-end">OMZET</th>
+                <th style="width: 75px;" class="text-end">QRIS</th>
+                <th style="width: 75px;" class="text-end">TF Bank</th>
+                <th style="width: 75px;" class="text-end">Cash</th>
+                <th style="width: 85px;" class="text-end">M. Awal</th>
+                <th style="width: 75px;" class="text-end">Saldo Laci</th>
+                <th style="width: 80px;" class="text-end">Modal (HPP)</th>
+                <th style="width: 90px;" class="text-end">Total Modal</th>
                 <th class="text-start">Belanja Kulakan Supplier</th>
-                <th style="width: 85px;" class="text-end">Total Beli</th>
+                <th style="width: 80px;" class="text-end">Total Beli</th>
+                <th style="width: 90px;" class="text-end">M. Akhir</th>
             </tr>
         </thead>
         <tbody>
@@ -201,8 +206,8 @@
                     <td class="text-end"><?= $r['qris'] > 0 ? number_format($r['qris'], 0, ',', '.') : '-' ?></td>
                     <td class="text-end"><?= $r['transfer'] > 0 ? number_format($r['transfer'], 0, ',', '.') : '-' ?></td>
                     <td class="text-end"><?= $r['cash'] > 0 ? number_format($r['cash'], 0, ',', '.') : '-' ?></td>
-                    <td class="text-end"><?= $r['kas_awal'] > 0 ? number_format($r['kas_awal'], 0, ',', '.') : '-' ?></td>
-                    <td class="text-end"><?= $r['has_data'] ? number_format($r['saldo_laci'], 0, ',', '.') : '-' ?></td>
+                    <td class="text-end"><?= $r['has_data'] ? number_format($r['modal_awal'], 0, ',', '.') : '-' ?></td>
+                    <td class="text-end"><?= $r['saldo_laci'] > 0 ? number_format($r['saldo_laci'], 0, ',', '.') : ($r['has_data'] ? '0' : '-') ?></td>
                     <td class="text-end"><?= $r['hpp_modal'] > 0 ? number_format($r['hpp_modal'], 0, ',', '.') : '-' ?></td>
                     <td class="text-end"><?= $r['has_data'] ? number_format($r['total_modal_berjalan'], 0, ',', '.') : '-' ?></td>
                     <td class="text-start">
@@ -218,6 +223,7 @@
                         <?php endif; ?>
                     </td>
                     <td class="text-end fw-bold text-danger"><?= $r['total_pembelian'] > 0 ? number_format($r['total_pembelian'], 0, ',', '.') : '-' ?></td>
+                    <td class="text-end fw-bold"><?= $r['has_data'] ? number_format($r['modal_akhir'], 0, ',', '.') : '-' ?></td>
                 </tr>
             <?php endforeach; ?>
         </tbody>
@@ -228,12 +234,13 @@
                 <td class="text-end">Rp <?= number_format($rekap['summary']['grand_qris'], 0, ',', '.') ?></td>
                 <td class="text-end">Rp <?= number_format($rekap['summary']['grand_tf'], 0, ',', '.') ?></td>
                 <td class="text-end">Rp <?= number_format($rekap['summary']['grand_cash'], 0, ',', '.') ?></td>
-                <td class="text-end">-</td>
+                <td class="text-end">Basis: Rp <?= number_format((float)($rekap['summary']['modal_awal_bulan'] ?? 0), 0, ',', '.') ?></td>
                 <td class="text-end">-</td>
                 <td class="text-end">Rp <?= number_format($rekap['summary']['grand_hpp'], 0, ',', '.') ?></td>
                 <td class="text-end">-</td>
                 <td class="text-center">Total Kulakan:</td>
                 <td class="text-end text-danger">Rp <?= number_format($rekap['summary']['grand_pembelian'], 0, ',', '.') ?></td>
+                <td class="text-end">Rp <?= number_format((float)($rekap['summary']['ending_modal_akhir'] ?? 0), 0, ',', '.') ?></td>
             </tr>
         </tfoot>
     </table>

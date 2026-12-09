@@ -386,13 +386,54 @@
                 <div class="tab-pane fade <?= $tabActive === 'omzet' ? 'show active' : '' ?>" id="tab-omzet" role="tabpanel">
                     <div class="p-3 bg-light border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
                         <div>
-                            <span class="fw-bold text-slate-800"><i class="bi bi-book me-1 text-primary"></i> Buku Rekapitulasi Omzet &amp; Belanja Supplier: Periode <?= $namaBulan[$bulan] ?> <?= $tahun ?></span>
-                            <span class="text-muted text-xs ms-2">(Rincian Metode Pembayaran, Modal HPP Terjual &amp; Belanja Kulakan Supplier)</span>
+                            <span class="fw-bold text-slate-800"><i class="bi bi-book me-1 text-primary"></i> Buku Rekapitulasi Omzet, Saldo Laci &amp; Modal: Periode <?= $namaBulan[$bulan] ?> <?= $tahun ?></span>
+                            <span class="text-muted text-xs ms-2">(M. Awal = M. Akhir kemarin - Saldo Laci hari ini &bull; Total Modal = M. Awal + Saldo Laci + Modal HPP &bull; M. Akhir = Total Modal - Total Beli)</span>
                         </div>
-                        <div class="text-xs">
-                            <span class="badge bg-primary-subtle text-primary me-2">Total Omzet: Rp <?= number_format($rekap['summary']['grand_omzet'], 0, ',', '.') ?></span>
-                            <span class="badge bg-warning-subtle text-warning">Total Restock Supplier: Rp <?= number_format($rekap['summary']['grand_pembelian'], 0, ',', '.') ?></span>
+                        <div class="text-xs d-flex flex-wrap gap-2">
+                            <span class="badge bg-primary-subtle text-primary">Total Omzet: Rp <?= number_format($rekap['summary']['grand_omzet'], 0, ',', '.') ?></span>
+                            <span class="badge bg-warning-subtle text-warning text-dark">Total Restock: Rp <?= number_format($rekap['summary']['grand_pembelian'], 0, ',', '.') ?></span>
+                            <span class="badge bg-success-subtle text-success">M. Akhir Bulan Ini: Rp <?= number_format($rekap['summary']['ending_modal_akhir'] ?? 0, 0, ',', '.') ?></span>
                         </div>
+                    </div>
+
+                    <!-- Panel Basis Modal Akhir Bulan Kemarin (Carry-Over + Input Manual Owner) -->
+                    <?php
+                        $modalBasisVal = (float) ($rekap['summary']['modal_awal_bulan'] ?? 0);
+                        $modalBasisSource = $rekap['summary']['modal_awal_source'] ?? 'default';
+                        $modalAutoVal = (float) ($rekap['summary']['modal_awal_auto'] ?? 0);
+                    ?>
+                    <div class="px-3 py-2.5 bg-white border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2 small">
+                            <span class="fw-bold text-slate-700"><i class="bi bi-wallet2 text-primary me-1"></i>Modal Akhir Bulan Kemarin (Basis Tgl 1):</span>
+                            <span class="fw-bolder text-primary fs-6">Rp <?= number_format($modalBasisVal, 0, ',', '.') ?></span>
+                            <?php if ($modalBasisSource === 'manual'): ?>
+                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle">Input Manual Owner</span>
+                                <span class="text-muted text-xs">(Auto carry-over bulan lalu: Rp <?= number_format($modalAutoVal, 0, ',', '.') ?>)</span>
+                            <?php elseif ($modalBasisSource === 'auto'): ?>
+                                <span class="badge bg-info-subtle text-info border border-info-subtle">Auto Carry-Over Bulan Lalu</span>
+                            <?php else: ?>
+                                <span class="badge bg-secondary-subtle text-secondary">Belum Ada Data Bulan Lalu</span>
+                            <?php endif; ?>
+                        </div>
+
+                        <form action="<?= base_url('laporan/owner/simpan-modal-awal') ?>" method="POST" class="d-flex flex-wrap align-items-center gap-2 form-lock-submit">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="bulan" value="<?= esc($bulan) ?>">
+                            <input type="hidden" name="tahun" value="<?= esc($tahun) ?>">
+                            <input type="hidden" name="id_cabang" value="<?= esc($filterCabang) ?>">
+                            <div class="input-group input-group-sm" style="width: 215px;">
+                                <span class="input-group-text bg-light fw-semibold">Rp</span>
+                                <input type="text" name="modal_awal_bulan" class="form-control fw-bold text-end" value="<?= number_format($modalBasisVal, 0, ',', '.') ?>" placeholder="0" onkeyup="formatRupiahInput(this)" title="Ubah atau sesuaikan Modal Akhir bulan kemarin jika berbeda dari buku fisik">
+                            </div>
+                            <button type="submit" name="mode" value="save" class="btn btn-primary btn-sm fw-semibold btn-submit-lock">
+                                <i class="bi bi-check2-circle me-1"></i>Simpan M. Awal
+                            </button>
+                            <?php if ($modalBasisSource === 'manual'): ?>
+                                <button type="submit" name="mode" value="reset_auto" class="btn btn-outline-secondary btn-sm btn-submit-lock" title="Kembalikan ke perhitungan otomatis M. Akhir bulan kemarin">
+                                    <i class="bi bi-arrow-counterclockwise"></i> Pakai Auto
+                                </button>
+                            <?php endif; ?>
+                        </form>
                     </div>
 
                     <div class="table-responsive">
@@ -401,16 +442,17 @@
                                 <tr>
                                     <th style="width: 45px;">Tgl</th>
                                     <th style="width: 75px;">Hari</th>
-                                    <th style="width: 120px;" class="text-end bg-primary-subtle text-primary">OMZET</th>
-                                    <th style="width: 100px;" class="text-end">QR (QRIS)</th>
+                                    <th style="width: 115px;" class="text-end bg-primary-subtle text-primary">OMZET</th>
+                                    <th style="width: 95px;" class="text-end">QR (QRIS)</th>
                                     <th style="width: 95px;" class="text-end">TF (Bank)</th>
                                     <th style="width: 100px;" class="text-end">Cash (Tunai)</th>
-                                    <th style="width: 105px;" class="text-end">M. AWAL</th>
-                                    <th style="width: 105px;" class="text-end">SALDO LACI</th>
-                                    <th style="width: 110px;" class="text-end">MODAL (HPP)</th>
+                                    <th style="width: 115px;" class="text-end">M. AWAL</th>
+                                    <th style="width: 100px;" class="text-end">SALDO LACI</th>
+                                    <th style="width: 105px;" class="text-end">MODAL (HPP)</th>
                                     <th style="width: 120px;" class="text-end">TOTAL MODAL</th>
-                                    <th style="min-width: 230px;" class="text-start">PENGELUARAN RESTOCK (Supplier)</th>
-                                    <th style="width: 110px;" class="text-end">TOTAL BELI</th>
+                                    <th style="min-width: 220px;" class="text-start">PENGELUARAN RESTOCK (Supplier)</th>
+                                    <th style="width: 105px;" class="text-end">TOTAL BELI</th>
+                                    <th style="width: 125px;" class="text-end bg-success-subtle text-success">M. AKHIR</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -439,14 +481,14 @@
                                             <?= $r['cash'] > 0 ? number_format($r['cash'], 0, ',', '.') : '-' ?>
                                         </td>
                                         
-                                        <!-- M. Awal -->
-                                        <td class="text-end text-muted">
-                                            <?= $r['kas_awal'] > 0 ? number_format($r['kas_awal'], 0, ',', '.') : '-' ?>
+                                        <!-- M. Awal (Modal Akhir kemarin - Saldo Laci hari ini) -->
+                                        <td class="text-end fw-semibold text-slate-700">
+                                            <?= $r['has_data'] ? number_format($r['modal_awal'], 0, ',', '.') : '-' ?>
                                         </td>
                                         
-                                        <!-- Saldo Laci -->
+                                        <!-- Saldo Laci (Uang Kas Awal di Laci Kasir hari ini) -->
                                         <td class="text-end fw-semibold">
-                                            <?= $r['has_data'] ? number_format($r['saldo_laci'], 0, ',', '.') : '-' ?>
+                                            <?= $r['saldo_laci'] > 0 ? number_format($r['saldo_laci'], 0, ',', '.') : ($r['has_data'] ? '0' : '-') ?>
                                         </td>
                                         
                                         <!-- Modal (HPP) -->
@@ -454,8 +496,8 @@
                                             <?= $r['hpp_modal'] > 0 ? number_format($r['hpp_modal'], 0, ',', '.') : '-' ?>
                                         </td>
                                         
-                                        <!-- Total Modal Berjalan -->
-                                        <td class="text-end text-muted">
+                                        <!-- Total Modal (M. Awal + Saldo Laci + Modal HPP) -->
+                                        <td class="text-end fw-semibold text-slate-700">
                                             <?= $r['has_data'] ? number_format($r['total_modal_berjalan'], 0, ',', '.') : '-' ?>
                                         </td>
                                         
@@ -501,6 +543,11 @@
                                         <td class="text-end fw-bold text-danger">
                                             <?= $r['total_pembelian'] > 0 ? number_format($r['total_pembelian'], 0, ',', '.') : '-' ?>
                                         </td>
+
+                                        <!-- M. Akhir (Total Modal - Total Beli) -->
+                                        <td class="text-end fw-bolder <?= ($r['has_data'] && $r['modal_akhir'] < 0) ? 'text-danger' : 'text-success' ?>">
+                                            <?= $r['has_data'] ? number_format($r['modal_akhir'], 0, ',', '.') : '-' ?>
+                                        </td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>
@@ -511,12 +558,13 @@
                                     <td class="text-end">Rp <?= number_format($rekap['summary']['grand_qris'], 0, ',', '.') ?></td>
                                     <td class="text-end">Rp <?= number_format($rekap['summary']['grand_tf'], 0, ',', '.') ?></td>
                                     <td class="text-end">Rp <?= number_format($rekap['summary']['grand_cash'], 0, ',', '.') ?></td>
-                                    <td class="text-end">-</td>
+                                    <td class="text-end text-xs text-muted">Basis: Rp <?= number_format($modalBasisVal, 0, ',', '.') ?></td>
                                     <td class="text-end">-</td>
                                     <td class="text-end">Rp <?= number_format($rekap['summary']['grand_hpp'], 0, ',', '.') ?></td>
                                     <td class="text-end">-</td>
                                     <td class="text-center">Total Kulakan Supplier:</td>
                                     <td class="text-end text-danger fs-6">Rp <?= number_format($rekap['summary']['grand_pembelian'], 0, ',', '.') ?></td>
+                                    <td class="text-end text-success fs-6">Rp <?= number_format($rekap['summary']['ending_modal_akhir'] ?? 0, 0, ',', '.') ?></td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -815,6 +863,34 @@
         rupiah = split[1] != undefined ? rupiah + ',' + split[1] : rupiah;
         input.value = rupiah;
     }
+
+    // Anti double-click protection pada form modal awal & pengeluaran owner
+    document.querySelectorAll('.form-lock-submit').forEach(function (form) {
+        let clickedBtn = null;
+        form.querySelectorAll('.btn-submit-lock').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                clickedBtn = btn;
+            });
+        });
+        form.addEventListener('submit', function (e) {
+            if (form.dataset.submitting === '1') {
+                e.preventDefault();
+                return false;
+            }
+            form.dataset.submitting = '1';
+            if (clickedBtn && clickedBtn.name) {
+                const hiddenMode = document.createElement('input');
+                hiddenMode.type = 'hidden';
+                hiddenMode.name = clickedBtn.name;
+                hiddenMode.value = clickedBtn.value;
+                form.appendChild(hiddenMode);
+            }
+            form.querySelectorAll('.btn-submit-lock').forEach(function (btn) {
+                btn.disabled = true;
+                btn.style.pointerEvents = 'none';
+            });
+        });
+    });
 </script>
 
 <?= $this->endSection() ?>

@@ -239,6 +239,7 @@ $routes->group('laporan', ['filter' => 'auth'], function($routes) {
     // Rekap & Valuasi Aset Khusus Owner (Eksklusif Admin / Owner)
     $routes->get('owner', 'LaporanOwner::index', ['filter' => 'admin']);
     $routes->post('owner/simpan-pengeluaran', 'LaporanOwner::simpanPengeluaran', ['filter' => 'admin']);
+    $routes->post('owner/simpan-modal-awal', 'LaporanOwner::simpanModalAwal', ['filter' => 'admin']);
     $routes->get('owner/cetak', 'LaporanOwner::cetak', ['filter' => 'admin']);
     $routes->get('owner/excel', 'LaporanOwner::excel', ['filter' => 'admin']);
 });
@@ -247,6 +248,7 @@ $routes->group('laporan', ['filter' => 'auth'], function($routes) {
 $routes->group('laporan-owner', ['filter' => 'admin'], function($routes) {
     $routes->get('/', 'LaporanOwner::index');
     $routes->post('simpan-pengeluaran', 'LaporanOwner::simpanPengeluaran');
+    $routes->post('simpan-modal-awal', 'LaporanOwner::simpanModalAwal');
     $routes->get('cetak', 'LaporanOwner::cetak');
     $routes->get('excel', 'LaporanOwner::excel');
 });

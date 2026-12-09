@@ -65,11 +65,106 @@ class LaporanOwner extends BaseController
     }
 
     /**
+     * Pastikan tabel owner_modal_awal tersedia di SQLite & MySQL
+     */
+    private function ensureOwnerSchema($db): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+
+        $isMysql = (stripos((string) $db->DBDriver, 'mysql') !== false);
+        if ($isMysql) {
+            $db->query("
+                CREATE TABLE IF NOT EXISTS `owner_modal_awal` (
+                    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+                    `periode_ym` VARCHAR(7) NOT NULL,
+                    `id_cabang` INT NOT NULL DEFAULT 0,
+                    `modal_awal_bulan` DECIMAL(15,2) NOT NULL DEFAULT 0,
+                    `catatan` VARCHAR(255) NULL,
+                    `updated_by` VARCHAR(50) NULL,
+                    `updated_at` DATETIME NULL,
+                    UNIQUE KEY `uniq_modal_periode_cabang` (`periode_ym`, `id_cabang`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci
+            ");
+        } else {
+            $db->query("
+                CREATE TABLE IF NOT EXISTS `owner_modal_awal` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+                    `periode_ym` VARCHAR(7) NOT NULL,
+                    `id_cabang` INTEGER NOT NULL DEFAULT 0,
+                    `modal_awal_bulan` DECIMAL(15,2) NOT NULL DEFAULT 0,
+                    `catatan` VARCHAR(255),
+                    `updated_by` VARCHAR(50),
+                    `updated_at` DATETIME
+                )
+            ");
+            $db->query("CREATE UNIQUE INDEX IF NOT EXISTS `uniq_modal_periode_cabang` ON `owner_modal_awal` (`periode_ym`, `id_cabang`)");
+        }
+
+        $done = true;
+    }
+
+    /**
+     * Hitung / ambil basis Modal Akhir Bulan Kemarin untuk tanggal 1 bulan terpilih.
+     * Prioritas: input manual owner untuk periode ini -> auto carry-over M. Akhir bulan kemarin (maks 6 bulan ke belakang).
+     */
+    private function resolveModalAkhirBulanKemarin($db, int $bulan, int $tahun, $filterCabang, int $depth = 0): array
+    {
+        $this->ensureOwnerSchema($db);
+        $ym = sprintf('%04d-%02d', $tahun, $bulan);
+        $cabangKey = ($filterCabang !== 'semua' && is_numeric($filterCabang)) ? (int) $filterCabang : 0;
+
+        $manualRow = $db->table('owner_modal_awal')
+            ->where('periode_ym', $ym)
+            ->where('id_cabang', $cabangKey)
+            ->get()
+            ->getRowArray();
+
+        $autoCarryOver = 0.0;
+        $hasAutoPrev = false;
+
+        // Hitung auto carry-over dari M. Akhir bulan sebelumnya (hanya untuk depth < 6 agar cepat)
+        if ($depth < 6) {
+            $prevTs = strtotime("{$ym}-01 -1 month");
+            $prevBulan = (int) date('m', $prevTs);
+            $prevTahun = (int) date('Y', $prevTs);
+            $prevData = $this->getRekapDataHarian($db, $prevBulan, $prevTahun, $filterCabang, $depth + 1);
+            $autoCarryOver = (float) ($prevData['summary']['ending_modal_akhir'] ?? 0);
+            $hasAutoPrev = (
+                ($prevData['summary']['grand_omzet'] ?? 0) > 0
+                || ($prevData['summary']['grand_pembelian'] ?? 0) > 0
+                || ($prevData['summary']['modal_awal_bulan'] ?? 0) != 0
+            );
+        }
+
+        if ($manualRow) {
+            return [
+                'nilai'        => (float) $manualRow['modal_awal_bulan'],
+                'source'       => 'manual',
+                'auto_nilai'   => $autoCarryOver,
+                'has_auto_prev'=> $hasAutoPrev,
+                'catatan'      => (string) ($manualRow['catatan'] ?? ''),
+            ];
+        }
+
+        return [
+            'nilai'        => $autoCarryOver,
+            'source'       => $hasAutoPrev ? 'auto' : 'default',
+            'auto_nilai'   => $autoCarryOver,
+            'has_auto_prev'=> $hasAutoPrev,
+            'catatan'      => '',
+        ];
+    }
+
+    /**
      * Hitung Rekapitulasi Data Harian Sesuai Format Buku Catatan Fisik Owner
      */
-    private function getRekapDataHarian($db, $bulan, $tahun, $filterCabang)
+    private function getRekapDataHarian($db, $bulan, $tahun, $filterCabang, int $depth = 0)
     {
         (new \App\Models\PembelianModel())->ensurePaymentSchema();
+        $this->ensureOwnerSchema($db);
         $bulanPad = sprintf('%02d', (int)$bulan);
         $startDate = "{$tahun}-{$bulanPad}-01";
         $daysInMonth = (int)date('t', strtotime("{$tahun}-{$bulanPad}-01"));
@@ -175,7 +270,18 @@ class LaporanOwner extends BaseController
                 ];
             }
 
-            if ($k['jenis_keuangan'] === 'Kas Awal') {
+            $namaLowerCheck = strtolower(trim((string)$k['nama_keuangan']));
+            $isKasAwalEntry = (
+                $k['jenis_keuangan'] === 'Kas Awal'
+                || (
+                    $k['jenis_keuangan'] === 'Pemasukan'
+                    && strpos($namaLowerCheck, 'kas') !== false
+                    && strpos($namaLowerCheck, 'penjualan') === false
+                    && strpos($namaLowerCheck, 'j2') === false
+                )
+            );
+
+            if ($isKasAwalEntry) {
                 $mapKasAwal[$tgl] += (float)$k['total'];
             } elseif ($k['jenis_keuangan'] === 'Pengeluaran') {
                 $nama = trim($k['nama_keuangan']);
@@ -393,9 +499,11 @@ class LaporanOwner extends BaseController
         $rows = [];
         $hariIndonesia = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
+        $modalBasisInfo = $this->resolveModalAkhirBulanKemarin($db, (int)$bulan, (int)$tahun, $filterCabang, $depth);
+        $modalAkhirBulanKemarin = (float)$modalBasisInfo['nilai'];
+
         $runningProfitAwal = 0;
-        $runningCumulativeModal = 0;
-        $runningCumulativeOmzet = 0;
+        $runningModalAkhir = $modalAkhirBulanKemarin;
 
         $grandOmzet = 0;
         $grandQRIS = 0;
@@ -430,11 +538,15 @@ class LaporanOwner extends BaseController
             $beli = $mapPembelian[$dateStr] ?? ['items' => [], 'total' => 0];
             $totalBeli = (float)$beli['total'];
 
-            // Kas Awal & Saldo Laci Kasir
-            $kasAwal = $mapKasAwal[$dateStr] ?? 0;
-            $supplierKas = isset($mapSupplierKeuangan[$dateStr]) ? (float)$mapSupplierKeuangan[$dateStr]['total'] : 0;
-            // Saldo Laci Fisik = Kas Awal + Cash Masuk - Beban Toko Tunai - Prive Tunai - Belanja Supplier Tunai
-            $saldoLaci = ($kasAwal + $cash) - $pengToko - $pengPribadi - $supplierKas;
+            // Format Buku Februari:
+            // - Saldo Laci (SALDO L) = Uang Kas Awal laci kasir hari ini
+            // - Modal Awal (M. AWAL)  = Modal Akhir kemarin (atau Modal Akhir bulan lalu pd Tgl 1) - Saldo Laci hari ini
+            // - Total Modal           = M. Awal + Saldo Laci + Modal (HPP)  [= M. Akhir kemarin + Modal HPP]
+            // - Modal Akhir (M. AKHIR)= Total Modal - Pengeluaran Restock / Total Beli
+            $saldoLaci = (float)($mapKasAwal[$dateStr] ?? 0);
+            $modalAwal = $runningModalAkhir - $saldoLaci;
+            $totalModal = $modalAwal + $saldoLaci + $hppModal;
+            $modalAkhir = $totalModal - $totalBeli;
 
             // Rolling Profit (Persis Format Buku Foto 1)
             $profitAwal = $runningProfitAwal;
@@ -443,8 +555,7 @@ class LaporanOwner extends BaseController
 
             // Update rolling balances
             $runningProfitAwal = $profitAkhir;
-            $runningCumulativeModal += $hppModal;
-            $runningCumulativeOmzet += $omzet;
+            $runningModalAkhir = $modalAkhir;
 
             // Grand Totals
             $grandOmzet += $omzet;
@@ -470,19 +581,21 @@ class LaporanOwner extends BaseController
                 'pengeluaran_pribadi' => $pengPribadi,
                 'pengeluaran_pribadi_items' => $peng['pribadi_items'],
                 'profit_akhir' => $profitAkhir,
-                // Buku Foto 2 (Omzet & Modal / Kas)
+                // Buku Foto 2 (Omzet & Modal / Saldo Laci)
                 'omzet' => $omzet,
                 'qris' => $qris,
                 'transfer' => $tf,
                 'cash' => $cash,
-                'kas_awal' => $kasAwal,
+                'kas_awal' => $saldoLaci,
+                'modal_awal' => $modalAwal,
                 'saldo_laci' => $saldoLaci,
                 'hpp_modal' => $hppModal,
-                'total_modal_berjalan' => $runningCumulativeModal,
+                'total_modal_berjalan' => $totalModal,
+                'modal_akhir' => $modalAkhir,
                 'pembelian_items' => $beli['items'],
                 'pembelian_info_items' => $beli['info_items'] ?? [],
                 'total_pembelian' => $totalBeli,
-                'has_data' => ($omzet > 0 || $pengToko > 0 || $pengPribadi > 0 || $totalBeli > 0 || !empty($beli['info_items']) || $kasAwal > 0)
+                'has_data' => ($omzet > 0 || $pengToko > 0 || $pengPribadi > 0 || $totalBeli > 0 || !empty($beli['info_items']) || $saldoLaci > 0)
             ];
         }
 
@@ -500,6 +613,11 @@ class LaporanOwner extends BaseController
                 'grand_profit_bersih_toko' => $grandProfitBaru - $grandPengeluaranToko,
                 'grand_profit_akhir' => $grandProfitBaru - $grandPengeluaranToko - $grandPengeluaranPribadi,
                 'grand_pembelian' => $grandPembelian,
+                'modal_awal_bulan' => $modalAkhirBulanKemarin,
+                'modal_awal_source' => $modalBasisInfo['source'],
+                'modal_awal_auto' => $modalBasisInfo['auto_nilai'],
+                'modal_awal_catatan' => $modalBasisInfo['catatan'],
+                'ending_modal_akhir' => $runningModalAkhir,
             ]
         ];
     }
@@ -652,6 +770,68 @@ class LaporanOwner extends BaseController
 
         $label = $tipe === 'pribadi' ? 'Pribadi / Prive' : ($tipe === 'supplier' ? 'Belanja Modal / Supplier' : 'Operasional Toko');
         return redirect()->back()->with('success', "Pengeluaran {$label} \"{$nama}\" sebesar Rp " . number_format($total, 0, ',', '.') . " berhasil dicatat!");
+    }
+
+    /**
+     * Simpan / Reset Basis Modal Akhir Bulan Kemarin untuk Tanggal 1 Periode Terpilih (Admin/Owner Only)
+     */
+    public function simpanModalAwal()
+    {
+        if (!$this->checkAdminAccess()) {
+            return redirect()->to(base_url('dashboard'))->with('error', 'Hanya akun Admin / Owner yang berwenang mengatur Modal Awal buku.');
+        }
+
+        $db = \Config\Database::connect();
+        $this->ensureOwnerSchema($db);
+
+        $bulan = sprintf('%02d', max(1, min(12, (int) ($this->request->getPost('bulan') ?: date('m')))));
+        $tahun = (int) ($this->request->getPost('tahun') ?: date('Y'));
+        $filterCabang = (string) ($this->request->getPost('id_cabang') ?: 'semua');
+        $cabangKey = ($filterCabang !== 'semua' && is_numeric($filterCabang)) ? (int) $filterCabang : 0;
+        $ym = sprintf('%04d-%02d', $tahun, (int) $bulan);
+        $actionMode = (string) ($this->request->getPost('mode') ?: 'save');
+        $redirectUrl = base_url("laporan/owner?bulan={$bulan}&tahun={$tahun}&id_cabang={$filterCabang}&tab=omzet");
+
+        if ($actionMode === 'reset_auto') {
+            $db->table('owner_modal_awal')
+                ->where('periode_ym', $ym)
+                ->where('id_cabang', $cabangKey)
+                ->delete();
+            return redirect()->to($redirectUrl)->with('success', "Basis M. Awal periode {$ym} dikembalikan ke Auto Carry-Over dari Modal Akhir bulan sebelumnya.");
+        }
+
+        $rawNominal = (string) $this->request->getPost('modal_awal_bulan');
+        $cleanNominal = str_replace(['.', ',', ' ', 'Rp', 'rp'], '', $rawNominal);
+        if ($cleanNominal === '' || !is_numeric($cleanNominal)) {
+            return redirect()->to($redirectUrl)->with('error', 'Nominal Modal Akhir bulan kemarin tidak valid.');
+        }
+
+        $nominal = (float) $cleanNominal;
+        $catatan = trim((string) ($this->request->getPost('catatan') ?: ''));
+        $userKode = (string) (session()->get('kode_user') ?? 'OWNER');
+
+        $existing = $db->table('owner_modal_awal')
+            ->where('periode_ym', $ym)
+            ->where('id_cabang', $cabangKey)
+            ->get()
+            ->getRowArray();
+
+        $payload = [
+            'periode_ym'       => $ym,
+            'id_cabang'        => $cabangKey,
+            'modal_awal_bulan' => $nominal,
+            'catatan'          => $catatan,
+            'updated_by'       => $userKode,
+            'updated_at'       => date('Y-m-d H:i:s'),
+        ];
+
+        if ($existing) {
+            $db->table('owner_modal_awal')->where('id', $existing['id'])->update($payload);
+        } else {
+            $db->table('owner_modal_awal')->insert($payload);
+        }
+
+        return redirect()->to($redirectUrl)->with('success', 'Basis Modal Akhir bulan kemarin sebesar Rp ' . number_format($nominal, 0, ',', '.') . ' berhasil disimpan! Kolom M. Awal & M. Akhir telah dihitung ulang.');
     }
 
     /**

@@ -91,6 +91,7 @@
 
     <br><br>
     <h3>2. REKAP OMZET, METODE BAYAR &amp; KULAKAN (FORMAT BUKU FEBRUARI)</h3>
+    <p>Basis Modal Akhir Bulan Kemarin (M. Awal Tgl 1): <strong><?= (float)($rekap['summary']['modal_awal_bulan'] ?? 0) ?></strong> | M. Akhir Bulan Ini: <strong><?= (float)($rekap['summary']['ending_modal_akhir'] ?? 0) ?></strong></p>
     <table>
         <thead>
             <tr>
@@ -106,6 +107,7 @@
                 <th>Total Modal</th>
                 <th>Supplier (Detail)</th>
                 <th>Total Beli</th>
+                <th>M. Akhir</th>
             </tr>
         </thead>
         <tbody>
@@ -117,8 +119,8 @@
                     <td class="text-end"><?= $r['qris'] > 0 ? $r['qris'] : '-' ?></td>
                     <td class="text-end"><?= $r['transfer'] > 0 ? $r['transfer'] : '-' ?></td>
                     <td class="text-end"><?= $r['cash'] > 0 ? $r['cash'] : '-' ?></td>
-                    <td class="text-end"><?= $r['kas_awal'] > 0 ? $r['kas_awal'] : '-' ?></td>
-                    <td class="text-end"><?= $r['has_data'] ? $r['saldo_laci'] : '-' ?></td>
+                    <td class="text-end"><?= $r['has_data'] ? $r['modal_awal'] : '-' ?></td>
+                    <td class="text-end"><?= $r['saldo_laci'] > 0 ? $r['saldo_laci'] : ($r['has_data'] ? 0 : '-') ?></td>
                     <td class="text-end"><?= $r['hpp_modal'] > 0 ? $r['hpp_modal'] : '-' ?></td>
                     <td class="text-end"><?= $r['has_data'] ? $r['total_modal_berjalan'] : '-' ?></td>
                     <td>
@@ -139,6 +141,7 @@
                         ?>
                     </td>
                     <td class="text-end"><?= $r['total_pembelian'] > 0 ? $r['total_pembelian'] : '-' ?></td>
+                    <td class="text-end fw-bold"><?= $r['has_data'] ? $r['modal_akhir'] : '-' ?></td>
                 </tr>
             <?php endforeach; ?>
         </tbody>
@@ -149,12 +152,13 @@
                 <td class="text-end"><?= $rekap['summary']['grand_qris'] ?></td>
                 <td class="text-end"><?= $rekap['summary']['grand_tf'] ?></td>
                 <td class="text-end"><?= $rekap['summary']['grand_cash'] ?></td>
-                <td class="text-end">-</td>
+                <td class="text-end"><?= (float)($rekap['summary']['modal_awal_bulan'] ?? 0) ?></td>
                 <td class="text-end">-</td>
                 <td class="text-end"><?= $rekap['summary']['grand_hpp'] ?></td>
                 <td class="text-end">-</td>
                 <td class="text-center">Total Kulakan:</td>
                 <td class="text-end"><?= $rekap['summary']['grand_pembelian'] ?></td>
+                <td class="text-end"><?= (float)($rekap['summary']['ending_modal_akhir'] ?? 0) ?></td>
             </tr>
         </tfoot>
     </table>
