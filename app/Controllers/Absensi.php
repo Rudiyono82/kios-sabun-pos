@@ -145,7 +145,7 @@ class Absensi extends BaseController
 
         $user = $db->table('users')->select('id, kode_user, nama_user')->where('id', $targetUserId)->get()->getRowArray();
         $rows = $db->table('hrd_absensi a')
-            ->select('a.id, a.tanggal, a.jam_masuk, a.jam_pulang, a.status_kehadiran, a.menit_terlambat, a.menit_lembur, a.durasi_kerja_menit, a.catatan, c.nama_cabang')
+            ->select('a.id, a.tanggal, a.jam_masuk, a.jam_pulang, a.status_kehadiran, a.menit_terlambat, a.menit_lembur, a.durasi_kerja_menit, a.alamat_masuk, a.alamat_pulang, a.catatan, c.nama_cabang')
             ->join('cabang c', 'c.id = a.id_cabang', 'left')
             ->where('a.user_id', $targetUserId)
             ->where("SUBSTR(a.tanggal, 1, 7) =", $ym)
@@ -156,14 +156,16 @@ class Absensi extends BaseController
         $daysMap = [];
         foreach ($rows as $r) {
             $daysMap[$r['tanggal']] = [
-                'status'     => $r['status_kehadiran'],
-                'jam_masuk'  => !empty($r['jam_masuk']) ? date('H:i', strtotime($r['jam_masuk'])) : null,
-                'jam_pulang' => !empty($r['jam_pulang']) ? date('H:i', strtotime($r['jam_pulang'])) : null,
-                'telat_mnt'  => (int) $r['menit_terlambat'],
-                'lembur_mnt' => (int) $r['menit_lembur'],
-                'durasi_mnt' => (int) $r['durasi_kerja_menit'],
-                'cabang'     => $r['nama_cabang'] ?? 'Toko',
-                'catatan'    => $r['catatan'] ?? '',
+                'status'        => $r['status_kehadiran'],
+                'jam_masuk'     => !empty($r['jam_masuk']) ? date('H:i', strtotime($r['jam_masuk'])) : null,
+                'jam_pulang'    => !empty($r['jam_pulang']) ? date('H:i', strtotime($r['jam_pulang'])) : null,
+                'telat_mnt'     => (int) $r['menit_terlambat'],
+                'lembur_mnt'    => (int) $r['menit_lembur'],
+                'durasi_mnt'    => (int) $r['durasi_kerja_menit'],
+                'cabang'        => $r['nama_cabang'] ?? 'Toko',
+                'alamat_masuk'  => $r['alamat_masuk'] ?? '',
+                'alamat_pulang' => $r['alamat_pulang'] ?? '',
+                'catatan'       => $r['catatan'] ?? '',
             ];
             if ($r['status_kehadiran'] === 'Hadir') $summary['Hadir']++;
             elseif ($r['status_kehadiran'] === 'Terlambat') $summary['Terlambat']++;
@@ -223,6 +225,10 @@ class Absensi extends BaseController
         $fotoBase64 = trim((string) $this->request->getPost('foto_base64'));
         $lat = $this->request->getPost('latitude');
         $lng = $this->request->getPost('longitude');
+        $alamatLokasi = trim((string) $this->request->getPost('alamat_lokasi'));
+        if (strlen($alamatLokasi) > 250) {
+            $alamatLokasi = substr($alamatLokasi, 0, 247) . '...';
+        }
         $catatan = trim((string) $this->request->getPost('catatan'));
         $deviceInfo = substr((string) $this->request->getUserAgent()->getAgentString(), 0, 240);
 
@@ -271,6 +277,10 @@ class Absensi extends BaseController
             }
         }
 
+        if ($hasUserCoords && $alamatLokasi === '') {
+            $alamatLokasi = (string) ($hrdModel->reverseGeocode((float) $lat, (float) $lng) ?? '');
+        }
+
         $today = date('Y-m-d');
         $now = date('Y-m-d H:i:s');
 
@@ -310,6 +320,7 @@ class Absensi extends BaseController
                 'lng_masuk'          => $hasUserCoords ? (float) $lng : null,
                 'jarak_masuk_meter'  => $jarakMeter,
                 'lokasi_masuk_valid' => $lokasiValid,
+                'alamat_masuk'       => $alamatLokasi ?: null,
                 'foto_masuk'         => $fotoBase64 ?: null,
                 'device_info'        => $deviceInfo,
                 'catatan'            => $catatan ?: ($existing['catatan'] ?? null),
@@ -367,6 +378,7 @@ class Absensi extends BaseController
                 'lng_pulang'          => $hasUserCoords ? (float) $lng : null,
                 'jarak_pulang_meter'  => $jarakMeter,
                 'lokasi_pulang_valid' => $lokasiValid,
+                'alamat_pulang'       => $alamatLokasi ?: null,
                 'foto_pulang'         => $fotoBase64 ?: null,
                 'catatan'             => $catatanGabung ?: null,
                 'updated_at'          => $now,
@@ -496,6 +508,7 @@ class Absensi extends BaseController
         }
 
         $absensiRows = $builder->orderBy('a.tanggal', 'DESC')->orderBy('a.jam_masuk', 'DESC')->get()->getResultArray();
+        $this->backfillAbsensiAddresses($db, $hrdModel, $absensiRows);
 
         // Ringkasan bulanan per karyawan
         $rekapMap = $hrdModel->getRekapAbsensiBulanan($bulan, $tahun, ($filterCabang !== 'semua' && is_numeric($filterCabang)) ? (int) $filterCabang : null);
@@ -532,6 +545,57 @@ class Absensi extends BaseController
             'statToday'     => $statToday,
             'today'         => $today,
         ]);
+    }
+
+    /**
+     * Lengkapi alamat GPS masuk/pulang untuk baris log absensi yang sudah punya koordinat namun belum ber-alamat.
+     */
+    private function backfillAbsensiAddresses($db, HrdModel $hrdModel, array &$rows): void
+    {
+        $externalHits = 0;
+        $maxExternalPerRequest = 5;
+
+        foreach ($rows as &$row) {
+            $updates = [];
+
+            if (!empty($row['lat_masuk']) && !empty($row['lng_masuk']) && empty($row['alamat_masuk'])) {
+                $usedExt = false;
+                if ($externalHits > 0 && $externalHits < $maxExternalPerRequest) {
+                    // Hormati rate-limit Nominatim bila perlu request eksternal baru
+                }
+                if ($externalHits < $maxExternalPerRequest) {
+                    $addr = $hrdModel->reverseGeocode((float) $row['lat_masuk'], (float) $row['lng_masuk'], $usedExt);
+                    if ($usedExt) {
+                        $externalHits++;
+                        usleep(250000);
+                    }
+                    if (!empty($addr)) {
+                        $row['alamat_masuk'] = $addr;
+                        $updates['alamat_masuk'] = $addr;
+                    }
+                }
+            }
+
+            if (!empty($row['lat_pulang']) && !empty($row['lng_pulang']) && empty($row['alamat_pulang'])) {
+                if ($externalHits < $maxExternalPerRequest) {
+                    $usedExt = false;
+                    $addrOut = $hrdModel->reverseGeocode((float) $row['lat_pulang'], (float) $row['lng_pulang'], $usedExt);
+                    if ($usedExt) {
+                        $externalHits++;
+                        usleep(250000);
+                    }
+                    if (!empty($addrOut)) {
+                        $row['alamat_pulang'] = $addrOut;
+                        $updates['alamat_pulang'] = $addrOut;
+                    }
+                }
+            }
+
+            if (!empty($updates) && !empty($row['id'])) {
+                $db->table('hrd_absensi')->where('id', (int) $row['id'])->update($updates);
+            }
+        }
+        unset($row);
     }
 
     /**

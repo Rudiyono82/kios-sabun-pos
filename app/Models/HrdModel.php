@@ -90,11 +90,13 @@ class HrdModel extends Model
                     `lng_masuk` DOUBLE NULL,
                     `jarak_masuk_meter` INT NULL,
                     `lokasi_masuk_valid` TINYINT NOT NULL DEFAULT 1,
+                    `alamat_masuk` VARCHAR(255) NULL,
                     `foto_masuk` MEDIUMTEXT NULL,
                     `lat_pulang` DOUBLE NULL,
                     `lng_pulang` DOUBLE NULL,
                     `jarak_pulang_meter` INT NULL,
                     `lokasi_pulang_valid` TINYINT NOT NULL DEFAULT 1,
+                    `alamat_pulang` VARCHAR(255) NULL,
                     `foto_pulang` MEDIUMTEXT NULL,
                     `device_info` VARCHAR(255) NULL,
                     `catatan` TEXT NULL,
@@ -239,11 +241,13 @@ class HrdModel extends Model
                     `lng_masuk` REAL,
                     `jarak_masuk_meter` INTEGER,
                     `lokasi_masuk_valid` INTEGER NOT NULL DEFAULT 1,
+                    `alamat_masuk` VARCHAR(255),
                     `foto_masuk` TEXT,
                     `lat_pulang` REAL,
                     `lng_pulang` REAL,
                     `jarak_pulang_meter` INTEGER,
                     `lokasi_pulang_valid` INTEGER NOT NULL DEFAULT 1,
+                    `alamat_pulang` VARCHAR(255),
                     `foto_pulang` TEXT,
                     `device_info` VARCHAR(255),
                     `catatan` TEXT,
@@ -324,6 +328,25 @@ class HrdModel extends Model
             $db->query("CREATE INDEX IF NOT EXISTS `idx_gaji_periode_cabang` ON `hrd_penggajian` (`periode_ym`, `id_cabang`)");
         }
 
+        // Pastikan kolom alamat_masuk & alamat_pulang tersedia pada tabel hrd_absensi yang sudah ada
+        if ($isMysql) {
+            $cols = array_column($db->query("SHOW COLUMNS FROM `hrd_absensi`")->getResultArray(), 'Field');
+            if (!in_array('alamat_masuk', $cols, true)) {
+                $db->query("ALTER TABLE `hrd_absensi` ADD COLUMN `alamat_masuk` VARCHAR(255) NULL AFTER `lokasi_masuk_valid`");
+            }
+            if (!in_array('alamat_pulang', $cols, true)) {
+                $db->query("ALTER TABLE `hrd_absensi` ADD COLUMN `alamat_pulang` VARCHAR(255) NULL AFTER `lokasi_pulang_valid`");
+            }
+        } else {
+            $cols = array_column($db->query("PRAGMA table_info(`hrd_absensi`)")->getResultArray(), 'name');
+            if (!in_array('alamat_masuk', $cols, true)) {
+                $db->query("ALTER TABLE `hrd_absensi` ADD COLUMN `alamat_masuk` VARCHAR(255)");
+            }
+            if (!in_array('alamat_pulang', $cols, true)) {
+                $db->query("ALTER TABLE `hrd_absensi` ADD COLUMN `alamat_pulang` VARCHAR(255)");
+            }
+        }
+
         $done = true;
     }
 
@@ -370,6 +393,193 @@ class HrdModel extends Model
             * sin($dLng / 2) * sin($dLng / 2);
         $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
         return (int) round($earthRadius * $c);
+    }
+
+    /**
+     * Format komponen alamat Nominatim menjadi label lokasi ringkas Indonesia
+     * (Nama Jalan, Area/Perumahan/Tempat, Desa/Kelurahan, Kecamatan/Kota).
+     */
+    public function formatIndonesianAddress(array $addr, string $poiName = '', string $displayName = ''): string
+    {
+        $road = trim((string) ($addr['road'] ?? $addr['pedestrian'] ?? $addr['footway'] ?? $addr['path'] ?? ''));
+        $village = trim((string) ($addr['village'] ?? $addr['suburb'] ?? ''));
+        $areaCandidates = [
+            $poiName,
+            (string) ($addr['amenity'] ?? ''),
+            (string) ($addr['shop'] ?? ''),
+            (string) ($addr['building'] ?? ''),
+            (string) ($addr['residential'] ?? ''),
+            (string) ($addr['neighbourhood'] ?? ''),
+            (string) ($addr['quarter'] ?? ''),
+            (string) ($addr['hamlet'] ?? ''),
+        ];
+
+        $area = '';
+        foreach ($areaCandidates as $cand) {
+            $candTrim = trim($cand);
+            if ($candTrim !== '' && strcasecmp($candTrim, $road) !== 0 && strcasecmp($candTrim, $village) !== 0) {
+                $area = $candTrim;
+                break;
+            }
+        }
+
+        $town = trim((string) ($addr['city_district'] ?? $addr['town'] ?? $addr['subdistrict'] ?? $addr['municipality'] ?? $addr['city'] ?? ''));
+        $villageLabel = '';
+        if ($village !== '') {
+            if (stripos($village, 'desa') === false && stripos($village, 'kel') === false && empty($addr['city'])) {
+                $villageLabel = 'Desa ' . $village;
+            } else {
+                $villageLabel = $village;
+            }
+        }
+
+        $parts = [];
+        $seenLower = [];
+        foreach ([$road, $area, $villageLabel, $town] as $piece) {
+            $piece = trim($piece);
+            if ($piece === '') {
+                continue;
+            }
+            $low = strtolower($piece);
+            $bareLow = strtolower(preg_replace('/^(desa|kel\.?)\s+/i', '', $piece));
+            if (isset($seenLower[$low]) || isset($seenLower[$bareLow])) {
+                continue;
+            }
+            $seenLower[$low] = true;
+            $seenLower[$bareLow] = true;
+            $parts[] = $piece;
+        }
+
+        if (empty($parts) && $displayName !== '') {
+            $fallbackParts = array_slice(array_filter(array_map('trim', explode(',', $displayName))), 0, 3);
+            $parts = $fallbackParts;
+        }
+
+        $result = implode(', ', $parts);
+        if (strlen($result) > 245) {
+            $result = substr($result, 0, 242) . '...';
+        }
+        return $result;
+    }
+
+    /**
+     * Reverse geocode koordinat GPS menjadi nama jalan, area tempat, dan desa.
+     * Menggunakan cache koordinat in-memory, cache database terdekat, Nominatim OSM, serta fallback BigDataCloud.
+     */
+    public function reverseGeocode(float $lat, float $lng, bool &$usedExternal = false): ?string
+    {
+        static $coordCache = [];
+        $cacheKey = round($lat, 4) . ',' . round($lng, 4);
+        if (array_key_exists($cacheKey, $coordCache)) {
+            return $coordCache[$cacheKey];
+        }
+
+        $this->ensureSchema();
+        $db = \Config\Database::connect();
+
+        // Cek apakah koordinat berdekatan (~15 meter) sudah pernah tersimpan alamatnya
+        $delta = 0.00015;
+        $cachedIn = $db->table('hrd_absensi')
+            ->select('alamat_masuk')
+            ->where('alamat_masuk IS NOT NULL')
+            ->where('alamat_masuk !=', '')
+            ->where('lat_masuk >=', $lat - $delta)
+            ->where('lat_masuk <=', $lat + $delta)
+            ->where('lng_masuk >=', $lng - $delta)
+            ->where('lng_masuk <=', $lng + $delta)
+            ->limit(1)
+            ->get()
+            ->getRowArray();
+        if (!empty($cachedIn['alamat_masuk'])) {
+            $coordCache[$cacheKey] = $cachedIn['alamat_masuk'];
+            return $coordCache[$cacheKey];
+        }
+
+        $cachedOut = $db->table('hrd_absensi')
+            ->select('alamat_pulang')
+            ->where('alamat_pulang IS NOT NULL')
+            ->where('alamat_pulang !=', '')
+            ->where('lat_pulang >=', $lat - $delta)
+            ->where('lat_pulang <=', $lat + $delta)
+            ->where('lng_pulang >=', $lng - $delta)
+            ->where('lng_pulang <=', $lng + $delta)
+            ->limit(1)
+            ->get()
+            ->getRowArray();
+        if (!empty($cachedOut['alamat_pulang'])) {
+            $coordCache[$cacheKey] = $cachedOut['alamat_pulang'];
+            return $coordCache[$cacheKey];
+        }
+
+        if (!function_exists('curl_init')) {
+            return null;
+        }
+
+        $usedExternal = true;
+        $resolved = null;
+
+        // 1. OpenStreetMap Nominatim (zoom 18 agar detail jalan, komplek/tempat, dan desa muncul)
+        $nomUrl = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=' . rawurlencode((string) $lat)
+            . '&lon=' . rawurlencode((string) $lng) . '&zoom=18&addressdetails=1&accept-language=id';
+        $ch = curl_init($nomUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 4,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_USERAGENT      => 'KiosSabunPOS/1.0 (hrd-absensi)',
+            CURLOPT_SSL_VERIFYPEER => false,
+        ]);
+        $raw = curl_exec($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($httpCode === 200 && is_string($raw) && $raw !== '') {
+            $json = json_decode($raw, true);
+            if (is_array($json)) {
+                $formatted = $this->formatIndonesianAddress(
+                    is_array($json['address'] ?? null) ? $json['address'] : [],
+                    (string) ($json['name'] ?? ''),
+                    (string) ($json['display_name'] ?? '')
+                );
+                if ($formatted !== '') {
+                    $resolved = $formatted;
+                }
+            }
+        }
+
+        // 2. Fallback BigDataCloud jika Nominatim gagal / rate-limited
+        if ($resolved === null) {
+            $bdcUrl = 'https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=' . rawurlencode((string) $lat)
+                . '&longitude=' . rawurlencode((string) $lng) . '&localityLanguage=id';
+            $ch2 = curl_init($bdcUrl);
+            curl_setopt_array($ch2, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => 4,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_SSL_VERIFYPEER => false,
+            ]);
+            $raw2 = curl_exec($ch2);
+            $httpCode2 = (int) curl_getinfo($ch2, CURLINFO_HTTP_CODE);
+            curl_close($ch2);
+
+            if ($httpCode2 === 200 && is_string($raw2) && $raw2 !== '') {
+                $j2 = json_decode($raw2, true);
+                if (is_array($j2)) {
+                    $parts = array_values(array_unique(array_filter([
+                        trim((string) ($j2['locality'] ?? '')),
+                        trim((string) ($j2['city'] ?? '')),
+                    ])));
+                    if (!empty($parts)) {
+                        $resolved = substr(implode(', ', $parts), 0, 245);
+                    }
+                }
+            }
+        }
+
+        if ($resolved !== null) {
+            $coordCache[$cacheKey] = $resolved;
+        }
+        return $resolved;
     }
 
     /**

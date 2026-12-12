@@ -468,15 +468,17 @@
                                 $cls .= ' cal-today';
                             }
                             $detailPayload = $rec ? [
-                                'tanggal'   => date('d/m/Y', strtotime($dateKey)),
-                                'status'    => $rec['status_kehadiran'],
-                                'cabang'    => $rec['nama_cabang'] ?? 'Toko',
-                                'jam_masuk' => !empty($rec['jam_masuk']) ? date('H:i:s', strtotime($rec['jam_masuk'])) : '-',
-                                'jam_pulang'=> !empty($rec['jam_pulang']) ? date('H:i:s', strtotime($rec['jam_pulang'])) : '-',
-                                'telat'     => (int)$rec['menit_terlambat'],
-                                'lembur'    => (int)$rec['menit_lembur'],
-                                'durasi'    => (int)$rec['durasi_kerja_menit'],
-                                'catatan'   => $rec['catatan'] ?? '',
+                                'tanggal'       => date('d/m/Y', strtotime($dateKey)),
+                                'status'        => $rec['status_kehadiran'],
+                                'cabang'        => $rec['nama_cabang'] ?? 'Toko',
+                                'jam_masuk'     => !empty($rec['jam_masuk']) ? date('H:i:s', strtotime($rec['jam_masuk'])) : '-',
+                                'jam_pulang'    => !empty($rec['jam_pulang']) ? date('H:i:s', strtotime($rec['jam_pulang'])) : '-',
+                                'alamat_masuk'  => $rec['alamat_masuk'] ?? '',
+                                'alamat_pulang' => $rec['alamat_pulang'] ?? '',
+                                'telat'         => (int)$rec['menit_terlambat'],
+                                'lembur'        => (int)$rec['menit_lembur'],
+                                'durasi'        => (int)$rec['durasi_kerja_menit'],
+                                'catatan'       => $rec['catatan'] ?? '',
                             ] : [
                                 'tanggal'   => date('d/m/Y', strtotime($dateKey)),
                                 'status'    => 'Belum ada catatan absensi',
@@ -507,7 +509,13 @@
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div>
                                         <div class="fw-bold small"><?= date('d/m/Y', strtotime($rw['tanggal'])) ?></div>
-                                        <small class="text-muted" style="font-size: 0.72rem;"><?= esc($rw['nama_cabang'] ?? 'Toko') ?></small>
+                                        <small class="text-muted d-block" style="font-size: 0.72rem;"><?= esc($rw['nama_cabang'] ?? 'Toko') ?></small>
+                                        <?php if (!empty($rw['alamat_masuk'])): ?>
+                                            <small class="text-success d-block" style="font-size: 0.68rem;"><i class="bi bi-geo-alt-fill me-1"></i>In: <?= esc($rw['alamat_masuk']) ?></small>
+                                        <?php endif; ?>
+                                        <?php if (!empty($rw['alamat_pulang'])): ?>
+                                            <small class="text-primary d-block" style="font-size: 0.68rem;"><i class="bi bi-geo-alt-fill me-1"></i>Out: <?= esc($rw['alamat_pulang']) ?></small>
+                                        <?php endif; ?>
                                     </div>
                                     <div class="text-end">
                                         <?php
@@ -643,6 +651,7 @@ const SETTINGS_MAP = <?= json_encode($settingsMap) ?>;
 let currentLat = null;
 let currentLng = null;
 let currentDist = null;
+let currentLocationAddress = '';
 let fallbackPhotoDataUrl = null;
 let videoStream = null;
 let isSubmittingClock = false;
@@ -676,7 +685,9 @@ function showDetailKalenderMobile(d) {
                 <div class="mb-1"><strong>Status:</strong> ${d.status}</div>
                 <div class="mb-1"><strong>Cabang:</strong> ${d.cabang}</div>
                 <div class="mb-1"><strong>Jam Masuk:</strong> <span class="text-success fw-bold">${d.jam_masuk}</span></div>
+                ${d.alamat_masuk ? `<div class="mb-1 text-muted" style="font-size:0.78rem;"><i class="bi bi-geo-alt-fill text-success me-1"></i>${d.alamat_masuk}</div>` : ''}
                 <div class="mb-1"><strong>Jam Pulang:</strong> <span class="text-primary fw-bold">${d.jam_pulang}</span></div>
+                ${d.alamat_pulang ? `<div class="mb-1 text-muted" style="font-size:0.78rem;"><i class="bi bi-geo-alt-fill text-primary me-1"></i>${d.alamat_pulang}</div>` : ''}
                 <div class="mb-1"><strong>Durasi Kerja:</strong> ${durasiTxt}</div>
                 ${d.telat > 0 ? `<div class="mb-1 text-danger"><strong>Terlambat:</strong> ${d.telat} menit</div>` : ''}
                 ${d.lembur > 0 ? `<div class="mb-1 text-primary"><strong>Lembur:</strong> ${d.lembur} menit</div>` : ''}
@@ -715,13 +726,60 @@ function updateGpsUi() {
         $('#gps-status-box').css('background', inside ? '#ecfdf5' : '#fef2f2');
         $('#gps-icon').attr('class', inside ? 'bi bi-geo-alt-fill text-success fs-5' : 'bi bi-exclamation-triangle-fill text-danger fs-5');
         $('#gps-title').text(inside ? `Dalam Radius Toko (${currentDist} m)` : `Di Luar Radius Toko (${currentDist} m)`);
-        $('#gps-subtitle').text(`Maks jarak diizinkan: ${radiusMax} meter`);
+        $('#gps-subtitle').text(currentLocationAddress ? currentLocationAddress : `Maks jarak diizinkan: ${radiusMax} meter`);
     } else {
         $('#gps-status-box').css('background', '#eff6ff');
         $('#gps-icon').attr('class', 'bi bi-geo-alt-fill text-primary fs-5');
         $('#gps-title').text(`GPS Aktif (${currentLat.toFixed(5)}, ${currentLng.toFixed(5)})`);
-        $('#gps-subtitle').text('Titik koordinat cabang belum dikunci Admin');
+        $('#gps-subtitle').text(currentLocationAddress ? currentLocationAddress : 'Titik koordinat cabang belum dikunci Admin');
     }
+}
+
+function formatNominatimAddress(data) {
+    if (!data) return '';
+    const addr = data.address || {};
+    const road = (addr.road || addr.pedestrian || addr.footway || addr.path || '').trim();
+    const village = (addr.village || addr.suburb || '').trim();
+    const candidates = [data.name, addr.amenity, addr.shop, addr.building, addr.residential, addr.neighbourhood, addr.quarter, addr.hamlet];
+    let area = '';
+    for (const c of candidates) {
+        const s = (c || '').trim();
+        if (s && s.toLowerCase() !== road.toLowerCase() && s.toLowerCase() !== village.toLowerCase()) {
+            area = s;
+            break;
+        }
+    }
+    const villageLabel = village ? ((!/^(desa|kel)/i.test(village) && !addr.city) ? `Desa ${village}` : village) : '';
+    const town = (addr.city_district || addr.town || addr.subdistrict || addr.municipality || addr.city || '').trim();
+    const out = [];
+    const seen = new Set();
+    for (const part of [road, area, villageLabel, town]) {
+        if (!part) continue;
+        const low = part.toLowerCase();
+        const bare = low.replace(/^(desa|kel\.?)\s+/i, '');
+        if (seen.has(low) || seen.has(bare)) continue;
+        seen.add(low);
+        seen.add(bare);
+        out.push(part);
+    }
+    if (!out.length && data.display_name) {
+        return data.display_name.split(',').slice(0, 3).map(s => s.trim()).filter(Boolean).join(', ');
+    }
+    return out.join(', ');
+}
+
+function reverseGeocodeClient(lat, lng) {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1&accept-language=id`;
+    fetch(url)
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+            const label = formatNominatimAddress(data);
+            if (label) {
+                currentLocationAddress = label;
+                updateGpsUi();
+            }
+        })
+        .catch(() => {});
 }
 
 function detectGPS(lowAccuracyRetry = false) {
@@ -736,6 +794,7 @@ function detectGPS(lowAccuracyRetry = false) {
             currentLat = pos.coords.latitude;
             currentLng = pos.coords.longitude;
             updateGpsUi();
+            reverseGeocodeClient(currentLat, currentLng);
         },
         (err) => {
             if (!lowAccuracyRetry && err && err.code !== 1) {
@@ -871,6 +930,7 @@ $('#btn-submit-clock').on('click', function () {
             id_cabang: $('#absen-cabang').val(),
             latitude: currentLat,
             longitude: currentLng,
+            alamat_lokasi: currentLocationAddress,
             foto_base64: foto,
             catatan: $('#absen-catatan').val()
         },

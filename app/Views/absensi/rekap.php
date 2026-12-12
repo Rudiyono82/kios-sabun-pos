@@ -142,6 +142,7 @@
                             <th class="text-center">Masuk &amp; Selfie</th>
                             <th class="text-center">Pulang &amp; Selfie</th>
                             <th class="text-center">Status</th>
+                            <th style="min-width: 220px;">Lokasi Tempat (GPS)</th>
                             <th class="text-center">GPS / Jarak</th>
                             <th class="text-center">Lembur</th>
                             <th class="text-center">Aksi</th>
@@ -193,13 +194,51 @@
                                         <small class="d-block text-muted text-truncate" style="max-width:130px;font-size:0.7rem;" title="<?= esc($row['catatan']) ?>"><?= esc($row['catatan']) ?></small>
                                     <?php endif; ?>
                                 </td>
+                                <td class="small" style="min-width: 220px;">
+                                    <?php if (!empty($row['alamat_masuk']) || !empty($row['lat_masuk'])): ?>
+                                        <div class="mb-1">
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.65rem;">Masuk</span>
+                                            <?php if (!empty($row['alamat_masuk'])): ?>
+                                                <span class="text-dark fw-medium" style="font-size:0.78rem;"><?= esc($row['alamat_masuk']) ?></span>
+                                            <?php elseif (!empty($row['lat_masuk']) && !empty($row['lng_masuk'])): ?>
+                                                <a href="https://maps.google.com/?q=<?= esc($row['lat_masuk']) ?>,<?= esc($row['lng_masuk']) ?>" target="_blank" class="text-muted text-decoration-none" style="font-size:0.75rem;">
+                                                    <?= number_format((float)$row['lat_masuk'], 5) ?>, <?= number_format((float)$row['lng_masuk'], 5) ?>
+                                                </a>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($row['alamat_pulang']) || !empty($row['lat_pulang'])): ?>
+                                        <div>
+                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size:0.65rem;">Pulang</span>
+                                            <?php if (!empty($row['alamat_pulang'])): ?>
+                                                <span class="text-dark fw-medium" style="font-size:0.78rem;"><?= esc($row['alamat_pulang']) ?></span>
+                                            <?php elseif (!empty($row['lat_pulang']) && !empty($row['lng_pulang'])): ?>
+                                                <a href="https://maps.google.com/?q=<?= esc($row['lat_pulang']) ?>,<?= esc($row['lng_pulang']) ?>" target="_blank" class="text-muted text-decoration-none" style="font-size:0.75rem;">
+                                                    <?= number_format((float)$row['lat_pulang'], 5) ?>, <?= number_format((float)$row['lng_pulang'], 5) ?>
+                                                </a>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
+                                    <?php if (empty($row['alamat_masuk']) && empty($row['lat_masuk']) && empty($row['alamat_pulang']) && empty($row['lat_pulang'])): ?>
+                                        <span class="text-muted">-</span>
+                                    <?php endif; ?>
+                                </td>
                                 <td class="text-center small">
                                     <?php if (!empty($row['lat_masuk']) && !empty($row['lng_masuk'])): ?>
-                                        <a href="https://maps.google.com/?q=<?= esc($row['lat_masuk']) ?>,<?= esc($row['lng_masuk']) ?>" target="_blank" class="badge <?= ((int)$row['lokasi_masuk_valid'] === 1) ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' ?> text-decoration-none border">
-                                            <i class="bi bi-geo-alt-fill me-1"></i>
-                                            <?= $row['jarak_masuk_meter'] !== null ? ((int)$row['jarak_masuk_meter'] . ' m') : 'Peta' ?>
-                                        </a>
-                                    <?php else: ?>
+                                        <div>
+                                            <a href="https://maps.google.com/?q=<?= esc($row['lat_masuk']) ?>,<?= esc($row['lng_masuk']) ?>" target="_blank" class="badge <?= ((int)$row['lokasi_masuk_valid'] === 1) ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger' ?> text-decoration-none border" title="Lokasi GPS Masuk">
+                                                <i class="bi bi-geo-alt-fill me-1"></i>In: <?= $row['jarak_masuk_meter'] !== null ? ((int)$row['jarak_masuk_meter'] . ' m') : 'Peta' ?>
+                                            </a>
+                                        </div>
+                                    <?php endif; ?>
+                                    <?php if (!empty($row['lat_pulang']) && !empty($row['lng_pulang'])): ?>
+                                        <div class="mt-1">
+                                            <a href="https://maps.google.com/?q=<?= esc($row['lat_pulang']) ?>,<?= esc($row['lng_pulang']) ?>" target="_blank" class="badge <?= ((int)$row['lokasi_pulang_valid'] === 1) ? 'bg-primary-subtle text-primary' : 'bg-danger-subtle text-danger' ?> text-decoration-none border" title="Lokasi GPS Pulang">
+                                                <i class="bi bi-geo-alt-fill me-1"></i>Out: <?= $row['jarak_pulang_meter'] !== null ? ((int)$row['jarak_pulang_meter'] . ' m') : 'Peta' ?>
+                                            </a>
+                                        </div>
+                                    <?php endif; ?>
+                                    <?php if (empty($row['lat_masuk']) && empty($row['lat_pulang'])): ?>
                                         <span class="text-muted">-</span>
                                     <?php endif; ?>
                                 </td>
