@@ -1004,6 +1004,16 @@ $(document).ready(function () {
         $('#pwa-tip-card').removeAttr('style');
     }
 });
+
+// Otomatis refresh Kamera Live & GPS jika PWA Android dibuka kembali dari background/recent apps
+document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && $('#video-selfie').length) {
+        detectGPS();
+        if (!fallbackPhotoDataUrl) {
+            startCamera();
+        }
+    }
+});
 </script>
 </body>
 </html>
