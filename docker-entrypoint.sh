@@ -13,6 +13,11 @@ a2enmod mpm_prefork 2>/dev/null || true
 chown -R www-data:www-data /var/www/html/writable
 chmod -R 775 /var/www/html/writable
 
+# Ensure upload directory for product photos is writable
+mkdir -p /var/www/html/public/uploads/barang
+chown -R www-data:www-data /var/www/html/public/uploads
+chmod -R 775 /var/www/html/public/uploads
+
 # Automated database setup & migration to MySQL if configured
 if [ -n "$DB_HOST" ] || [ -n "$MYSQLHOST" ]; then
     echo "=========================================================="
