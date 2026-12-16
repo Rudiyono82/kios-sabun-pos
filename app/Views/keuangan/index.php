@@ -214,8 +214,8 @@
                             </td>
                             <td class="small text-muted"><?= esc($t['kode_user']) ?></td>
                             <td class="text-center">
-                                <?php if ($isKasAwal): ?>
-                                    <span class="badge bg-secondary-subtle text-muted border py-1 px-2" title="Modal kas awal laci tidak dapat dihapus manual">
+                                <?php if ($isKasAwal && empty($is_admin)): ?>
+                                    <span class="badge bg-secondary-subtle text-muted border py-1 px-2" title="Modal kas awal laci hanya dapat dihapus oleh Admin">
                                         <i class="bi bi-shield-lock-fill me-1"></i> Kas Awal
                                     </span>
                                 <?php elseif ($isPenjualan): ?>
@@ -228,7 +228,7 @@
                                         data-nama="<?= esc($t['nama_keuangan']) ?>"
                                         data-nominal="<?= number_format($t['total'], 0, ',', '.') ?>"
                                         data-locked="<?= $isLocked ? '1' : '0' ?>"
-                                        title="<?= $isLocked ? 'Hapus (Khusus Administrator)' : 'Hapus Catatan Kas (Otorisasi Super Admin)' ?>">
+                                        title="<?= $isKasAwal ? 'Hapus Kas Awal (Khusus Administrator)' : ($isLocked ? 'Hapus (Khusus Administrator)' : 'Hapus Catatan Kas (Otorisasi Super Admin)') ?>">
                                         <i class="bi bi-trash3-fill"></i>
                                     </button>
                                 <?php endif; ?>

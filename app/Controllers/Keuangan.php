@@ -198,11 +198,11 @@ class Keuangan extends BaseController
             ]);
         }
 
-        // 1. Kas awal laci kasir tidak bisa dihapus
-        if ($row['jenis_keuangan'] === 'Kas Awal') {
+        // 1. Kas awal laci kasir hanya bisa dihapus oleh admin (mis. untuk input ganda)
+        if ($row['jenis_keuangan'] === 'Kas Awal' && session()->get('role') !== 'admin') {
             return $this->response->setStatusCode(403)->setJSON([
                 'status' => 'error',
-                'message' => 'Kas awal laci kasir adalah modal dasar pembukaan toko dan TIDAK DAPAT dihapus!'
+                'message' => 'Kas awal laci kasir hanya dapat dihapus oleh Admin!'
             ]);
         }
 
