@@ -33,6 +33,7 @@ $routes->group('pos', ['filter' => 'auth'], function($routes) {
     $routes->post('simpan-semua-draft', 'Pos::simpanSemuaDraft');
     $routes->post('batal-draft', 'Pos::batalDraft');
     $routes->get('closing-status', 'Pos::closingStatus');
+    $routes->get('offline-snapshot', 'Pos::offlineSnapshot');
     $routes->get('cetak-struk/(:any)', 'Pos::cetakStruk/$1');
 });
 

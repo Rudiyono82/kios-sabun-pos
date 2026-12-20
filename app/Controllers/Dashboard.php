@@ -29,11 +29,56 @@ class Dashboard extends BaseController
 
         // Ambil data antrean pending stok aktif (status_eksekusi = 1: Belum Setuju & Setuju Menunggu Stok Habis)
         $pendingModel = new \App\Models\BarangPendingStokModel();
-        $pendingStok = $pendingModel->select('barang_pending_stok.*, barang.stok as stok_master_saat_ini, barang.satuan')
+        $pendingStok = $pendingModel->select('barang_pending_stok.*, barang.stok as stok_master_global, barang.satuan, pb.id_cabang as pembelian_cabang')
             ->join('barang', 'barang.id_barang = barang_pending_stok.id_barang', 'left')
+            ->join('pembelian pb', 'pb.no_beli = barang_pending_stok.ref_id', 'left')
             ->where('barang_pending_stok.status_eksekusi', 1)
             ->orderBy('barang_pending_stok.id', 'DESC')
             ->findAll(100);
+
+        // Gunakan stok aktual per cabang (stok_cabang) & akumulasi seluruh pending aktif per (id_barang, id_cabang)
+        $db = \Config\Database::connect();
+        $idBarangPendingList = array_values(array_unique(array_filter(array_column($pendingStok, 'id_barang'))));
+        $stokCabangMap = [];
+        $activePendingSumMap = [];
+        if (!empty($idBarangPendingList)) {
+            $scRows = $db->table('stok_cabang')
+                ->select('id_barang, id_cabang, stok')
+                ->whereIn('id_barang', $idBarangPendingList)
+                ->get()->getResultArray();
+            foreach ($scRows as $sc) {
+                $stokCabangMap[$sc['id_barang'] . '|' . (int) $sc['id_cabang']] = (float) $sc['stok'];
+            }
+
+            $actRows = $db->table('barang_pending_stok bps')
+                ->select('bps.id_barang, bps.stok_pending, pb.id_cabang as pembelian_cabang')
+                ->join('pembelian pb', 'pb.no_beli = bps.ref_id', 'left')
+                ->whereIn('bps.id_barang', $idBarangPendingList)
+                ->where('bps.status_eksekusi', 1)
+                ->get()->getResultArray();
+            foreach ($actRows as $ar) {
+                $arCab = $ar['pembelian_cabang'] !== null ? (int) $ar['pembelian_cabang'] : $userCabangId;
+                $k = $ar['id_barang'] . '|' . $arCab;
+                $activePendingSumMap[$k] = ($activePendingSumMap[$k] ?? 0.0) + (float) ($ar['stok_pending'] ?? 0);
+            }
+        }
+
+        foreach ($pendingStok as &$ps) {
+            $rowCab = $ps['pembelian_cabang'] !== null ? (int) $ps['pembelian_cabang'] : $userCabangId;
+            $key = $ps['id_barang'] . '|' . $rowCab;
+            $stokCabangNow = array_key_exists($key, $stokCabangMap)
+                ? $stokCabangMap[$key]
+                : (float) ($ps['stok_master_global'] ?? 0);
+            $totalPendingCab = $activePendingSumMap[$key] ?? (float) ($ps['stok_pending'] ?? 0);
+
+            if ($isAdmin) {
+                $ps['stok_master_saat_ini'] = $stokCabangNow;
+                $ps['stok_lama_estimasi'] = $stokCabangNow - $totalPendingCab;
+            } else {
+                unset($ps['stok_master_saat_ini'], $ps['stok_master_global'], $ps['stok_lama_estimasi']);
+            }
+        }
+        unset($ps);
 
         // Ambil data Draft Transaksi POS pasca-closing (untuk hari esok)
         $draftModel = new \App\Models\PosDraftModel();
@@ -56,7 +101,7 @@ class Dashboard extends BaseController
         $countPendingBelumSetuju = 0;
         $countPendingSetuju = 0;
         foreach ($pendingStok as $ps) {
-            if (($ps['status_persetujuan'] ?? '') === 'Belum Setuju') {
+            if (!$pendingModel->isApprovedStatus($ps['status_persetujuan'] ?? '')) {
                 $countPendingBelumSetuju++;
             } else {
                 $countPendingSetuju++;

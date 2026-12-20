@@ -259,10 +259,11 @@ class TransferStok extends BaseController
         $db = \Config\Database::connect();
         $db->transStart();
 
-        // Tambah stok ke cabang tujuan
+        // Tambah stok ke cabang tujuan & sinkronkan konsolidasi barang.stok
         foreach ($details as $item) {
             $qty = (float)$item['qty'];
             $this->stokCabangModel->updateStok($item['id_barang'], $transfer['id_cabang_tujuan'], $qty);
+            $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?) WHERE id_barang = ?", [$item['id_barang'], $item['id_barang']]);
 
             // Update qty_terima di detail
             $this->detailModel->update($item['id'], ['qty_terima' => $qty]);

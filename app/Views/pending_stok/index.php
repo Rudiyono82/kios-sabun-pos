@@ -167,7 +167,7 @@
                             <th>Info Belanja &amp; Ref</th>
                             <th>Barang</th>
                             <?php if ($is_admin): ?>
-                                <th class="text-center">Sisa Stok Toko</th>
+                                <th class="text-center">Sisa Stok Cabang</th>
                             <?php endif; ?>
                             <th class="text-center">Stok Pending</th>
                             <th>Harga Beli (Modal)</th>
@@ -190,11 +190,14 @@
                             <?php $no = 1; foreach ($list as $row): ?>
                                 <?php
                                     $statusPersetujuan = trim($row['status_persetujuan'] ?? 'Belum Setuju');
-                                    $isApproved = str_contains($statusPersetujuan, 'Setuju') && ($statusPersetujuan !== 'Belum Setuju');
+                                    $isApproved = !empty($row['is_approved_flag']);
                                     $isBelumSetuju = ($statusPersetujuan === 'Belum Setuju');
                                     $isSetujuUbah = ($statusPersetujuan === 'Setuju dengan Perubahan');
                                     $isSelesai = ($row['status_eksekusi'] == 0);
-                                    $stokToko = (float)($row['stok_master_saat_ini'] ?? 0);
+                                    $stokToko = (float)($row['stok_cabang_saat_ini'] ?? $row['stok_master_saat_ini'] ?? 0);
+                                    $stokLamaEst = isset($row['stok_lama_estimasi']) ? (float)$row['stok_lama_estimasi'] : null;
+                                    $totalPendingCab = (float)($row['total_pending_aktif_cabang'] ?? $row['stok_pending']);
+                                    $jmlPendingCab = (int)($row['jumlah_pending_aktif_cabang'] ?? 1);
                                 ?>
                                 <tr class="<?= $isBelumSetuju ? 'table-warning-subtle' : '' ?>">
                                     <td class="ps-3 text-muted small"><?= $no++ ?></td>
@@ -217,8 +220,20 @@
                                             <span class="badge <?= $stokToko <= 0 ? 'bg-danger text-white' : 'bg-success-subtle text-success border border-success-subtle' ?> px-2 py-1 fs-7">
                                                 <?= number_format($stokToko, 0, ',', '.') ?>
                                             </span>
-                                            <?php if ($stokToko <= 0 && !$isSelesai): ?>
-                                                <div class="text-danger fw-bold fs-8 mt-1">Stok Habis!</div>
+                                            <div class="text-muted fs-8 mt-1" title="Cabang asal stok">
+                                                <?= esc($row['nama_cabang_pending'] ?? 'Cabang Aktif') ?>
+                                            </div>
+                                            <?php if (!$isSelesai): ?>
+                                                <?php if ($stokToko <= 0 || ($stokLamaEst !== null && $stokLamaEst <= 0)): ?>
+                                                    <div class="text-danger fw-bold fs-8 mt-1">Stok Lama Habis!</div>
+                                                <?php elseif ($stokLamaEst !== null): ?>
+                                                    <div class="text-secondary fs-8 mt-1">
+                                                        Stok Lama: <strong><?= number_format($stokLamaEst, 0, ',', '.') ?></strong>
+                                                        <?php if ($jmlPendingCab > 1): ?>
+                                                            <br><span class="text-primary">(<?= $jmlPendingCab ?> antrean: +<?= number_format($totalPendingCab, 0, ',', '.') ?>)</span>
+                                                        <?php endif; ?>
+                                                    </div>
+                                                <?php endif; ?>
                                             <?php endif; ?>
                                         </td>
                                     <?php endif; ?>

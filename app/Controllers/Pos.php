@@ -98,6 +98,114 @@ class Pos extends BaseController
         ]);
     }
 
+    /**
+     * Snapshot katalog barang aktif + member untuk cache mode offline browser (IndexedDB).
+     * Mematuhi privasi finansial Kasir: tanpa harga_beli, tanpa profit, dan tanpa stok akhir untuk non-admin.
+     */
+    public function offlineSnapshot()
+    {
+        $db = \Config\Database::connect();
+        $idCabang = (int) (session()->get('id_cabang') ?: 1);
+        $isAdmin = (strtolower((string) (session()->get('role') ?? 'kasir')) === 'admin');
+
+        $rows = $db->table('barang b')
+            ->select('b.id, b.id_barang, b.barcode, b.nama_barang, b.satuan, b.harga_beli, b.harga_jual, b.harga_grosir, b.qty_paket_a, b.hrg_paket_a, b.qty_paket_b, b.hrg_paket_b, b.qty_paket_c, b.hrg_paket_c, b.is_jerigen, b.gambar, b.path_file, COALESCE(sc.stok, b.stok) as stok_cabang')
+            ->join('stok_cabang sc', 'sc.id_barang = b.id_barang AND sc.id_cabang = ' . $idCabang, 'left')
+            ->where('b.status', 'Aktif')
+            ->orderBy('b.nama_barang', 'ASC')
+            ->get()->getResultArray();
+
+        \App\Models\BarangModel::sanitizeImageList($rows);
+
+        // Batch-load pending aktif untuk menghindari query N+1
+        $pendingModel = new \App\Models\BarangPendingStokModel();
+        $pendingRows = $db->table('barang_pending_stok bps')
+            ->select('bps.id, bps.id_barang, bps.stok_pending, bps.status_persetujuan, bps.harga_beli, bps.harga_jual, bps.qty_paket_a, bps.harga_paket_a, bps.qty_paket_b, bps.harga_paket_b, bps.qty_paket_c, bps.harga_paket_c, pb.id_cabang as pembelian_cabang')
+            ->join('pembelian pb', 'pb.no_beli = bps.ref_id', 'left')
+            ->where('bps.status_eksekusi', 1)
+            ->orderBy('bps.id', 'ASC')
+            ->get()->getResultArray();
+
+        $firstPendingByItem = [];
+        $sumPendingByItem = [];
+        foreach ($pendingRows as $pr) {
+            $idBrg = $pr['id_barang'];
+            if (!isset($firstPendingByItem[$idBrg])) {
+                $firstPendingByItem[$idBrg] = $pr;
+            }
+            $rowCab = $pr['pembelian_cabang'] !== null ? (int) $pr['pembelian_cabang'] : $idCabang;
+            if ($rowCab === $idCabang) {
+                $sumPendingByItem[$idBrg] = ($sumPendingByItem[$idBrg] ?? 0.0) + (float) ($pr['stok_pending'] ?? 0);
+            }
+        }
+
+        $barangs = [];
+        foreach ($rows as $row) {
+            $idBrg = $row['id_barang'];
+            $rawStok = (float) ($row['stok_cabang'] ?? 0);
+            $isLocked = false;
+            $lockReason = '';
+
+            if (isset($firstPendingByItem[$idBrg])) {
+                $ap = $firstPendingByItem[$idBrg];
+                if (!$pendingModel->isMasterMatchingPending($row, $ap)) {
+                    $totPend = $sumPendingByItem[$idBrg] ?? (float) ($ap['stok_pending'] ?? 0);
+                    $stokLama = $rawStok - $totPend;
+                    $isApproved = $pendingModel->isApprovedStatus($ap['status_persetujuan'] ?? '');
+                    if (($stokLama <= 0 || $rawStok <= 0) && !$isApproved) {
+                        $isLocked = true;
+                        $lockReason = "Sisa stok lama barang {$row['nama_barang']} telah habis (0). Perubahan harga baru belum disetujui Admin di menu Pending Update Stok.";
+                    }
+                }
+            }
+
+            $itemOut = [
+                'id'                   => (int) $row['id'],
+                'id_barang'            => $idBrg,
+                'barcode'              => (string) ($row['barcode'] ?? ''),
+                'nama_barang'          => (string) ($row['nama_barang'] ?? ''),
+                'satuan'               => (string) ($row['satuan'] ?? 'PCS'),
+                'harga_jual'           => (float) ($row['harga_jual'] ?? 0),
+                'harga_grosir'         => (float) ($row['harga_grosir'] ?? 0),
+                'qty_paket_a'          => (int) ($row['qty_paket_a'] ?? 0),
+                'hrg_paket_a'          => (float) ($row['hrg_paket_a'] ?? 0),
+                'qty_paket_b'          => (int) ($row['qty_paket_b'] ?? 0),
+                'hrg_paket_b'          => (float) ($row['hrg_paket_b'] ?? 0),
+                'qty_paket_c'          => (int) ($row['qty_paket_c'] ?? 0),
+                'hrg_paket_c'          => (float) ($row['hrg_paket_c'] ?? 0),
+                'is_jerigen'           => (int) ($row['is_jerigen'] ?? 0),
+                'gambar'               => $row['gambar'] ?? null,
+                'path_file'            => $row['path_file'] ?? null,
+                'is_locked_unapproved' => $isLocked,
+                'lock_reason'          => $lockReason,
+                'stok'                 => $isAdmin ? $rawStok : null,
+            ];
+            $barangs[] = $itemOut;
+        }
+
+        $members = $db->table('member')
+            ->select('kode_member, nama, telepon, point')
+            ->orderBy('nama', 'ASC')
+            ->get()->getResultArray();
+        foreach ($members as &$m) {
+            $m['point'] = (float) ($m['point'] ?? 0);
+            $m['nilai_rupiah_poin'] = $m['point'] * 50;
+            $m['vouchers'] = [];
+        }
+        unset($m);
+
+        $kasAwalRow = $this->getKasAwalHariIni();
+
+        return $this->response->setJSON([
+            'status'       => 'success',
+            'synced_at'    => date('Y-m-d H:i:s'),
+            'id_cabang'    => $idCabang,
+            'has_kas_awal' => (!empty($kasAwalRow) && (float) ($kasAwalRow['total'] ?? 0) > 0),
+            'barangs'      => $barangs,
+            'members'      => $members,
+        ]);
+    }
+
     public function search()
     {
         $keyword = $this->request->getGet('term') ?? '';
@@ -112,9 +220,8 @@ class Pos extends BaseController
             $rawStok = (float)($item['stok'] ?? 0);
             $activePending = $pendingModel->getActivePending($item['id_barang']);
             if ($activePending) {
-                // Jika harga master saat ini SUDAH sama dengan harga pending, otomatis selesaikan pending
-                if ((float)($item['harga_beli'] ?? 0) == (float)$activePending['harga_beli'] && 
-                    (float)($item['harga_jual'] ?? 0) == (float)$activePending['harga_jual']) {
+                // Jika seluruh harga & paket master saat ini SUDAH sama dengan harga pending, otomatis selesaikan pending
+                if ($pendingModel->isMasterMatchingPending($item, $activePending)) {
                     $pendingModel->update($activePending['id'], [
                         'status_eksekusi'    => 0,
                         'status_persetujuan' => 'Setuju',
@@ -125,10 +232,10 @@ class Pos extends BaseController
                 }
             }
             if ($activePending) {
-                $stokPending = (float)$activePending['stok_pending'];
-                $stokLama = $rawStok - $stokPending;
-                $statusPersetujuan = trim($activePending['status_persetujuan']);
-                $isApproved = str_contains($statusPersetujuan, 'Setuju') && ($statusPersetujuan !== 'Belum Setuju');
+                $breakdown = $pendingModel->getStokLamaBreakdown($item['id_barang'], $idCabang, $rawStok);
+                $stokLama = $breakdown['stok_lama'];
+                $statusPersetujuan = trim((string) $activePending['status_persetujuan']);
+                $isApproved = $pendingModel->isApprovedStatus($statusPersetujuan);
                 $isOldStockDepleted = ($stokLama <= 0 || $rawStok <= 0);
 
                 if ($isOldStockDepleted && !$isApproved) {
@@ -450,8 +557,11 @@ class Pos extends BaseController
             $bayar = (float) str_replace(['.', ',', ' '], '', (string)($json['bayar'] ?? 0));
             $kembalian = $bayar - $grandTotal;
 
-            // 1.3 Debounce Check: Cek transaksi terakhir kasir ini dalam window 30 detik (sebelum potong stok & buat faktur/draft baru)
-            if ($isClosedToday) {
+            // 1.3 Debounce Check: Cek transaksi terakhir kasir ini dalam window 30 detik
+            // Dilewati untuk sinkronisasi antrean offline (karena 2 transaksi identik bisa tersimpan offline & disinkron berurutan;
+            // duplikasi sudah dijaga ketat oleh idempotency check client_token di atas)
+            $isOfflineSync = !empty($json['is_offline_sync']);
+            if (!$isOfflineSync && $isClosedToday) {
                 $lastDraftTx = $db->table('pos_draft_transaksi')
                     ->where('kode_user', $userCode)
                     ->where('id_cabang', $idCabang)
@@ -479,7 +589,7 @@ class Pos extends BaseController
                         ]);
                     }
                 }
-            } else {
+            } elseif (!$isOfflineSync) {
                 $lastTx = $db->table('penjualan')
                     ->where('kode_user', $userCode)
                     ->where('id_cabang', $idCabang)
@@ -554,10 +664,10 @@ class Pos extends BaseController
                     }
                 }
                 if ($activePending) {
-                    $stokPending = (float)$activePending['stok_pending'];
-                    $sisaStokLama = (float)$sisaStok - $stokPending;
-                    $statusPersetujuan = trim($activePending['status_persetujuan']);
-                    $isApproved = str_contains($statusPersetujuan, 'Setuju') && ($statusPersetujuan !== 'Belum Setuju');
+                    $breakdown = $pendingModel->getStokLamaBreakdown($item['id_barang'], $idCabang, (float)$sisaStok);
+                    $sisaStokLama = $breakdown['stok_lama'];
+                    $statusPersetujuan = trim((string) $activePending['status_persetujuan']);
+                    $isApproved = $pendingModel->isApprovedStatus($statusPersetujuan);
 
                     if ($sisaStokLama <= 0 || $sisaStok <= 0) {
                         if ($isApproved) {
@@ -601,6 +711,15 @@ class Pos extends BaseController
             }
 
             $nowTs = date('Y-m-d H:i:s');
+            if ($isOfflineSync && !empty($json['offline_timestamp'])) {
+                $parsedTs = strtotime((string) $json['offline_timestamp']);
+                // Terima timestamp transaksi offline hanya jika valid, tidak > 5 menit di masa depan, dan <= 7 hari ke belakang
+                if ($parsedTs !== false && $parsedTs <= (time() + 300) && $parsedTs >= (time() - 7 * 86400)) {
+                    $nowTs = date('Y-m-d H:i:s', $parsedTs);
+                }
+            }
+            $offlineRef = ($isOfflineSync && !empty($json['offline_ref'])) ? preg_replace('/[^A-Za-z0-9\-_]/', '', (string) $json['offline_ref']) : '';
+            $catatanTag = ($clientToken ? ' [TOKEN:' . $clientToken . ']' : '') . ($offlineRef !== '' ? ' [OFFLINE-SYNC:' . $offlineRef . ']' : '');
             if ($isClosedToday) {
                 // Mode Draft Pasca-Closing: simpan ke pos_draft_transaksi (TIDAK menambah omzet / data_keuangan hari ini)
                 $draftPayload = [
@@ -626,7 +745,7 @@ class Pos extends BaseController
                     'no_kartu'               => $json['no_kartu'] ?? null,
                     'total_profit'           => $totalProfit,
                     'client_token'           => $clientToken,
-                    'catatan'                => trim(($json['catatan'] ?? '') . ($clientToken ? ' [TOKEN:' . $clientToken . ']' : '')),
+                    'catatan'                => trim(($json['catatan'] ?? '') . $catatanTag),
                     'status'                 => 'Draft',
                     'created_at'             => $nowTs,
                 ];
@@ -672,7 +791,7 @@ class Pos extends BaseController
                     'no_kartu' => $json['no_kartu'] ?? null,
                     'total_profit' => $totalProfit,
                     'client_token' => $clientToken,
-                    'catatan' => trim(($json['catatan'] ?? '') . ($clientToken ? ' [TOKEN:' . $clientToken . ']' : '')),
+                    'catatan' => trim(($json['catatan'] ?? '') . $catatanTag),
                     'created_at' => $nowTs,
                 ]);
 
@@ -756,7 +875,7 @@ class Pos extends BaseController
                 $txDataForReceipt = [
                     'no_faktur'              => $noFaktur,
                     'nama_kasir'             => session()->get('nama_user') ?? 'Kasir',
-                    'tanggal'                => date('Y-m-d H:i:s'),
+                    'tanggal'                => $nowTs,
                     'total_item'             => $totalItem,
                     'total_qty'              => $totalQty,
                     'subtotal'               => $subtotal,

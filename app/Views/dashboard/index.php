@@ -345,8 +345,10 @@
                     <div class="list-group list-group-flush overflow-auto" style="max-height: 250px;">
                         <?php foreach (array_slice($pendingStok, 0, 10) as $item): 
                             $statusPersetujuan = trim($item['status_persetujuan'] ?? 'Belum Setuju');
-                            $isBelum = ($statusPersetujuan === 'Belum Setuju');
+                            $statusLower = strtolower($statusPersetujuan);
+                            $isBelum = ($statusLower === '' || $statusLower === 'belum setuju' || str_contains($statusLower, 'tolak') || str_contains($statusLower, 'batal') || !str_contains($statusLower, 'setuju'));
                             $stokToko = (float)($item['stok_master_saat_ini'] ?? 0);
+                            $stokLamaEst = isset($item['stok_lama_estimasi']) ? (float)$item['stok_lama_estimasi'] : null;
                         ?>
                             <div class="list-group-item px-0 py-2 border-bottom d-flex justify-content-between align-items-center">
                                 <div class="me-2 text-truncate">
@@ -366,7 +368,12 @@
                                         +<?= (float)$item['stok_pending'] ?> <?= esc($item['satuan'] ?? 'Pcs') ?>
                                     </span>
                                     <?php if ($isAdmin): ?>
-                                        <div class="text-muted mt-1" style="font-size: 0.68rem;">Sisa Toko: <strong><?= $stokToko ?></strong></div>
+                                        <div class="text-muted mt-1" style="font-size: 0.68rem;">
+                                            Sisa Cabang: <strong><?= number_format($stokToko, 0, ',', '.') ?></strong>
+                                            <?php if ($stokLamaEst !== null): ?>
+                                                · Lama: <strong class="<?= $stokLamaEst <= 0 ? 'text-danger' : 'text-dark' ?>"><?= number_format(max(0, $stokLamaEst), 0, ',', '.') ?></strong>
+                                            <?php endif; ?>
+                                        </div>
                                     <?php endif; ?>
                                 </div>
                             </div>

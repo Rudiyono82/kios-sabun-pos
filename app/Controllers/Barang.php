@@ -236,8 +236,21 @@ class Barang extends BaseController
             }
         }
 
+        $db = \Config\Database::connect();
+        $activeCabangId = (int) (session()->get('id_cabang') ?: 1);
+
         if ($id) {
+            $oldStok = (float) ($existing['stok'] ?? 0);
             $barangModel->update($id, $data);
+
+            // Jika Admin mengubah stok di form Master Barang, sinkronkan juga ke stok_cabang cabang aktif
+            if ($isAdmin && isset($data['stok']) && abs((float)$data['stok'] - $oldStok) > 0.001) {
+                $delta = (float)$data['stok'] - $oldStok;
+                $stokCabangModel = new \App\Models\StokCabangModel();
+                $stokCabangModel->updateStok($idBarang, $activeCabangId, $delta);
+                $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?) WHERE id_barang = ?", [$idBarang, $idBarang]);
+            }
+
             $msg = (!$isAdmin && ($existing['status'] ?? '') === 'Pending')
                 ? "Data pengajuan barang '{$namaBarang}' berhasil diperbarui (Status: PENDING menunggu persetujuan Admin)."
                 : 'Data barang berhasil diperbarui!';
@@ -249,6 +262,26 @@ class Barang extends BaseController
                 return redirect()->back()->withInput()->with('error', "Kode Barang '{$idBarang}' sudah ada di database!");
             }
             $barangModel->insert($data);
+
+            // Daftarkan stok_cabang: hanya cabang aktif yang menerima stok awal; cabang lain dimulai dari 0
+            $cabangs = $db->table('cabang')->where('status', 'Aktif')->get()->getResultArray();
+            foreach ($cabangs as $c) {
+                $cId = (int) $c['id'];
+                $cekSc = $db->table('stok_cabang')
+                    ->where('id_barang', $idBarang)
+                    ->where('id_cabang', $cId)
+                    ->get()->getRowArray();
+                if (!$cekSc) {
+                    $db->table('stok_cabang')->insert([
+                        'id_barang'  => $idBarang,
+                        'id_cabang'  => $cId,
+                        'stok'       => ($cId === $activeCabangId) ? (float) ($data['stok'] ?? 0) : 0.0,
+                        'min_stok'   => (float) ($data['min_stok'] ?? 5),
+                        'updated_at' => date('Y-m-d H:i:s'),
+                    ]);
+                }
+            }
+
             $msg = !$isAdmin
                 ? "Barang baru '{$namaBarang}' berhasil diajukan dengan status PENDING! Menunggu persetujuan Admin/Owner sebelum dapat dijual di POS atau dibeli."
                 : 'Barang baru berhasil ditambahkan dan langsung aktif!';
@@ -304,11 +337,36 @@ class Barang extends BaseController
         $barang = $barangModel->find($id);
 
         if ($barang) {
-            $selisih = $stokBaru - $barang['stok'];
-            $barangModel->update($id, ['stok' => $stokBaru]);
+            $db = \Config\Database::connect();
+            $idCabang = (int) (session()->get('id_cabang') ?: 1);
+
+            $sc = $db->table('stok_cabang')
+                ->where('id_barang', $barang['id_barang'])
+                ->where('id_cabang', $idCabang)
+                ->get()->getRowArray();
+
+            $stokLama = $sc !== null ? (float) $sc['stok'] : (float) $barang['stok'];
+            $selisih = $stokBaru - $stokLama;
+
+            // Sinkronkan ke stok_cabang terlebih dahulu agar tidak tertimpa balik saat transaksi POS/Pembelian
+            if ($sc !== null) {
+                $db->table('stok_cabang')->where('id', $sc['id'])->update([
+                    'stok'       => $stokBaru,
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            } else {
+                $db->table('stok_cabang')->insert([
+                    'id_barang'  => $barang['id_barang'],
+                    'id_cabang'  => $idCabang,
+                    'stok'       => $stokBaru,
+                    'min_stok'   => (float) ($barang['min_stok'] ?? 5),
+                    'updated_at' => date('Y-m-d H:i:s'),
+                ]);
+            }
+
+            $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?) WHERE id_barang = ?", [$barang['id_barang'], $barang['id_barang']]);
 
             // Catat kartu stok
-            $db = \Config\Database::connect();
             $db->table('kartu_stok')->insert([
                 'tanggal' => date('Y-m-d H:i:s'),
                 'id_barang' => $barang['id_barang'],
@@ -317,7 +375,7 @@ class Barang extends BaseController
                 'masuk' => $selisih > 0 ? $selisih : 0,
                 'keluar' => $selisih < 0 ? abs($selisih) : 0,
                 'sisa' => $stokBaru,
-                'keterangan' => 'Penyesuaian stok langsung / STO'
+                'keterangan' => 'Penyesuaian stok langsung / STO (Cabang #' . $idCabang . ')'
             ]);
 
             return $this->response->setJSON(['status' => 'success', 'message' => 'Stok berhasil diperbarui!']);
@@ -337,7 +395,7 @@ class Barang extends BaseController
         $idCabang = session()->get('id_cabang') ?: 1;
 
         $builder = $db->table('barang b')
-            ->select('b.id, b.id_barang, b.barcode, b.nama_barang, b.kategori_id, k.nama_kategori, b.satuan, b.harga_beli, b.harga_jual, b.harga_grosir, b.qty_paket_a, b.hrg_paket_a, b.qty_paket_b, b.hrg_paket_b, b.qty_paket_c, b.hrg_paket_c, b.status, b.gambar, b.path_file, b.kode_supplier_1, b.kode_supplier_2, s1.nama_supplier as nama_supplier_1, s2.nama_supplier as nama_supplier_2, CASE WHEN COALESCE(sc.stok, 0) > 0 THEN sc.stok ELSE b.stok END as stok_cabang, b.stok as stok_total')
+            ->select('b.id, b.id_barang, b.barcode, b.nama_barang, b.kategori_id, k.nama_kategori, b.satuan, b.harga_beli, b.harga_jual, b.harga_grosir, b.qty_paket_a, b.hrg_paket_a, b.qty_paket_b, b.hrg_paket_b, b.qty_paket_c, b.hrg_paket_c, b.status, b.gambar, b.path_file, b.kode_supplier_1, b.kode_supplier_2, s1.nama_supplier as nama_supplier_1, s2.nama_supplier as nama_supplier_2, COALESCE(sc.stok, b.stok) as stok_cabang, b.stok as stok_total')
             ->join('kategori k', 'k.id = b.kategori_id', 'left')
             ->join('supplier s1', 's1.kode_supplier = b.kode_supplier_1', 'left')
             ->join('supplier s2', 's2.kode_supplier = b.kode_supplier_2', 'left')
@@ -345,9 +403,9 @@ class Barang extends BaseController
 
         if ($tipe === 'penjualan') {
             // Permintaan User:
-            // Di penjualan: hanya data barang yang AKTIF dan STOKNYA TIDAK = 0 (stok > 0)
+            // Di penjualan: hanya data barang yang AKTIF dan STOKNYA di cabang aktif > 0
             $builder->where('b.status', 'Aktif')
-                    ->where('(COALESCE(sc.stok, 0) > 0 OR COALESCE(b.stok, 0) > 0)');
+                    ->where('COALESCE(sc.stok, b.stok) > 0');
         } else {
             // Permintaan User:
             // Di pembelian / retur: semua barang sesuai suppliernya (master barang & riwayat pembelian) dan SEMUA STATUS (Aktif maupun Nonaktif)
@@ -450,19 +508,23 @@ class Barang extends BaseController
         ]);
 
         // Pastikan record stok_cabang terdaftar untuk setiap cabang aktif
+        // Stok awal hanya diberikan ke cabang aktif agar tidak menggandakan stok antar cabang
         $db = \Config\Database::connect();
+        $activeCabangId = (int) (session()->get('id_cabang') ?: 1);
         $cabangs = $db->table('cabang')->where('status', 'Aktif')->get()->getResultArray();
         foreach ($cabangs as $c) {
+            $cId = (int) $c['id'];
             $cek = $db->table('stok_cabang')
                 ->where('id_barang', $barang['id_barang'])
-                ->where('id_cabang', $c['id'])
+                ->where('id_cabang', $cId)
                 ->get()->getRowArray();
             if (!$cek) {
                 $db->table('stok_cabang')->insert([
-                    'id_barang' => $barang['id_barang'],
-                    'id_cabang' => $c['id'],
-                    'stok'      => (float)($barang['stok'] ?? 0),
-                    'min_stok'  => (float)($barang['min_stok'] ?? 5),
+                    'id_barang'  => $barang['id_barang'],
+                    'id_cabang'  => $cId,
+                    'stok'       => ($cId === $activeCabangId) ? (float) ($barang['stok'] ?? 0) : 0.0,
+                    'min_stok'   => (float) ($barang['min_stok'] ?? 5),
+                    'updated_at' => date('Y-m-d H:i:s'),
                 ]);
             }
         }

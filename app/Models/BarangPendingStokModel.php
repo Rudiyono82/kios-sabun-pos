@@ -54,6 +54,101 @@ class BarangPendingStokModel extends Model
     }
 
     /**
+     * Cek apakah status persetujuan sudah disetujui (case-insensitive).
+     * Mencakup: "Setuju", "Setuju dengan Perubahan", "Disetujui"
+     * Menolak: "Belum Setuju", "Ditolak", "Dibatalkan", kosong
+     */
+    public function isApprovedStatus(?string $statusPersetujuan): bool
+    {
+        $s = strtolower(trim((string) ($statusPersetujuan ?? '')));
+        if ($s === '' || $s === 'belum setuju' || str_contains($s, 'tolak') || str_contains($s, 'batal')) {
+            return false;
+        }
+        return str_contains($s, 'setuju');
+    }
+
+    /**
+     * Ambil id_cabang terkait sebuah baris pending berdasarkan nota pembelian (ref_id),
+     * atau fallback ke cabang aktif sesi.
+     */
+    public function getPendingBranchId(array $pending, ?int $fallbackCabangId = null): int
+    {
+        $fallback = $fallbackCabangId ?: (int) (session()->get('id_cabang') ?: 1);
+        $refId = trim((string) ($pending['ref_id'] ?? ''));
+        if ($refId !== '') {
+            $pb = $this->db->table('pembelian')
+                ->select('id_cabang')
+                ->where('no_beli', $refId)
+                ->get()->getRowArray();
+            if ($pb && !empty($pb['id_cabang'])) {
+                return (int) $pb['id_cabang'];
+            }
+        }
+        return $fallback;
+    }
+
+    /**
+     * Ambil stok aktual per cabang (dari tabel stok_cabang).
+     * Jika baris stok_cabang ADA (termasuk bernilai 0), TIDAK fallback ke barang.stok.
+     */
+    public function getBranchStok(string $idBarang, int $idCabang): float
+    {
+        $sc = $this->db->table('stok_cabang')
+            ->select('stok')
+            ->where('id_barang', $idBarang)
+            ->where('id_cabang', $idCabang)
+            ->get()->getRowArray();
+
+        if ($sc !== null) {
+            return (float) ($sc['stok'] ?? 0);
+        }
+
+        $brg = $this->db->table('barang')
+            ->select('stok')
+            ->where('id_barang', $idBarang)
+            ->get()->getRowArray();
+        return (float) ($brg['stok'] ?? 0);
+    }
+
+    /**
+     * Hitung total stok_pending dari seluruh antrean aktif (status_eksekusi = 1)
+     * untuk barang tertentu pada cabang tertentu.
+     */
+    public function getTotalPendingQtyForCabang(string $idBarang, int $idCabang): float
+    {
+        $rows = $this->db->table('barang_pending_stok bps')
+            ->select('bps.stok_pending, pb.id_cabang as pembelian_cabang')
+            ->join('pembelian pb', 'pb.no_beli = bps.ref_id', 'left')
+            ->where('bps.id_barang', $idBarang)
+            ->where('bps.status_eksekusi', 1)
+            ->get()->getResultArray();
+
+        $total = 0.0;
+        foreach ($rows as $r) {
+            $rowCabang = $r['pembelian_cabang'] !== null ? (int) $r['pembelian_cabang'] : $idCabang;
+            if ($rowCabang === $idCabang) {
+                $total += (float) ($r['stok_pending'] ?? 0);
+            }
+        }
+        return $total;
+    }
+
+    /**
+     * Ambil rincian sisa stok cabang, total pending aktif cabang, dan sisa stok lama.
+     */
+    public function getStokLamaBreakdown(string $idBarang, int $idCabang, ?float $knownBranchStok = null): array
+    {
+        $stokCabang = $knownBranchStok !== null ? $knownBranchStok : $this->getBranchStok($idBarang, $idCabang);
+        $totalPending = $this->getTotalPendingQtyForCabang($idBarang, $idCabang);
+        return [
+            'id_cabang'     => $idCabang,
+            'stok_cabang'   => $stokCabang,
+            'total_pending' => $totalPending,
+            'stok_lama'     => $stokCabang - $totalPending,
+        ];
+    }
+
+    /**
      * Ambil data pending aktif untuk barang tertentu (eksekusi = 1)
      */
     public function getActivePending(string $idBarang): ?array
@@ -126,10 +221,10 @@ class BarangPendingStokModel extends Model
             ];
         }
 
-        // Cek syarat mutlak: Status persetujuan HARUS mengandung kata "Setuju"
-        // Mencakup: "Setuju" dan "Setuju dengan Perubahan"
-        $statusPersetujuan = trim($pending['status_persetujuan']);
-        if (!str_contains($statusPersetujuan, 'Setuju') || $statusPersetujuan === 'Belum Setuju') {
+        // Cek syarat mutlak: Status persetujuan HARUS sudah disetujui (case-insensitive)
+        // Mencakup: "Setuju", "Setuju dengan Perubahan", "Disetujui"
+        $statusPersetujuan = trim((string) $pending['status_persetujuan']);
+        if (!$this->isApprovedStatus($statusPersetujuan)) {
             if (!$isNested) $db->transRollback();
             return [
                 'success' => false,

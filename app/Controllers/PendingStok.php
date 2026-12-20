@@ -23,15 +23,19 @@ class PendingStok extends BaseController
         $filterStatus = $this->request->getGet('status') ?: 'all';
         $keyword      = trim($this->request->getGet('q') ?: '');
 
-        $builder = $this->pendingModel->select('barang_pending_stok.*, barang.stok as stok_master_saat_ini, barang.satuan')
-            ->join('barang', 'barang.id_barang = barang_pending_stok.id_barang', 'left');
+        $db = \Config\Database::connect();
+        $activeCabangId = (int) (session()->get('id_cabang') ?: 1);
+
+        $builder = $this->pendingModel->select('barang_pending_stok.*, barang.stok as stok_master_global, barang.satuan, pb.id_cabang as pembelian_cabang')
+            ->join('barang', 'barang.id_barang = barang_pending_stok.id_barang', 'left')
+            ->join('pembelian pb', 'pb.no_beli = barang_pending_stok.ref_id', 'left');
 
         if ($filterStatus === 'belum_setuju') {
             $builder->where('barang_pending_stok.status_eksekusi', 1)
                     ->where('barang_pending_stok.status_persetujuan', 'Belum Setuju');
         } elseif ($filterStatus === 'setuju') {
             $builder->where('barang_pending_stok.status_eksekusi', 1)
-                    ->where('barang_pending_stok.status_persetujuan', 'Setuju');
+                    ->whereIn('barang_pending_stok.status_persetujuan', ['Setuju', 'Disetujui']);
         } elseif ($filterStatus === 'setuju_perubahan') {
             $builder->where('barang_pending_stok.status_eksekusi', 1)
                     ->where('barang_pending_stok.status_persetujuan', 'Setuju dengan Perubahan');
@@ -53,15 +57,76 @@ class PendingStok extends BaseController
             ->orderBy('barang_pending_stok.id', 'DESC')
             ->findAll();
 
-        // Hitung Ringkasan Metrik
-        $countBelumSetuju = $this->pendingModel->where('status_eksekusi', 1)->where('status_persetujuan', 'Belum Setuju')->countAllResults();
-        $countSetuju = $this->pendingModel->where('status_eksekusi', 1)->where('status_persetujuan', 'Setuju')->countAllResults();
-        $countSetujuPerubahan = $this->pendingModel->where('status_eksekusi', 1)->where('status_persetujuan', 'Setuju dengan Perubahan')->countAllResults();
-        $countSelesai = $this->pendingModel->where('status_eksekusi', 0)->countAllResults();
-        $countTotalAktif = $countBelumSetuju + $countSetuju + $countSetujuPerubahan;
+        // Hitung stok aktual per cabang & total antrean pending aktif per (id_barang, id_cabang)
+        // Kompatibel penuh SQLite & MySQL tanpa ketergantungan pada barang.stok konsolidasi
+        $cabangRows = $db->table('cabang')->select('id, nama_cabang')->get()->getResultArray();
+        $cabangMap = [];
+        foreach ($cabangRows as $c) {
+            $cabangMap[(int) $c['id']] = $c['nama_cabang'];
+        }
+
+        $idBarangList = array_values(array_unique(array_filter(array_column($list, 'id_barang'))));
+        $stokCabangMap = [];
+        $activePendingSumMap = [];
+        $activePendingCountMap = [];
+
+        if (!empty($idBarangList)) {
+            $scRows = $db->table('stok_cabang')
+                ->select('id_barang, id_cabang, stok')
+                ->whereIn('id_barang', $idBarangList)
+                ->get()->getResultArray();
+            foreach ($scRows as $sc) {
+                $stokCabangMap[$sc['id_barang'] . '|' . (int) $sc['id_cabang']] = (float) $sc['stok'];
+            }
+
+            $actRows = $db->table('barang_pending_stok bps')
+                ->select('bps.id_barang, bps.stok_pending, pb.id_cabang as pembelian_cabang')
+                ->join('pembelian pb', 'pb.no_beli = bps.ref_id', 'left')
+                ->whereIn('bps.id_barang', $idBarangList)
+                ->where('bps.status_eksekusi', 1)
+                ->get()->getResultArray();
+            foreach ($actRows as $ar) {
+                $arCab = $ar['pembelian_cabang'] !== null ? (int) $ar['pembelian_cabang'] : $activeCabangId;
+                $k = $ar['id_barang'] . '|' . $arCab;
+                $activePendingSumMap[$k] = ($activePendingSumMap[$k] ?? 0.0) + (float) ($ar['stok_pending'] ?? 0);
+                $activePendingCountMap[$k] = ($activePendingCountMap[$k] ?? 0) + 1;
+            }
+        }
 
         $userRole = strtolower(session()->get('role') ?? 'kasir');
         $isAdmin = ($userRole === 'admin' || $userRole === 'owner');
+
+        foreach ($list as &$row) {
+            $rowCab = $row['pembelian_cabang'] !== null ? (int) $row['pembelian_cabang'] : $activeCabangId;
+            $key = $row['id_barang'] . '|' . $rowCab;
+            $hasSc = array_key_exists($key, $stokCabangMap);
+            $stokCabangNow = $hasSc ? $stokCabangMap[$key] : (float) ($row['stok_master_global'] ?? 0);
+            $totalPendingCab = $activePendingSumMap[$key] ?? (float) ($row['stok_pending'] ?? 0);
+            $countPendingCab = $activePendingCountMap[$key] ?? 0;
+
+            $row['id_cabang_pending'] = $rowCab;
+            $row['nama_cabang_pending'] = $cabangMap[$rowCab] ?? ('Cabang #' . $rowCab);
+            $row['is_approved_flag'] = $this->pendingModel->isApprovedStatus($row['status_persetujuan'] ?? '');
+
+            if ($isAdmin) {
+                $row['stok_master_saat_ini'] = $stokCabangNow;
+                $row['stok_cabang_saat_ini'] = $stokCabangNow;
+                $row['total_pending_aktif_cabang'] = $totalPendingCab;
+                $row['jumlah_pending_aktif_cabang'] = $countPendingCab;
+                $row['stok_lama_estimasi'] = ($row['status_eksekusi'] == 1) ? ($stokCabangNow - $totalPendingCab) : null;
+            } else {
+                // Keamanan privasi stok: jangan kirim angka sisa stok ke role Kasir
+                unset($row['stok_master_saat_ini'], $row['stok_master_global'], $row['stok_cabang_saat_ini'], $row['stok_lama_estimasi']);
+            }
+        }
+        unset($row);
+
+        // Hitung Ringkasan Metrik
+        $countBelumSetuju = $this->pendingModel->where('status_eksekusi', 1)->where('status_persetujuan', 'Belum Setuju')->countAllResults();
+        $countSetuju = $this->pendingModel->where('status_eksekusi', 1)->whereIn('status_persetujuan', ['Setuju', 'Disetujui'])->countAllResults();
+        $countSetujuPerubahan = $this->pendingModel->where('status_eksekusi', 1)->where('status_persetujuan', 'Setuju dengan Perubahan')->countAllResults();
+        $countSelesai = $this->pendingModel->where('status_eksekusi', 0)->countAllResults();
+        $countTotalAktif = $countBelumSetuju + $countSetuju + $countSetujuPerubahan;
 
         $data = [
             'title'                => 'Daftar Pending Update Stok & Harga Barang',
@@ -117,11 +182,13 @@ class PendingStok extends BaseController
             ['status_baru' => 'Setuju', 'user_approved' => $adminUser]
         );
 
-        // SOP OPSI 3: Cek apakah stok lama sudah kosong (0)
-        $db = \Config\Database::connect();
-        $barang = $db->table('barang')->where('id_barang', $pending['id_barang'])->get()->getRowArray();
-        $stokSaatIni = (float)($barang['stok'] ?? 0);
-        $stokLama = $stokSaatIni - (float)$pending['stok_pending'];
+        // SOP OPSI 3: Cek apakah stok lama di cabang terkait sudah kosong (0)
+        // Menggunakan stok_cabang aktual & akumulasi seluruh antrean pending aktif cabang tsb
+        $targetCabangId = $this->pendingModel->getPendingBranchId($pending);
+        $breakdown = $this->pendingModel->getStokLamaBreakdown($pending['id_barang'], $targetCabangId);
+        $stokSaatIni = $breakdown['stok_cabang'];
+        $totalPendingAktif = $breakdown['total_pending'];
+        $stokLama = $breakdown['stok_lama'];
 
         if ($stokLama <= 0 || $stokSaatIni <= 0) {
             // Stok lama kosong/0: Langsung update harga Master Barang sekarang juga!
@@ -133,18 +200,22 @@ class PendingStok extends BaseController
                 ]);
             }
             return $this->response->setJSON([
-                'status'           => 'success',
-                'promoted'         => true,
-                'stok_lama'        => max(0, $stokLama),
-                'message'          => "Perubahan harga barang [{$pending['nama_barang']}] berhasil disetujui. Karena stok lama kosong (0), harga Master Barang langsung aktif dan diperbarui otomatis."
+                'status'              => 'success',
+                'promoted'            => true,
+                'stok_cabang'         => $stokSaatIni,
+                'total_pending_aktif' => $totalPendingAktif,
+                'stok_lama'           => max(0, $stokLama),
+                'message'             => "Perubahan harga barang [{$pending['nama_barang']}] berhasil disetujui. Karena sisa stok lama di cabang ini sudah kosong (0) [Stok cabang: {$stokSaatIni}, total pending aktif: {$totalPendingAktif}], harga Master Barang langsung aktif dan diperbarui otomatis."
             ]);
         }
 
         return $this->response->setJSON([
-            'status'           => 'success',
-            'promoted'         => false,
-            'stok_lama'        => $stokLama,
-            'message'          => "Perubahan harga barang [{$pending['nama_barang']}] berhasil disetujui. Sisa stok lama ({$stokLama}) masih ada, harga baru akan aktif otomatis di kasir saat stok lama habis terjual."
+            'status'              => 'success',
+            'promoted'            => false,
+            'stok_cabang'         => $stokSaatIni,
+            'total_pending_aktif' => $totalPendingAktif,
+            'stok_lama'           => $stokLama,
+            'message'             => "Perubahan harga barang [{$pending['nama_barang']}] berhasil disetujui. Sisa stok lama di cabang ini ({$stokLama}) masih ada [Stok cabang: {$stokSaatIni}, total pending aktif: {$totalPendingAktif}], harga baru akan aktif otomatis di kasir saat stok lama habis terjual."
         ]);
     }
 
@@ -259,11 +330,12 @@ class PendingStok extends BaseController
             $updateData
         );
 
-        // SOP OPSI 3: Cek apakah stok lama sudah kosong (0)
-        $db = \Config\Database::connect();
-        $barang = $db->table('barang')->where('id_barang', $pending['id_barang'])->get()->getRowArray();
-        $stokSaatIni = (float)($barang['stok'] ?? 0);
-        $stokLama = $stokSaatIni - (float)$pending['stok_pending'];
+        // SOP OPSI 3: Cek apakah stok lama di cabang terkait sudah kosong (0)
+        $targetCabangId = $this->pendingModel->getPendingBranchId($pending);
+        $breakdown = $this->pendingModel->getStokLamaBreakdown($pending['id_barang'], $targetCabangId);
+        $stokSaatIni = $breakdown['stok_cabang'];
+        $totalPendingAktif = $breakdown['total_pending'];
+        $stokLama = $breakdown['stok_lama'];
 
         if ($stokLama <= 0 || $stokSaatIni <= 0) {
             // Stok lama kosong/0: Langsung update harga Master Barang sekarang juga!
@@ -275,18 +347,22 @@ class PendingStok extends BaseController
                 ]);
             }
             return $this->response->setJSON([
-                'status'           => 'success',
-                'promoted'         => true,
-                'stok_lama'        => max(0, $stokLama),
-                'message'          => "Harga barang [{$pending['nama_barang']}] berhasil direvisi & disetujui. Karena stok lama kosong (0), harga Master Barang langsung aktif dan diperbarui otomatis."
+                'status'              => 'success',
+                'promoted'            => true,
+                'stok_cabang'         => $stokSaatIni,
+                'total_pending_aktif' => $totalPendingAktif,
+                'stok_lama'           => max(0, $stokLama),
+                'message'             => "Harga barang [{$pending['nama_barang']}] berhasil direvisi & disetujui. Karena sisa stok lama di cabang ini sudah kosong (0) [Stok cabang: {$stokSaatIni}, total pending aktif: {$totalPendingAktif}], harga Master Barang langsung aktif dan diperbarui otomatis."
             ]);
         }
 
         return $this->response->setJSON([
-            'status'           => 'success',
-            'promoted'         => false,
-            'stok_lama'        => $stokLama,
-            'message'          => "Harga barang [{$pending['nama_barang']}] berhasil direvisi & disetujui. Sisa stok lama ({$stokLama}) masih ada, harga baru akan aktif otomatis di kasir saat stok lama habis terjual."
+            'status'              => 'success',
+            'promoted'            => false,
+            'stok_cabang'         => $stokSaatIni,
+            'total_pending_aktif' => $totalPendingAktif,
+            'stok_lama'           => $stokLama,
+            'message'             => "Harga barang [{$pending['nama_barang']}] berhasil direvisi & disetujui. Sisa stok lama di cabang ini ({$stokLama}) masih ada [Stok cabang: {$stokSaatIni}, total pending aktif: {$totalPendingAktif}], harga baru akan aktif otomatis di kasir saat stok lama habis terjual."
         ]);
     }
 
@@ -334,11 +410,13 @@ class PendingStok extends BaseController
             ]);
         }
 
+        $idCabang = (int) (session()->get('id_cabang') ?: 1);
         $activePending = $this->pendingModel->getActivePending($idBarang);
         if (!$activePending) {
+            $stokCabangNow = $this->pendingModel->getBranchStok($idBarang, $idCabang);
             return $this->response->setJSON([
                 'has_pending' => false,
-                'stok_master' => (float) $barang['stok']
+                'stok_master' => $stokCabangNow
             ]);
         }
 
@@ -350,19 +428,21 @@ class PendingStok extends BaseController
                 'catatan'            => ($activePending['catatan'] ? $activePending['catatan'] . ' | ' : '') . 'Harga master sudah sesuai (auto-closed)',
                 'updated_at'         => date('Y-m-d H:i:s')
             ]);
+            $stokCabangNow = $this->pendingModel->getBranchStok($idBarang, $idCabang);
             return $this->response->setJSON([
                 'has_pending' => false,
-                'stok_master' => (float) $barang['stok']
+                'stok_master' => $stokCabangNow
             ]);
         }
 
-        $statusPersetujuan = trim($activePending['status_persetujuan']);
-        $isApproved = str_contains($statusPersetujuan, 'Setuju') && ($statusPersetujuan !== 'Belum Setuju');
+        $statusPersetujuan = trim((string) $activePending['status_persetujuan']);
+        $isApproved = $this->pendingModel->isApprovedStatus($statusPersetujuan);
 
-        $stokToko = (float) $barang['stok'];
-        $stokPending = (float) $activePending['stok_pending'];
-        $stokLama = $stokToko - $stokPending;
-        // Jika sisa stok lama toko sudah habis (<= 0)
+        $breakdown = $this->pendingModel->getStokLamaBreakdown($idBarang, $idCabang);
+        $stokToko = $breakdown['stok_cabang'];
+        $stokPending = $breakdown['total_pending'];
+        $stokLama = $breakdown['stok_lama'];
+        // Jika sisa stok lama cabang sudah habis (<= 0)
         $isOldStockDepleted = ($stokLama <= 0 || $stokToko <= 0);
 
         // SOP OPSI 3: Jika stok lama habis tapi status belum disetujui Admin, barang DIKUNCI dari penjualan

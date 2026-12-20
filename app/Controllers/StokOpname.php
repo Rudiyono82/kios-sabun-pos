@@ -104,6 +104,8 @@ class StokOpname extends BaseController
         $totalNilaiSelisih = 0;
         $detailRecords = [];
 
+        $idCabang = (int) (session()->get('id_cabang') ?: 1);
+
         foreach ($idBarangList as $idx => $idBarang) {
             // Cek apakah input fisik diisi
             $rawFisik = $stokFisikList[$idx] ?? '';
@@ -115,7 +117,12 @@ class StokOpname extends BaseController
             $barang = $db->table('barang')->where('id_barang', $idBarang)->get()->getRowArray();
             if (!$barang) continue;
 
-            $stokSistem = (float)$barang['stok'];
+            // Acuan stok sistem selalu dari stok_cabang milik cabang aktif
+            $scRow = $db->table('stok_cabang')
+                ->where('id_barang', $idBarang)
+                ->where('id_cabang', $idCabang)
+                ->get()->getRowArray();
+            $stokSistem = $scRow !== null ? (float) $scRow['stok'] : (float) $barang['stok'];
             $stokFisik = (float)$rawFisik;
             if ($stokFisik < 0) $stokFisik = 0;
 
@@ -128,12 +135,23 @@ class StokOpname extends BaseController
             if ($selisih < 0) $totalMinus += abs($selisih);
             $totalNilaiSelisih += $nilaiSelisih;
 
-            // Jika ada selisih, update stok sistem dan catat mutasi kartu stok
+            // Jika ada selisih, update stok_cabang + konsolidasi barang.stok dan catat kartu stok
             if ($selisih != 0) {
-                $db->table('barang')->where('id_barang', $idBarang)->update([
-                    'stok' => $stokFisik,
-                    'updated_at' => date('Y-m-d H:i:s')
-                ]);
+                if ($scRow !== null) {
+                    $db->table('stok_cabang')->where('id', $scRow['id'])->update([
+                        'stok'       => $stokFisik,
+                        'updated_at' => date('Y-m-d H:i:s'),
+                    ]);
+                } else {
+                    $db->table('stok_cabang')->insert([
+                        'id_barang'  => $idBarang,
+                        'id_cabang'  => $idCabang,
+                        'stok'       => $stokFisik,
+                        'min_stok'   => (float) ($barang['min_stok'] ?? 5),
+                        'updated_at' => date('Y-m-d H:i:s'),
+                    ]);
+                }
+                $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?), updated_at = ? WHERE id_barang = ?", [$idBarang, date('Y-m-d H:i:s'), $idBarang]);
 
                 if ($selisih > 0) {
                     $db->table('kartu_stok')->insert([
@@ -289,8 +307,9 @@ class StokOpname extends BaseController
 
         $db->transStart();
 
-        // Ambil rincian STO untuk mengembalikan stok ke kondisi sebelum STO
+        // Ambil rincian STO untuk mengembalikan stok cabang & konsolidasi master ke kondisi sebelum STO
         $items = $db->table('stok_opname_detail')->where('sto_id', $id)->get()->getResultArray();
+        $idCabang = (int) (session()->get('id_cabang') ?: 1);
 
         foreach ($items as $it) {
             $idBarang = $it['id_barang'];
@@ -299,10 +318,25 @@ class StokOpname extends BaseController
 
             // Jika pernah ada penyesuaian (selisih != 0), kembalikan ke stok sistem semula
             if ($selisih != 0) {
-                $db->table('barang')->where('id_barang', $idBarang)->update([
-                    'stok' => $stokSistemSemula,
-                    'updated_at' => date('Y-m-d H:i:s')
-                ]);
+                $scRow = $db->table('stok_cabang')
+                    ->where('id_barang', $idBarang)
+                    ->where('id_cabang', $idCabang)
+                    ->get()->getRowArray();
+                if ($scRow !== null) {
+                    $db->table('stok_cabang')->where('id', $scRow['id'])->update([
+                        'stok'       => $stokSistemSemula,
+                        'updated_at' => date('Y-m-d H:i:s'),
+                    ]);
+                } else {
+                    $db->table('stok_cabang')->insert([
+                        'id_barang'  => $idBarang,
+                        'id_cabang'  => $idCabang,
+                        'stok'       => $stokSistemSemula,
+                        'min_stok'   => 5,
+                        'updated_at' => date('Y-m-d H:i:s'),
+                    ]);
+                }
+                $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?), updated_at = ? WHERE id_barang = ?", [$idBarang, date('Y-m-d H:i:s'), $idBarang]);
 
                 // Catat mutasi pembatalan di kartu stok
                 if ($selisih > 0) {

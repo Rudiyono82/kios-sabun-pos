@@ -378,7 +378,11 @@ class Pembelian extends BaseController
             }
         }
 
-        // 2. Hapus detail & master pembelian
+        // 2. Hapus detail & master pembelian serta antrean pending stok terkait (jika belum dieksekusi)
+        $db->table('barang_pending_stok')
+            ->where('ref_id', $noBeli)
+            ->where('status_eksekusi', 1)
+            ->delete();
         $db->table('pembelian_detail')->where('no_beli', $noBeli)->delete();
         $db->table('pembelian')->where('no_beli', $noBeli)->delete();
 
@@ -480,7 +484,7 @@ class Pembelian extends BaseController
             'qty_paket_c'        => (int)$qtyPaketC,
             'harga_paket_c'      => (float)$hrgPaketC,
             'status_persetujuan' => $statusPersetujuan,
-            'status_eksekusi'    => 1,
+            'status_eksekusi'    => ($statusPersetujuan === 'Setuju') ? 0 : 1,
             'user_input'         => session()->get('nama_user') ?? (session()->get('kode_user') ?? 'KASIR1'),
             'user_approved'      => $userApproved,
             'tgl_approved'       => $tglApproved,

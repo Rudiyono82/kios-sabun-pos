@@ -51,6 +51,11 @@
                 <i class="bi bi-printer-fill text-warning me-1"></i>Struk Rekap Harian
             </a>
         <?php endif; ?>
+        <button type="button" id="btn-pos-offline-status" class="btn btn-sm btn-outline-success fw-semibold shadow-sm d-flex align-items-center gap-1" title="Status Koneksi & Antrean Transaksi Offline (Klik untuk kelola)">
+            <span id="pos-offline-dot" class="rounded-circle bg-success d-inline-block" style="width: 8px; height: 8px;"></span>
+            <span id="pos-offline-label">Online</span>
+            <span id="pos-offline-count-badge" class="badge bg-warning text-dark ms-1 d-none">0</span>
+        </button>
         <span class="badge bg-primary-subtle text-primary border d-none d-md-inline-block"><i class="bi bi-lightning-charge-fill me-1"></i>Kasir Cepat Tanpa Mouse</span>
     </div>
 </div>
@@ -64,6 +69,17 @@
     <a href="<?= base_url('dashboard') ?>#panel-draft-pos" class="btn btn-sm btn-outline-dark fw-bold text-nowrap">
         <i class="bi bi-speedometer2 me-1"></i>Lihat Panel Draft
     </a>
+</div>
+
+<!-- Banner Informasi Mode Offline -->
+<div id="banner-pos-offline" class="alert alert-danger border-danger d-flex align-items-center justify-content-between gap-2 py-2 px-3 mb-3 shadow-sm d-none" style="font-size: 0.85rem;">
+    <div>
+        <i class="bi bi-wifi-off me-1"></i>
+        <strong>MODE OFFLINE AKTIF:</strong> Koneksi internet terputus. Transaksi tetap dapat diproses memakai data cache lokal &amp; dicetak sebagai <strong>Struk Offline</strong>. Data akan otomatis tersinkron ke server saat internet kembali normal.
+    </div>
+    <button type="button" class="btn btn-sm btn-light border fw-bold text-nowrap btn-open-offline-modal">
+        <i class="bi bi-cloud-upload me-1"></i>Lihat Antrean (<span id="banner-offline-count">0</span>)
+    </button>
 </div>
 
 <div class="row g-3">
@@ -1016,7 +1032,7 @@
         }
 
         memberTimeout = setTimeout(() => {
-            $.get('<?= base_url('pos/search-member') ?>', { term: term }, function(data) {
+            const renderMembers = function(data) {
                 const $drop = $('#member-dropdown');
                 $drop.empty();
                 memberHighlightIndex = -1;
@@ -1043,6 +1059,21 @@
                     $drop.removeClass('d-none');
                 } else {
                     $drop.html('<div class="p-2 text-muted text-center small">Member tidak ditemukan</div>').removeClass('d-none');
+                }
+            };
+
+            if (window.KspPosOffline && !window.KspPosOffline.isOnline()) {
+                window.KspPosOffline.searchMembers(term, 10).then(renderMembers);
+                return;
+            }
+
+            $.get('<?= base_url('pos/search-member') ?>', { term: term }, function(data) {
+                if (window.KspPosOffline) window.KspPosOffline.markServerReachable(true);
+                renderMembers(data);
+            }).fail(function(xhr) {
+                if (window.KspPosOffline && (!xhr || xhr.status === 0 || xhr.status >= 502)) {
+                    window.KspPosOffline.markServerReachable(false);
+                    window.KspPosOffline.searchMembers(term, 10).then(renderMembers);
                 }
             });
         }, 150);
@@ -1317,7 +1348,7 @@
         }
 
         searchTimeout = setTimeout(() => {
-            $.get('<?= base_url('pos/search') ?>', { term: term }, function(data) {
+            const renderResults = function(data, fromOffline) {
                 const $drop = $('#search-dropdown');
                 $drop.empty();
                 searchHighlightIndex = -1;
@@ -1327,12 +1358,13 @@
                         const badgeCol = item.is_locked_unapproved 
                             ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle py-1 px-2" style="font-size: 0.72rem;"><i class="bi bi-lock-fill me-1"></i>Terkunci (Pending Approval)</span>`
                             : `<span class="badge bg-primary fs-6">Rp ${new Intl.NumberFormat('id-ID').format(item.harga_jual)}</span>`;
+                        const offTag = fromOffline ? ` <span class="badge bg-warning-subtle text-dark border ms-1" style="font-size: 0.65rem;">Cache Offline</span>` : '';
 
                         const row = $(`
                             <a href="javascript:void(0)" class="list-group-item list-group-item-action py-2 barang-suggest-item ${item.is_locked_unapproved ? 'bg-danger-subtle bg-opacity-25' : ''}" data-idx="${idx}">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div>
-                                        <div class="fw-semibold text-dark">${item.nama_barang}</div>
+                                        <div class="fw-semibold text-dark">${item.nama_barang}${offTag}</div>
                                         <small class="text-muted">Kode: ${item.id_barang}</small>
                                     </div>
                                     ${badgeCol}
@@ -1348,7 +1380,22 @@
                     });
                     $drop.removeClass('d-none');
                 } else {
-                    $drop.html('<div class="p-3 text-muted text-center small">Barang tidak ditemukan</div>').removeClass('d-none');
+                    $drop.html('<div class="p-3 text-muted text-center small">Barang tidak ditemukan' + (fromOffline ? ' (cache offline)' : '') + '</div>').removeClass('d-none');
+                }
+            };
+
+            if (window.KspPosOffline && !window.KspPosOffline.isOnline()) {
+                window.KspPosOffline.searchCatalog(term, 15).then(rows => renderResults(rows, true));
+                return;
+            }
+
+            $.get('<?= base_url('pos/search') ?>', { term: term }, function(data) {
+                if (window.KspPosOffline) window.KspPosOffline.markServerReachable(true);
+                renderResults(data, false);
+            }).fail(function(xhr) {
+                if (window.KspPosOffline && (!xhr || xhr.status === 0 || xhr.status >= 502)) {
+                    window.KspPosOffline.markServerReachable(false);
+                    window.KspPosOffline.searchCatalog(term, 15).then(rows => renderResults(rows, true));
                 }
             });
         }, 150);
@@ -1390,13 +1437,28 @@
             const term = $(this).val().trim();
             if (!term) return;
 
-            $.get('<?= base_url('pos/search') ?>', { term: term }, function(data) {
+            const handleScanResult = function(data) {
                 if (data && data.length > 0) {
                     $('#barcode-input').val('');
                     $('#search-dropdown').addClass('d-none');
                     handleItemSelected(data[0]);
                 } else {
                     Swal.fire('Tidak Ditemukan', 'Barcode atau kode barang tidak cocok!', 'warning');
+                }
+            };
+
+            if (window.KspPosOffline && !window.KspPosOffline.isOnline()) {
+                window.KspPosOffline.searchCatalog(term, 5).then(handleScanResult);
+                return;
+            }
+
+            $.get('<?= base_url('pos/search') ?>', { term: term }, function(data) {
+                if (window.KspPosOffline) window.KspPosOffline.markServerReachable(true);
+                handleScanResult(data);
+            }).fail(function(xhr) {
+                if (window.KspPosOffline && (!xhr || xhr.status === 0 || xhr.status >= 502)) {
+                    window.KspPosOffline.markServerReachable(false);
+                    window.KspPosOffline.searchCatalog(term, 5).then(handleScanResult);
                 }
             });
         }
@@ -1436,6 +1498,12 @@
                 confirmButtonText: '<i class="bi bi-x-circle me-1"></i> Tutup',
                 confirmButtonColor: '#dc2626'
             });
+            return;
+        }
+
+        // Jika sedang offline, lewati cek pending real-time server dan langsung buka input Qty (tetap hormati flag is_locked_unapproved dari cache)
+        if (window.KspPosOffline && !window.KspPosOffline.isOnline()) {
+            openModalInputQty(item);
             return;
         }
 
@@ -1988,6 +2056,71 @@
             bayar: bayar
         };
 
+        const processOfflineCheckout = async function() {
+            const displayMeta = {
+                items: JSON.parse(JSON.stringify(cart)),
+                subtotal: subtotal,
+                diskon: diskon,
+                potongan_tukar_jerigen: potJerigen,
+                potongan_voucher: potonganVoucher,
+                grand_total: grandTotal,
+                bayar: bayar,
+                kembalian: Math.max(0, bayar - grandTotal),
+                metode_bayar: payload.metode_bayar || 'Cash',
+                member_nama: (selectedMember && kodeMember) ? (selectedMember.nama || kodeMember) : null,
+                kasir_nama: <?= json_encode(session()->get('nama_user') ?? 'Kasir') ?>
+            };
+
+            try {
+                const savedRec = await window.KspPosOffline.enqueueTransaction(payload, displayMeta);
+                if (typeof hideSaveLoading === 'function') hideSaveLoading();
+                $('#modalBayar').modal('hide');
+
+                $('#modal-faktur-label').html('No Offline: ' + savedRec.offline_ref + ' <span class="badge bg-danger ms-1">OFFLINE &bull; MENUNGGU SYNC</span>');
+                $('#modal-wa-alert').addClass('d-none');
+                $('#btn-kirim-wa').addClass('d-none');
+
+                const iframe = document.getElementById('iframe-struk');
+                iframe.removeAttribute('src');
+                iframe.srcdoc = window.KspPosOffline.buildOfflineReceiptHtml(savedRec, CABANG_INFO_POS);
+                $('#btn-print-struk').prop('disabled', false).removeClass('opacity-75').html('<i class="bi bi-printer-fill me-1"></i> Cetak Struk Offline <kbd class="bg-white text-primary font-monospace px-2 py-0 ms-1">[Enter / F10]</kbd>');
+
+                $('#modalStruk').modal('show');
+
+                if (typeof Toast !== 'undefined') {
+                    Toast.fire({
+                        icon: 'warning',
+                        title: 'Tersimpan Offline (' + savedRec.offline_ref + '). Akan otomatis sync saat online!'
+                    });
+                }
+
+                if (typeof removeActiveHeldOrderOnCheckout === 'function') {
+                    removeActiveHeldOrderOnCheckout();
+                }
+                cart = [];
+                $('#input-diskon').val(0);
+                $('#chk-jerigen').prop('checked', false).trigger('change');
+                $('#input-bayar').val('');
+                $('#pay-cash').prop('checked', true).trigger('change');
+                $('#alert-non-tunai').addClass('d-none');
+                renderCart();
+                currentClientToken = 'POS-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9);
+                setTimeout(function() {
+                    isSubmittingTransaction = false;
+                }, 1000);
+            } catch (offErr) {
+                if (typeof hideSaveLoading === 'function') hideSaveLoading();
+                isSubmittingTransaction = false;
+                $('#btn-proses-transaksi').prop('disabled', false).removeClass('disabled').css('pointer-events', '').html('<i class="bi bi-check2-circle fs-5 me-1"></i> SELESAIKAN TRANSAKSI <kbd class="bg-white text-success font-monospace px-2 py-0 ms-1">[Enter]</kbd>');
+                Swal.fire('Gagal Simpan Offline', offErr.message || 'Browser gagal menyimpan ke antrean lokal.', 'error');
+            }
+        };
+
+        if (window.KspPosOffline && !window.KspPosOffline.isOnline()) {
+            processOfflineCheckout();
+            return;
+        }
+
         if (typeof showSaveLoading === 'function') {
             showSaveLoading('Menyimpan Transaksi POS...', 'Mohon tunggu sebentar, transaksi dan struk kasir sedang diproses...');
         }
@@ -1996,8 +2129,10 @@
             url: '<?= base_url('pos/simpan-transaksi') ?>',
             type: 'POST',
             contentType: 'application/json',
+            timeout: 15000,
             data: JSON.stringify(payload),
             success: function(res) {
+                if (window.KspPosOffline) window.KspPosOffline.markServerReachable(true);
                 if (typeof hideSaveLoading === 'function') {
                     hideSaveLoading();
                 }
@@ -2018,6 +2153,7 @@
                 iframe.onload = function() {
                     $('#btn-print-struk').prop('disabled', false).removeClass('opacity-75').html('<i class="bi bi-printer-fill me-1"></i> Cetak Struk <kbd class="bg-white text-primary font-monospace px-2 py-0 ms-1">[Enter / F10]</kbd>');
                 };
+                iframe.removeAttribute('srcdoc');
                 iframe.src = strukUrl;
 
                 // Cek jika Member & punya nomor WhatsApp
@@ -2104,7 +2240,14 @@
                     isSubmittingTransaction = false;
                 }, 1000);
             },
-            error: function(err) {
+            error: function(err, textStatus) {
+                // Jika koneksi terputus di tengah submit, otomatis simpan ke antrean offline agar transaksi tidak hilang
+                if (window.KspPosOffline && (!err || err.status === 0 || textStatus === 'timeout' || err.status === 502 || err.status === 503 || err.status === 504)) {
+                    window.KspPosOffline.markServerReachable(false);
+                    processOfflineCheckout();
+                    return;
+                }
+
                 if (typeof hideSaveLoading === 'function') {
                     hideSaveLoading();
                 }
@@ -2959,6 +3102,289 @@
     $(document).ready(function() {
         refreshHoldOrdersBadge();
     });
+</script>
+
+<!-- Modal Antrean Transaksi Offline & Sinkronisasi -->
+<div class="modal fade" id="modalOfflineQueue" tabindex="-1" aria-labelledby="modalOfflineQueueLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header bg-dark text-white rounded-top-4 py-3">
+                <h5 class="modal-title fw-bold d-flex align-items-center gap-2" id="modalOfflineQueueLabel">
+                    <i class="bi bi-cloud-arrow-up-fill text-warning"></i> Mode Offline &amp; Antrean Sinkronisasi POS
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 p-2 px-3 bg-light rounded-3 border mb-3 small">
+                    <div>
+                        <span class="fw-bold" id="modal-offline-conn-text">Status: Online</span><br>
+                        <span class="text-muted" id="modal-offline-snapshot-text">Cache katalog: memuat...</span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="btn-offline-refresh-cache">
+                            <i class="bi bi-arrow-clockwise me-1"></i>Perbarui Cache
+                        </button>
+                        <button type="button" class="btn btn-sm btn-success fw-bold" id="btn-offline-sync-now">
+                            <i class="bi bi-cloud-upload-fill me-1"></i>Sinkronkan Sekarang
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-offline-clear-synced">
+                            <i class="bi bi-broom me-1"></i>Bersihkan Tersinkron
+                        </button>
+                    </div>
+                </div>
+                <div id="offline-queue-table-wrap">
+                    <div class="text-center text-muted py-4 small">Belum ada transaksi offline di perangkat ini.</div>
+                </div>
+            </div>
+            <div class="modal-footer bg-light rounded-bottom-4 py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="<?= base_url('assets/js/pos-offline.js?v=1') ?>"></script>
+<script>
+(function() {
+    if (!window.KspPosOffline) return;
+
+    function updateOfflineUiStatus(st) {
+        const $btn = $('#btn-pos-offline-status');
+        const $dot = $('#pos-offline-dot');
+        const $label = $('#pos-offline-label');
+        const $banner = $('#banner-pos-offline');
+
+        if (st.isSyncing) {
+            $btn.removeClass('btn-outline-success btn-outline-danger').addClass('btn-outline-warning text-dark');
+            $dot.removeClass('bg-success bg-danger').addClass('bg-warning');
+            $label.text('Sinkron...');
+            $('#modal-offline-conn-text').html('<span class="text-warning-emphasis"><i class="bi bi-arrow-repeat me-1"></i>Sedang menyinkronkan ke server...</span>');
+            return;
+        }
+
+        if (st.online) {
+            $btn.removeClass('btn-outline-danger btn-outline-warning text-dark').addClass('btn-outline-success');
+            $dot.removeClass('bg-danger bg-warning').addClass('bg-success');
+            $label.text('Online');
+            $banner.addClass('d-none');
+            $('#modal-offline-conn-text').html('<span class="text-success"><i class="bi bi-wifi me-1"></i>Online (Terhubung ke server)</span>');
+        } else {
+            $btn.removeClass('btn-outline-success btn-outline-warning text-dark').addClass('btn-outline-danger');
+            $dot.removeClass('bg-success bg-warning').addClass('bg-danger');
+            $label.text('Offline');
+            $banner.removeClass('d-none');
+            $('#modal-offline-conn-text').html('<span class="text-danger"><i class="bi bi-wifi-off me-1"></i>Offline (Menyimpan di antrean lokal browser)</span>');
+        }
+    }
+
+    function escapeHtmlOff(s) {
+        return String(s === null || s === undefined ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function renderOfflineQueueTable(all) {
+        const $wrap = $('#offline-queue-table-wrap');
+        if (!all || all.length === 0) {
+            $wrap.html('<div class="text-center text-muted py-4 small"><i class="bi bi-check2-circle fs-2 d-block text-success mb-1"></i>Tidak ada antrean transaksi offline.</div>');
+            return;
+        }
+
+        let html = '<div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0 small">' +
+            '<thead class="table-light"><tr><th>No Offline</th><th>Waktu</th><th>Total</th><th>Status</th><th>No Faktur</th><th class="text-end">Aksi</th></tr></thead><tbody>';
+
+        all.slice().reverse().forEach(function(r) {
+            const meta = r.display_meta || {};
+            let badge = '';
+            if (r.status === 'pending') {
+                badge = '<span class="badge bg-warning text-dark">Menunggu Sync</span>';
+            } else if (r.status === 'syncing') {
+                badge = '<span class="badge bg-info text-dark">Sinkron...</span>';
+            } else if (r.status === 'synced') {
+                badge = '<span class="badge bg-success">Tersinkron</span>';
+            } else {
+                badge = '<span class="badge bg-danger">Perlu Cek</span>';
+            }
+
+            const errLine = r.last_error ? '<div class="text-danger" style="font-size:0.72rem;">' + escapeHtmlOff(r.last_error) + '</div>' : '';
+            const fakturCol = r.no_faktur ? '<span class="font-monospace fw-bold text-success">' + escapeHtmlOff(r.no_faktur) + '</span>' + (r.is_draft ? ' <span class="badge bg-warning text-dark" style="font-size:0.65rem;">Draft</span>' : '') : '<span class="text-muted">-</span>';
+
+            html += '<tr>' +
+                '<td class="font-monospace fw-semibold">' + escapeHtmlOff(r.offline_ref) + errLine + '</td>' +
+                '<td class="text-nowrap">' + escapeHtmlOff(window.KspPosOffline.formatDisplayDateTime(r.offline_timestamp)) + '</td>' +
+                '<td class="fw-bold text-nowrap">Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(parseFloat(meta.grand_total) || 0)) + '</td>' +
+                '<td>' + badge + '</td>' +
+                '<td>' + fakturCol + '</td>' +
+                '<td class="text-end text-nowrap">' +
+                    '<button type="button" class="btn btn-outline-dark btn-sm py-0 px-1 btn-off-print" data-token="' + escapeHtmlOff(r.client_token) + '" title="Cetak Struk Offline"><i class="bi bi-printer"></i></button> ' +
+                    (r.status === 'error' || r.status === 'pending' ? '<button type="button" class="btn btn-outline-success btn-sm py-0 px-1 btn-off-retry" data-token="' + escapeHtmlOff(r.client_token) + '" title="Kirim Ulang Sekarang"><i class="bi bi-arrow-repeat"></i></button> ' : '') +
+                    (r.status !== 'syncing' ? '<button type="button" class="btn btn-outline-danger btn-sm py-0 px-1 btn-off-delete" data-token="' + escapeHtmlOff(r.client_token) + '" data-status="' + escapeHtmlOff(r.status) + '" title="Hapus"><i class="bi bi-trash"></i></button>' : '') +
+                '</td></tr>';
+        });
+
+        html += '</tbody></table></div>';
+        $wrap.html(html);
+    }
+
+    async function refreshSnapshotLabel() {
+        const info = await window.KspPosOffline.getSnapshotInfo();
+        if (info.syncedAt) {
+            $('#modal-offline-snapshot-text').text(
+                'Cache: ' + info.catalogCount + ' barang, ' + info.memberCount + ' member • Diperbarui ' + window.KspPosOffline.formatDisplayDateTime(info.syncedAt)
+            );
+        } else {
+            $('#modal-offline-snapshot-text').text('Cache katalog belum tersimpan. Klik "Perbarui Cache" saat online.');
+        }
+    }
+
+    function openOfflineModal() {
+        refreshSnapshotLabel();
+        window.KspPosOffline.getQueueAll().then(renderOfflineQueueTable);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalOfflineQueue')).show();
+    }
+
+    $('#btn-pos-offline-status').on('click', openOfflineModal);
+    $(document).on('click', '.btn-open-offline-modal', openOfflineModal);
+
+    $('#btn-offline-refresh-cache').on('click', async function() {
+        const $b = $(this).prop('disabled', true);
+        const res = await window.KspPosOffline.refreshSnapshot(true);
+        $b.prop('disabled', false);
+        await refreshSnapshotLabel();
+        if (res.ok) {
+            if (typeof Toast !== 'undefined') Toast.fire({ icon: 'success', title: 'Cache offline diperbarui (' + res.catalogCount + ' barang).' });
+        } else {
+            Swal.fire('Gagal Perbarui Cache', 'Pastikan koneksi internet aktif dan Anda masih login.', 'warning');
+        }
+    });
+
+    $('#btn-offline-sync-now').on('click', async function() {
+        const $b = $(this).prop('disabled', true);
+        const res = await window.KspPosOffline.syncQueue(true);
+        $b.prop('disabled', false);
+        if (res.syncedCount > 0) {
+            Swal.fire('Sinkronisasi Berhasil', res.syncedCount + ' transaksi offline berhasil dikirim ke server' + (res.failedCount > 0 ? ' (' + res.failedCount + ' perlu dicek).' : '!'), 'success');
+        } else if (res.blockedReason === 'network' || res.reason === 'offline') {
+            Swal.fire('Masih Offline', 'Koneksi internet belum kembali. Transaksi tetap aman tersimpan di antrean.', 'info');
+        } else if (res.failedCount > 0) {
+            Swal.fire('Sebagian Perlu Dicek', res.failedCount + ' transaksi ditolak validasi server. Lihat keterangan error pada tabel.', 'warning');
+        }
+    });
+
+    $('#btn-offline-clear-synced').on('click', async function() {
+        await window.KspPosOffline.clearSyncedItems();
+    });
+
+    $(document).on('click', '.btn-off-retry', async function() {
+        const token = $(this).data('token');
+        await window.KspPosOffline.retryItem(token);
+    });
+
+    $(document).on('click', '.btn-off-print', async function() {
+        const token = $(this).data('token');
+        const all = await window.KspPosOffline.getQueueAll();
+        const rec = all.find(x => x.client_token === token);
+        if (!rec) return;
+        const mQ = bootstrap.Modal.getInstance(document.getElementById('modalOfflineQueue'));
+        if (mQ) mQ.hide();
+
+        const iframe = document.getElementById('iframe-struk');
+        if (rec.no_faktur) {
+            $('#modal-faktur-label').text('No Faktur: ' + rec.no_faktur);
+            iframe.removeAttribute('srcdoc');
+            iframe.src = '<?= base_url('pos/cetak-struk') ?>/' + rec.no_faktur;
+        } else {
+            $('#modal-faktur-label').html('No Offline: ' + rec.offline_ref + ' <span class="badge bg-danger ms-1">OFFLINE</span>');
+            iframe.removeAttribute('src');
+            iframe.srcdoc = window.KspPosOffline.buildOfflineReceiptHtml(rec, CABANG_INFO_POS);
+        }
+        $('#btn-print-struk').prop('disabled', false).removeClass('opacity-75').html('<i class="bi bi-printer-fill me-1"></i> Cetak Struk');
+        $('#modal-wa-alert').addClass('d-none');
+        $('#btn-kirim-wa').addClass('d-none');
+        $('#modalStruk').modal('show');
+    });
+
+    $(document).on('click', '.btn-off-delete', function() {
+        const token = $(this).data('token');
+        const st = $(this).data('status');
+        const doDel = () => window.KspPosOffline.removeQueueItem(token);
+        if (st === 'synced') {
+            doDel();
+        } else {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Hapus Transaksi Belum Tersinkron?',
+                text: 'Transaksi ini belum masuk ke server. Hapus hanya jika transaksi memang batal / sudah diinput ulang!',
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: 'Ya, Hapus',
+                cancelButtonText: 'Batal'
+            }).then(r => { if (r.isConfirmed) doDel(); });
+        }
+    });
+
+    let cachedUnsyncedCount = 0;
+
+    // Pengaman: beri peringatan jika Kasir hendak mencetak Struk Rekap Harian padahal masih ada transaksi offline belum sync
+    const strukHarianBtn = document.getElementById('btn-struk-harian-pos');
+    if (strukHarianBtn) {
+        strukHarianBtn.addEventListener('click', function(ev) {
+            if (cachedUnsyncedCount > 0) {
+                ev.preventDefault();
+                ev.stopImmediatePropagation();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Ada Transaksi Offline Belum Sync!',
+                    html: 'Terdapat <strong>' + cachedUnsyncedCount + ' transaksi offline</strong> yang belum tersinkron ke server.<br>Sinkronkan terlebih dahulu agar angka omzet &amp; kas di Struk Rekap Harian akurat.',
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="bi bi-cloud-upload me-1"></i> Buka Antrean Offline',
+                    cancelButtonText: 'Batal'
+                }).then(r => {
+                    if (r.isConfirmed) openOfflineModal();
+                });
+                return false;
+            }
+        }, true);
+    }
+
+    window.KspPosOffline.init({
+        cabangId: (CABANG_INFO_POS && CABANG_INFO_POS.id) ? CABANG_INFO_POS.id : 1,
+        snapshotUrl: '<?= base_url('pos/offline-snapshot') ?>',
+        simpanUrl: '<?= base_url('pos/simpan-transaksi') ?>',
+        swUrl: '<?= base_url('sw-pos.js') ?>',
+        kasirNama: <?= json_encode(session()->get('nama_user') ?? 'Kasir') ?>,
+        cabangInfo: CABANG_INFO_POS,
+        onStatusChange: updateOfflineUiStatus,
+        onQueueChange: function(q) {
+            const cnt = q.unsyncedCount || 0;
+            cachedUnsyncedCount = cnt;
+            const $badge = $('#pos-offline-count-badge');
+            $('#banner-offline-count').text(cnt);
+            if (cnt > 0) {
+                $badge.text(cnt + ' belum sync').removeClass('d-none');
+            } else {
+                $badge.addClass('d-none');
+            }
+            if ($('#modalOfflineQueue').hasClass('show')) {
+                renderOfflineQueueTable(q.all || []);
+            }
+        },
+        onSyncItemDone: function(rec, res) {
+            if (typeof Toast !== 'undefined') {
+                Toast.fire({
+                    icon: 'success',
+                    title: rec.offline_ref + ' tersinkron → ' + res.no_faktur
+                });
+            }
+        },
+        onSyncBlocked: function(reason) {
+            if (reason === 'auth') {
+                Swal.fire('Sesi Login Berakhir', 'Silakan login kembali agar antrean transaksi offline dapat disinkronkan.', 'warning');
+            } else if (reason === 'kas_awal') {
+                Swal.fire('Kas Awal Belum Diinput', 'Input Kas Awal laci hari ini terlebih dahulu agar antrean offline dapat disinkronkan ke server.', 'warning');
+            }
+        }
+    });
+})();
 </script>
 
 <?= $this->include('layout/modal_lookup_barang') ?>
