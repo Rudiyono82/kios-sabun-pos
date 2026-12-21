@@ -74,11 +74,15 @@
                     <td class="small text-muted"><?= esc($it['catatan'] ?: '-') ?></td>
                     <?php if (($sto_status ?? '') !== 'Dibatalkan'): ?>
                         <td class="text-center">
+                            <?php if ($diff != 0): ?>
                             <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2" 
                                     onclick="confirmDeleteItem('<?= esc($it['id_barang']) ?>', '<?= esc($it['nama_barang']) ?>')"
                                     title="Hapus item untuk hitung ulang">
                                 <i class="bi bi-trash"></i>
                             </button>
+                            <?php else: ?>
+                            <span class="text-muted small">-</span>
+                            <?php endif; ?>
                         </td>
                     <?php endif; ?>
                 </tr>
