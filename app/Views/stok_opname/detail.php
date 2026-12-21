@@ -32,7 +32,7 @@
 <?php 
     // Data tambahan untuk sub-view _table_items
     $subData = [
-        'itemList'   => $itemsCocok, // Contoh awal, nanti diproses per kategori
+        'itemList'   => $items_cocok, // Contoh awal, nanti diproses per kategori
         'is_admin'   => $is_admin,
         'sto_status' => $sto['status']
     ];
