@@ -3,24 +3,31 @@
 <?= $this->section('content') ?>
 
 <div class="card-modern p-4 mb-4">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
         <div>
             <h5 class="fw-bold mb-1">Kartu Stok & Audit Mutasi Barang</h5>
             <small class="text-muted">Melacak setiap pergerakan stok: barang masuk dari pembelian, keluar dari kasir, atau penyesuaian</small>
         </div>
-        <form action="<?= base_url('laporan/kartu-stok') ?>" method="GET" class="d-flex gap-2">
-            <select name="id_barang" class="form-select" onchange="this.form.submit()">
-                <option value="">-- Semua Barang --</option>
-                <?php foreach ($barangs as $b): ?>
-                    <option value="<?= esc($b['id_barang']) ?>" <?= $selectedBarang == $b['id_barang'] ? 'selected' : '' ?>>
-                        <?= esc($b['nama_barang']) ?> (<?= $b['id_barang'] ?>)
-                    </option>
-                <?php endforeach; ?>
-            </select>
-        </form>
     </div>
 
+    <form action="<?= base_url('laporan/kartu-stok') ?>" method="GET" id="filter-form">
+        <input type="hidden" name="id_barang" id="hidden_id_barang" value="<?= esc($selectedBarang) ?>">
+    </form>
+
     <div class="table-responsive">
+        <div id="barang-dropdown-wrapper" class="mb-2 d-none">
+            <div class="d-flex align-items-center gap-2">
+                <label class="form-label mb-0 fw-semibold text-secondary">Pencarian Barang:</label>
+                <select id="barang-filter-select" class="form-select form-select-sm" style="width: auto; min-width: 280px;">
+                    <option value="">-- Semua Barang --</option>
+                    <?php foreach ($barangs as $b): ?>
+                        <option value="<?= esc($b['id_barang']) ?>" <?= $selectedBarang == $b['id_barang'] ? 'selected' : '' ?>>
+                            <?= esc($b['nama_barang']) ?> (<?= $b['id_barang'] ?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </div>
         <table class="table table-hover align-middle" id="table-kartu-stok">
             <thead class="table-light small text-uppercase">
                 <tr>
@@ -71,8 +78,24 @@
 
 <?= $this->section('scripts') ?>
 <script>
-    $('#table-kartu-stok').DataTable({
-        language: { search: "Filter Catatan:" }
+    $(document).ready(function() {
+        var table = $('#table-kartu-stok').DataTable({
+            pageLength: 100,
+            language: { search: "Filter Catatan:" }
+        });
+
+        // Pindahkan dropdown pencarian barang ke sebelah "Show entries" (DataTables length wrapper)
+        var $dropdown = $('#barang-dropdown-wrapper').removeClass('d-none');
+        $('#table-kartu-stok_length').parent().removeClass('col-md-6').addClass('col-md-8').after(
+            '<div class="col-md-4 d-flex align-items-center justify-content-md-end mt-2 mt-md-0" id="custom-barang-container"></div>'
+        );
+        $('#custom-barang-container').append($dropdown);
+
+        // Handle change event
+        $('#barang-filter-select').on('change', function() {
+            var val = $(this).val();
+            window.location.href = "<?= base_url('laporan/kartu-stok') ?>" + (val ? "?id_barang=" + encodeURIComponent(val) : "");
+        });
     });
 </script>
 <?= $this->endSection() ?>
