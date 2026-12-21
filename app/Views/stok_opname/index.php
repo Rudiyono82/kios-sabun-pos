@@ -114,10 +114,15 @@
                                 <?php endif; ?>
                             </td>
                             <td class="text-center">
-                                <div class="btn-group">
-                                    <a href="<?= base_url('stok-opname/detail/' . $s['id']) ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3 me-1">
+                                <div class="btn-group gap-1">
+                                    <a href="<?= base_url('stok-opname/detail/' . $s['id']) ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3" title="Lihat Rincian STO">
                                         <i class="bi bi-eye me-1"></i> Rincian
                                     </a>
+                                    <?php if ($s['status'] !== 'Dibatalkan'): ?>
+                                    <a href="<?= base_url('stok-opname/tambah-item/' . $s['id']) ?>" class="btn btn-outline-success btn-sm rounded-pill px-2" title="Tambah Barang Belum Dihitung">
+                                        <i class="bi bi-plus-circle"></i>
+                                    </a>
+                                    <?php endif; ?>
                                     <?php if (session()->get('role') === 'admin' && $s['status'] !== 'Dibatalkan'): ?>
                                     <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-2" 
                                             onclick="confirmBatalkanSTO('<?= $s['id'] ?>', '<?= esc($s['no_sto']) ?>')"

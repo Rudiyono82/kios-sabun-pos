@@ -299,6 +299,126 @@ class StokOpname extends BaseController
         return view('stok_opname/detail', $data);
     }
 
+    public function tambahItemForm($stoId)
+    {
+        $db = \Config\Database::connect();
+        $sto = $db->table('stok_opname')->where('id', $stoId)->get()->getRowArray();
+        if (!$sto) {
+            return redirect()->to(base_url('stok-opname'))->with('error', 'Data STO tidak ditemukan.');
+        }
+
+        $sql = "SELECT b.* FROM barang b WHERE b.id_barang NOT IN (SELECT id_barang FROM stok_opname_detail WHERE sto_id = ?)";
+        $barangList = $db->query($sql, [$stoId])->getResultArray();
+
+        $data = [
+            'title' => 'Tambah Barang ke STO: ' . $sto['no_sto'],
+            'sto' => $sto,
+            'barang_list' => $barangList,
+        ];
+        return view('stok_opname/tambah_item', $data);
+    }
+
+    public function simpanItemTambahan($stoId)
+    {
+        $db = \Config\Database::connect();
+        $sto = $db->table('stok_opname')->where('id', $stoId)->get()->getRowArray();
+        if (!$sto) {
+            return redirect()->to(base_url('stok-opname'))->with('error', 'Data STO tidak ditemukan.');
+        }
+
+        $idBarangList = $this->request->getPost('id_barang');
+        $stokFisikList = $this->request->getPost('stok_fisik');
+        $catatanList = $this->request->getPost('catatan_item');
+
+        if (empty($idBarangList) || !is_array($idBarangList)) {
+            return redirect()->back()->with('error', 'Pilih minimal satu barang.');
+        }
+
+        $db->transStart();
+        $idCabang = (int) (session()->get('id_cabang') ?: 1);
+        $addedCount = 0;
+
+        foreach ($idBarangList as $idx => $idBarang) {
+            $rawFisik = $stokFisikList[$idx] ?? '';
+            if ($rawFisik === '' || $rawFisik === null) continue;
+
+            $barang = $db->table('barang')->where('id_barang', $idBarang)->get()->getRowArray();
+            if (!$barang) continue;
+
+            $scRow = $db->table('stok_cabang')->where('id_barang', $idBarang)->where('id_cabang', $idCabang)->get()->getRowArray();
+            $stokSistem = $scRow !== null ? (float)$scRow['stok'] : (float)$barang['stok'];
+            $stokFisik = (float)$rawFisik;
+            if ($stokFisik < 0) $stokFisik = 0;
+
+            $selisih = $stokFisik - $stokSistem;
+            $hargaBeli = (float)$barang['harga_beli'];
+            $nilaiSelisih = $selisih * $hargaBeli;
+
+            // Update stok cabang jika ada selisih
+            if ($selisih != 0) {
+                if ($scRow !== null) {
+                    $db->table('stok_cabang')->where('id', $scRow['id'])->update(['stok' => $stokFisik, 'updated_at' => date('Y-m-d H:i:s')]);
+                } else {
+                    $db->table('stok_cabang')->insert(['id_barang' => $idBarang, 'id_cabang' => $idCabang, 'stok' => $stokFisik, 'min_stok' => 5, 'updated_at' => date('Y-m-d H:i:s')]);
+                }
+                $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?), updated_at = ? WHERE id_barang = ?", [$idBarang, date('Y-m-d H:i:s'), $idBarang]);
+
+                if ($selisih > 0) {
+                    $db->table('kartu_stok')->insert([
+                        'tanggal' => date('Y-m-d H:i:s'), 'id_barang' => $idBarang, 'tipe' => 'MASUK', 'no_referensi' => $sto['no_sto'],
+                        'masuk' => $selisih, 'keluar' => 0, 'sisa' => $stokFisik, 'keterangan' => 'Penyesuaian Tambahan STO ' . $sto['no_sto']
+                    ]);
+                } else {
+                    $db->table('kartu_stok')->insert([
+                        'tanggal' => date('Y-m-d H:i:s'), 'id_barang' => $idBarang, 'tipe' => 'KELUAR', 'no_referensi' => $sto['no_sto'],
+                        'masuk' => 0, 'keluar' => abs($selisih), 'sisa' => $stokFisik, 'keterangan' => 'Penyesuaian Tambahan STO ' . $sto['no_sto']
+                    ]);
+                }
+            }
+
+            $db->table('stok_opname_detail')->insert([
+                'sto_id' => $stoId,
+                'no_sto' => $sto['no_sto'],
+                'id_barang' => $idBarang,
+                'nama_barang' => $barang['nama_barang'],
+                'satuan' => $barang['satuan'],
+                'stok_sistem' => $stokSistem,
+                'stok_fisik' => $stokFisik,
+                'selisih' => $selisih,
+                'harga_beli' => $hargaBeli,
+                'nilai_selisih' => $nilaiSelisih,
+                'catatan' => $catatanList[$idx] ?? null
+            ]);
+            $addedCount++;
+        }
+
+        // Update header STO totals
+        $allDetails = $db->table('stok_opname_detail')->where('sto_id', $stoId)->get()->getResultArray();
+        $totalItem = count($allDetails);
+        $totalPlus = 0;
+        $totalMinus = 0;
+        $totalNilai = 0;
+        foreach ($allDetails as $d) {
+            if ((float)$d['selisih'] > 0) $totalPlus += (float)$d['selisih'];
+            if ((float)$d['selisih'] < 0) $totalMinus += abs((float)$d['selisih']);
+            $totalNilai += (float)$d['nilai_selisih'];
+        }
+
+        $db->table('stok_opname')->where('id', $stoId)->update([
+            'total_item_dihitung' => $totalItem,
+            'total_selisih_plus' => $totalPlus,
+            'total_selisih_minus' => $totalMinus,
+            'total_nilai_selisih' => $totalNilai
+        ]);
+
+        $db->transComplete();
+        if ($db->transStatus() === false) {
+            return redirect()->back()->with('error', 'Gagal menambahkan barang tambahan.');
+        }
+
+        return redirect()->to(base_url('stok-opname/detail/' . $stoId))->with('success', "Berhasil menambahkan {$addedCount} barang ke STO {$sto['no_sto']}.");
+    }
+
     public function batalkan($id)
     {
         $db = \Config\Database::connect();

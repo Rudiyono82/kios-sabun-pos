@@ -18,6 +18,11 @@
         <a href="<?= base_url('stok-opname') ?>" class="btn btn-outline-secondary rounded-pill px-3 shadow-sm">
             <i class="bi bi-arrow-left me-1"></i> Kembali ke Daftar STO
         </a>
+        <?php if ($sto['status'] !== 'Dibatalkan'): ?>
+        <a href="<?= base_url('stok-opname/tambah-item/' . $sto['id']) ?>" class="btn btn-success rounded-pill px-3 shadow-sm fw-bold">
+            <i class="bi bi-plus-circle-fill me-1"></i> Tambah Barang Belum Dihitung
+        </a>
+        <?php endif; ?>
         <button type="button" class="btn btn-primary rounded-pill px-3 shadow-sm" onclick="window.print()">
             <i class="bi bi-printer-fill me-1"></i> Cetak Dokumen Audit
         </button>

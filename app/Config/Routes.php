@@ -168,6 +168,8 @@ $routes->group('stok-opname', ['filter' => 'auth'], function($routes) {
     $routes->get('tambah', 'StokOpname::tambah');
     $routes->post('simpan', 'StokOpname::simpan');
     $routes->get('detail/(:num)', 'StokOpname::detail/$1');
+    $routes->get('tambah-item/(:num)', 'StokOpname::tambahItemForm/$1');
+    $routes->post('simpan-item-tambahan/(:num)', 'StokOpname::simpanItemTambahan/$1');
     $routes->post('batalkan/(:num)', 'StokOpname::batalkan/$1', ['filter' => 'admin']);
 });
 
