@@ -72,8 +72,10 @@ class StokOpname extends BaseController
     private function getBarangAvailableForSTO()
     {
         $db = \Config\Database::connect();
+        $startMonth = date('Y-m-01 00:00:00');
+        $endMonth = date('Y-m-t 23:59:59');
         
-        // Query barang yang belum ada di STO aktif (status != 'Dibatalkan')
+        // Query barang yang belum ada di STO pada bulan berjalan (status != 'Dibatalkan')
         $sql = "
             SELECT b.*, k.nama_kategori, s1.nama_supplier as nama_supplier_1, s2.nama_supplier as nama_supplier_2
             FROM barang b
@@ -85,11 +87,12 @@ class StokOpname extends BaseController
                 FROM stok_opname_detail sod
                 INNER JOIN stok_opname so ON so.id = sod.sto_id
                 WHERE so.status != 'Dibatalkan'
+                AND so.tanggal >= ? AND so.tanggal <= ?
             )
             ORDER BY b.nama_barang ASC
         ";
         
-        $rows = $db->query($sql)->getResultArray();
+        $rows = $db->query($sql, [$startMonth, $endMonth])->getResultArray();
         
         // Sanitize gambar seperti di BarangModel
         foreach ($rows as &$row) {
