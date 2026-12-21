@@ -16,6 +16,9 @@
                     <th class="text-end" style="width: 150px;">Nilai Selisih (Rp)</th>
                 <?php endif; ?>
                 <th style="width: 180px;">Catatan Kondisi</th>
+                <?php if (($is_admin ?? false) && ($sto_status ?? '') !== 'Dibatalkan'): ?>
+                    <th style="width: 80px;" class="text-center">Aksi</th>
+                <?php endif; ?>
             </tr>
         </thead>
         <tbody>
@@ -69,6 +72,15 @@
                         </td>
                     <?php endif; ?>
                     <td class="small text-muted"><?= esc($it['catatan'] ?: '-') ?></td>
+                    <?php if (($is_admin ?? false) && ($sto_status ?? '') !== 'Dibatalkan'): ?>
+                        <td class="text-center">
+                            <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2" 
+                                    onclick="confirmDeleteItem('<?= esc($it['id_barang']) ?>', '<?= esc($it['nama_barang']) ?>')"
+                                    title="Hapus item untuk hitung ulang">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </td>
+                    <?php endif; ?>
                 </tr>
             <?php endforeach; ?>
         </tbody>

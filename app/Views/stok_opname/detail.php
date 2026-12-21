@@ -29,6 +29,15 @@
     </div>
 </div>
 
+<?php 
+    // Data tambahan untuk sub-view _table_items
+    $subData = [
+        'itemList'   => $itemsCocok, // Contoh awal, nanti diproses per kategori
+        'is_admin'   => $is_admin,
+        'sto_status' => $sto['status']
+    ];
+?>
+
 <?php if (session()->getFlashdata('success')): ?>
     <div class="alert alert-success alert-dismissible fade show rounded-3 small py-2 px-3 border-0 shadow-sm mb-3" role="alert">
         <i class="bi bi-check-circle me-2"></i><?= session()->getFlashdata('success') ?>
@@ -105,7 +114,7 @@
     <div class="tab-content" id="stoTabsContent">
         <!-- TAB 1: SEMUA BARANG -->
         <div class="tab-pane fade show active" id="tab-all" role="tabpanel">
-            <?= view('stok_opname/_table_items', ['itemList' => $items, 'tableId' => 'table-all', 'is_admin' => $is_admin]) ?>
+            <?= view('stok_opname/_table_items', ['itemList' => $items, 'tableId' => 'table-all', 'is_admin' => $is_admin, 'sto_status' => $sto['status']]) ?>
         </div>
 
         <!-- TAB 2: BARANG KURANG (MINUS) -->
@@ -119,7 +128,7 @@
                 <div class="alert alert-danger py-2 small mb-3 border-0">
                     <i class="bi bi-exclamation-circle-fill me-1"></i> Daftar barang berikut mengalami <strong>selisih minus (stok fisik di rak lebih sedikit daripada data sistem)</strong>. Periksa potensi kebocoran, barang expired, atau kesalahan kasir.
                 </div>
-                <?= view('stok_opname/_table_items', ['itemList' => $items_kurang, 'tableId' => 'table-kurang', 'is_admin' => $is_admin]) ?>
+                <?= view('stok_opname/_table_items', ['itemList' => $items_kurang, 'tableId' => 'table-kurang', 'is_admin' => $is_admin, 'sto_status' => $sto['status']]) ?>
             <?php endif; ?>
         </div>
 
@@ -134,7 +143,7 @@
                 <div class="alert alert-success py-2 small mb-3 border-0">
                     <i class="bi bi-info-circle-fill me-1"></i> Daftar barang berikut mengalami <strong>selisih plus (stok fisik di rak lebih banyak daripada data sistem)</strong>.
                 </div>
-                <?= view('stok_opname/_table_items', ['itemList' => $items_lebih, 'tableId' => 'table-lebih', 'is_admin' => $is_admin]) ?>
+                <?= view('stok_opname/_table_items', ['itemList' => $items_lebih, 'tableId' => 'table-lebih', 'is_admin' => $is_admin, 'sto_status' => $sto['status']]) ?>
             <?php endif; ?>
         </div>
 
@@ -146,7 +155,7 @@
                     <p class="mt-2 mb-0">Seluruh barang yang diperiksa mengalami selisih penyesuaian.</p>
                 </div>
             <?php else: ?>
-                <?= view('stok_opname/_table_items', ['itemList' => $items_cocok, 'tableId' => 'table-cocok', 'is_admin' => $is_admin]) ?>
+                <?= view('stok_opname/_table_items', ['itemList' => $items_cocok, 'tableId' => 'table-cocok', 'is_admin' => $is_admin, 'sto_status' => $sto['status']]) ?>
             <?php endif; ?>
         </div>
     </div>
@@ -173,16 +182,43 @@
                         <label class="form-label small fw-bold text-dark">Password Super Admin / Owner <span class="text-danger">*</span></label>
                         <div class="input-group">
                             <span class="input-group-text"><i class="bi bi-key-fill text-muted"></i></span>
-                            <input type="password" name="password" id="input-password-revert" class="form-control" placeholder="Masukkan password super admin..." required autofocus>
+                            <input type="password" name="password" id="input-password-revert" class="form-control" placeholder="Masukkan password super admin..." required>
                         </div>
-                        <small class="text-muted">Masukkan password akun admin untuk mengeksekusi pembatalan.</small>
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
                     <button type="button" class="btn btn-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>
-                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold" id="btn-konfirmasi-revert">
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">
                         <i class="bi bi-arrow-counterclockwise me-1"></i> Batalkan &amp; Kembalikan Stok
                     </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL HAPUS ITEM SATUAN -->
+<div class="modal fade" id="modalHapusItem" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-warning text-dark">
+                <h5 class="modal-title fw-bold"><i class="bi bi-trash-fill me-2"></i>Hapus Item STO</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="form-hapus-item">
+                <?= csrf_field() ?>
+                <input type="hidden" name="sto_id" value="<?= $sto['id'] ?>">
+                <input type="hidden" name="id_barang" id="hapus-id-barang">
+                <div class="modal-body p-4">
+                    <p>Yakin hapus <strong><span id="hapus-nama-barang"></span></strong> dari sesi STO ini? Stok sistem akan dikembalikan untuk item ini.</p>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Password Admin <span class="text-danger">*</span></label>
+                        <input type="password" name="password" class="form-control" placeholder="Masukkan password admin..." required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary rounded-pill" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4">Hapus Item</button>
                 </div>
             </form>
         </div>
@@ -242,6 +278,51 @@ $(document).ready(function() {
             }
         });
     });
+
+    // Handle Delete Item Form
+    $('#form-hapus-item').on('submit', function(e) {
+        e.preventDefault();
+        const pwd = $('input[name="password"]', this).val().trim();
+        if (!pwd) {
+            Swal.fire('Password Kosong', 'Harap masukkan password admin.', 'warning');
+            return;
+        }
+
+        const formData = new FormData(this);
+        const idBarang = formData.get('id_barang');
+        const namaBarang = $('#hapus-nama-barang').text();
+
+        fetch('<?= base_url('stok-opname/hapusItem') ?>', {
+            method: 'POST',
+            body: formData,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                Swal.fire({
+                    title: 'Berhasil!',
+                    text: data.message,
+                    icon: 'success'
+                }).then(() => {
+                    window.location.reload();
+                });
+            } else {
+                Swal.fire('Gagal', data.message || 'Terjadi kesalahan', 'error');
+            }
+        })
+        .catch(err => {
+            Swal.fire('Error', 'Terjadi kesalahan saat menghubungi server', 'error');
+        });
+    });
 });
+
+function confirmDeleteItem(idBarang, namaBarang) {
+    document.getElementById('hapus-id-barang').value = idBarang;
+    document.getElementById('hapus-nama-barang').textContent = namaBarang;
+    document.querySelector('#form-hapus-item input[name="password"]').value = '';
+    const modal = new bootstrap.Modal(document.getElementById('modalHapusItem'));
+    modal.show();
+}
 </script>
 <?= $this->endSection() ?>
