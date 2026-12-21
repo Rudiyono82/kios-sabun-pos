@@ -54,7 +54,9 @@ class StokOpname extends BaseController
         }
 
         $kategoriList = $db->table('kategori')->orderBy('nama_kategori', 'ASC')->get()->getResultArray();
-        $barangList = $barangModel->getBarangWithKategori();
+        
+        // Ambil barang yang belum masuk STO aktif (tidak dibatalkan)
+        $barangList = $this->getBarangAvailableForSTO();
 
         $data = [
             'title' => 'Input Sesi Stok Opname (Blind Count)',
@@ -65,6 +67,38 @@ class StokOpname extends BaseController
         ];
 
         return view('stok_opname/tambah', $data);
+    }
+
+    private function getBarangAvailableForSTO()
+    {
+        $db = \Config\Database::connect();
+        
+        // Query barang yang belum ada di STO aktif (status != 'Dibatalkan')
+        $sql = "
+            SELECT b.*, k.nama_kategori, s1.nama_supplier as nama_supplier_1, s2.nama_supplier as nama_supplier_2
+            FROM barang b
+            LEFT JOIN kategori k ON k.id = b.kategori_id
+            LEFT JOIN supplier s1 ON s1.kode_supplier = b.kode_supplier_1
+            LEFT JOIN supplier s2 ON s2.kode_supplier = b.kode_supplier_2
+            WHERE b.id_barang NOT IN (
+                SELECT DISTINCT sod.id_barang
+                FROM stok_opname_detail sod
+                INNER JOIN stok_opname so ON so.id = sod.sto_id
+                WHERE so.status != 'Dibatalkan'
+            )
+            ORDER BY b.nama_barang ASC
+        ";
+        
+        $rows = $db->query($sql)->getResultArray();
+        
+        // Sanitize gambar seperti di BarangModel
+        foreach ($rows as &$row) {
+            if (!empty($row['gambar']) && !filter_var($row['gambar'], FILTER_VALIDATE_URL)) {
+                $row['gambar'] = base_url('uploads/barang/' . $row['gambar']);
+            }
+        }
+        
+        return $rows;
     }
 
     public function simpan()
