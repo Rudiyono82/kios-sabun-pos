@@ -455,6 +455,16 @@ class StokOpname extends BaseController
             return redirect()->to(base_url('stok-opname'))->with('error', 'Data STO tidak ditemukan.');
         }
 
+        // Validasi: Hanya STO bulan dan tahun berjalan yang boleh dibatalkan/dihapus
+        $stoYm = date('Y-m', strtotime($sto['tanggal']));
+        $currentYm = date('Y-m');
+        if ($stoYm !== $currentYm) {
+            if ($this->request->isAJAX()) {
+                return $this->response->setStatusCode(400)->setJSON(['status' => 'error', 'message' => 'Sesi STO dari bulan/tahun lalu tidak dapat dibatalkan/dihapus! Hanya STO bulan berjalan yang diizinkan.']);
+            }
+            return redirect()->to(base_url('stok-opname'))->with('error', 'Sesi STO dari bulan/tahun lalu tidak dapat dibatalkan/dihapus! Hanya STO bulan berjalan yang diizinkan.');
+        }
+
         if ($sto['status'] === 'Dibatalkan') {
             if ($this->request->isAJAX()) {
                 return $this->response->setStatusCode(400)->setJSON(['status' => 'error', 'message' => 'Sesi STO ini sudah dibatalkan sebelumnya.']);

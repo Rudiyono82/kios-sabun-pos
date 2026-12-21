@@ -123,7 +123,7 @@
                                         <i class="bi bi-plus-circle"></i>
                                     </a>
                                     <?php endif; ?>
-                                    <?php if (session()->get('role') === 'admin' && $s['status'] !== 'Dibatalkan'): ?>
+                                    <?php if (session()->get('role') === 'admin' && $s['status'] !== 'Dibatalkan' && date('Y-m', strtotime($s['tanggal'])) === date('Y-m')): ?>
                                     <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-2" 
                                             onclick="confirmBatalkanSTO('<?= $s['id'] ?>', '<?= esc($s['no_sto']) ?>')"
                                             title="Batalkan & Revert Stok">
