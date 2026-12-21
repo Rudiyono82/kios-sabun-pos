@@ -114,15 +114,53 @@
                                 <?php endif; ?>
                             </td>
                             <td class="text-center">
-                                <a href="<?= base_url('stok-opname/detail/' . $s['id']) ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3">
-                                    <i class="bi bi-eye me-1"></i> Rincian
-                                </a>
+                                <div class="btn-group">
+                                    <a href="<?= base_url('stok-opname/detail/' . $s['id']) ?>" class="btn btn-outline-primary btn-sm rounded-pill px-3 me-1">
+                                        <i class="bi bi-eye me-1"></i> Rincian
+                                    </a>
+                                    <?php if (session()->get('role') === 'admin' && $s['status'] !== 'Dibatalkan'): ?>
+                                    <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-2" 
+                                            onclick="confirmBatalkanSTO('<?= $s['id'] ?>', '<?= esc($s['no_sto']) ?>')"
+                                            title="Batalkan & Revert Stok">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                    <?php endif; ?>
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php endif; ?>
             </tbody>
         </table>
+    </div>
+</div>
+
+<!-- MODAL KONFIRMASI PEMBATALAN STO -->
+<div class="modal fade" id="modalBatalkanSTO" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-shield-lock-fill me-2"></i>Konfirmasi Pembatalan STO</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="form-batalkan-sto" method="POST">
+                <?= csrf_field() ?>
+                <div class="modal-body p-4">
+                    <div class="alert alert-warning small border-0">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i> 
+                        <strong>Peringatan:</strong> Seluruh stok barang pada sesi <strong><span id="txt-no-sto"></span></strong> akan dikembalikan (revert) ke kondisi sebelum STO.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Password Admin <span class="text-danger">*</span></label>
+                        <input type="password" name="password" class="form-control" placeholder="Masukkan password admin..." required>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-secondary rounded-pill" data-bs-dismiss="modal">Tutup</button>
+                    <button type="submit" class="btn btn-danger rounded-pill px-4 fw-bold">Batalkan & Revert Stok</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -142,6 +180,41 @@ $(document).ready(function() {
             order: [[1, 'desc']]
         });
     }
+});
+
+function confirmBatalkanSTO(id, noSto) {
+    document.getElementById('txt-no-sto').textContent = noSto;
+    const form = document.getElementById('form-batalkan-sto');
+    form.action = '<?= base_url('stok-opname/batalkan/') ?>' + '/' + id;
+    form.querySelector('input[name="password"]').value = '';
+    const modal = new bootstrap.Modal(document.getElementById('modalBatalkanSTO'));
+    modal.show();
+}
+
+// Handle AJAX submission
+$('#form-batalkan-sto').on('submit', function(e) {
+    e.preventDefault();
+    const form = this;
+    const formData = new FormData(form);
+
+    fetch(form.action, {
+        method: 'POST',
+        body: formData,
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.status === 'success') {
+            Swal.fire('Berhasil!', data.message, 'success').then(() => {
+                window.location.reload();
+            });
+        } else {
+            Swal.fire('Gagal', data.message || 'Password salah!', 'error');
+        }
+    })
+    .catch(() => {
+        form.submit();
+    });
 });
 </script>
 <?= $this->endSection() ?>
