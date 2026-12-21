@@ -105,7 +105,7 @@
     <div class="tab-content" id="stoTabsContent">
         <!-- TAB 1: SEMUA BARANG -->
         <div class="tab-pane fade show active" id="tab-all" role="tabpanel">
-            <?= view('stok_opname/_table_items', ['itemList' => $items, 'tableId' => 'table-all']) ?>
+            <?= view('stok_opname/_table_items', ['itemList' => $items, 'tableId' => 'table-all', 'is_admin' => $is_admin]) ?>
         </div>
 
         <!-- TAB 2: BARANG KURANG (MINUS) -->
@@ -119,7 +119,7 @@
                 <div class="alert alert-danger py-2 small mb-3 border-0">
                     <i class="bi bi-exclamation-circle-fill me-1"></i> Daftar barang berikut mengalami <strong>selisih minus (stok fisik di rak lebih sedikit daripada data sistem)</strong>. Periksa potensi kebocoran, barang expired, atau kesalahan kasir.
                 </div>
-                <?= view('stok_opname/_table_items', ['itemList' => $items_kurang, 'tableId' => 'table-kurang']) ?>
+                <?= view('stok_opname/_table_items', ['itemList' => $items_kurang, 'tableId' => 'table-kurang', 'is_admin' => $is_admin]) ?>
             <?php endif; ?>
         </div>
 
@@ -134,7 +134,7 @@
                 <div class="alert alert-success py-2 small mb-3 border-0">
                     <i class="bi bi-info-circle-fill me-1"></i> Daftar barang berikut mengalami <strong>selisih plus (stok fisik di rak lebih banyak daripada data sistem)</strong>.
                 </div>
-                <?= view('stok_opname/_table_items', ['itemList' => $items_lebih, 'tableId' => 'table-lebih']) ?>
+                <?= view('stok_opname/_table_items', ['itemList' => $items_lebih, 'tableId' => 'table-lebih', 'is_admin' => $is_admin]) ?>
             <?php endif; ?>
         </div>
 
@@ -146,7 +146,7 @@
                     <p class="mt-2 mb-0">Seluruh barang yang diperiksa mengalami selisih penyesuaian.</p>
                 </div>
             <?php else: ?>
-                <?= view('stok_opname/_table_items', ['itemList' => $items_cocok, 'tableId' => 'table-cocok']) ?>
+                <?= view('stok_opname/_table_items', ['itemList' => $items_cocok, 'tableId' => 'table-cocok', 'is_admin' => $is_admin]) ?>
             <?php endif; ?>
         </div>
     </div>

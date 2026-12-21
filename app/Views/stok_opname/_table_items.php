@@ -5,10 +5,16 @@
                 <th style="width: 45px;" class="text-center">No</th>
                 <th>Nama Produk Sabun &amp; Parfum</th>
                 <th class="text-center" style="width: 90px;">Satuan</th>
-                <th class="text-center" style="width: 140px;">Stok Sistem (Awal)</th>
+                <?php if ($is_admin ?? false): ?>
+                    <th class="text-center" style="width: 140px;">Stok Sistem (Awal)</th>
+                <?php else: ?>
+                    <th class="text-center" style="width: 140px;">Status Hitung</th>
+                <?php endif; ?>
                 <th class="text-center" style="width: 140px; background-color: #0d6efd; color: #fff;">Stok Fisik Riil</th>
                 <th class="text-center" style="width: 120px;">Selisih QTY</th>
-                <th class="text-end" style="width: 150px;">Nilai Selisih (Rp)</th>
+                <?php if ($is_admin ?? false): ?>
+                    <th class="text-end" style="width: 150px;">Nilai Selisih (Rp)</th>
+                <?php endif; ?>
                 <th style="width: 180px;">Catatan Kondisi</th>
             </tr>
         </thead>
@@ -30,9 +36,21 @@
                         <small class="text-muted font-monospace"><?= esc($it['id_barang']) ?></small>
                     </td>
                     <td class="text-center small text-muted"><?= esc($it['satuan']) ?></td>
-                    <td class="text-center font-monospace fw-semibold text-secondary">
-                        <?= number_format($it['stok_sistem'], 2, ',', '.') ?>
-                    </td>
+                    <?php if ($is_admin ?? false): ?>
+                        <td class="text-center font-monospace fw-semibold text-secondary">
+                            <?= number_format($it['stok_sistem'], 2, ',', '.') ?>
+                        </td>
+                    <?php else: ?>
+                        <td class="text-center">
+                            <?php if ($diff < 0): ?>
+                                <span class="badge bg-danger fs-6"><i class="bi bi-exclamation-triangle-fill me-1"></i>Kurang</span>
+                            <?php elseif ($diff > 0): ?>
+                                <span class="badge bg-success fs-6"><i class="bi bi-plus-circle-fill me-1"></i>Lebih</span>
+                            <?php else: ?>
+                                <span class="badge bg-info text-white fs-6"><i class="bi bi-check-circle-fill me-1"></i>Cocok</span>
+                            <?php endif; ?>
+                        </td>
+                    <?php endif; ?>
                     <td class="text-center fw-bold font-monospace fs-6 text-primary">
                         <?= number_format($it['stok_fisik'], 2, ',', '.') ?>
                     </td>
@@ -45,13 +63,14 @@
                             <span class="badge bg-light text-muted border">0 (Cocok)</span>
                         <?php endif; ?>
                     </td>
-                    <td class="text-end fw-bold font-monospace <?= (float)$it['nilai_selisih'] < 0 ? 'text-danger' : ((float)$it['nilai_selisih'] > 0 ? 'text-success' : 'text-muted') ?>">
-                        Rp <?= number_format($it['nilai_selisih'], 0, ',', '.') ?>
-                    </td>
+                    <?php if ($is_admin ?? false): ?>
+                        <td class="text-end fw-bold font-monospace <?= (float)$it['nilai_selisih'] < 0 ? 'text-danger' : ((float)$it['nilai_selisih'] > 0 ? 'text-success' : 'text-muted') ?>">
+                            Rp <?= number_format($it['nilai_selisih'], 0, ',', '.') ?>
+                        </td>
+                    <?php endif; ?>
                     <td class="small text-muted"><?= esc($it['catatan'] ?: '-') ?></td>
                 </tr>
             <?php endforeach; ?>
         </tbody>
     </table>
 </div>
-
