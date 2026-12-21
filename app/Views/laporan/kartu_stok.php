@@ -40,7 +40,7 @@
                 <?php else: ?>
                     <?php foreach ($mutasi as $m): ?>
                         <tr>
-                            <td><?= date('d/m/Y H:i', strtotime($m['tanggal'])) ?></td>
+                            <td data-order="<?= strtotime($m['tanggal']) ?>"><?= date('d/m/Y H:i', strtotime($m['tanggal'])) ?></td>
                             <td>
                                 <div class="fw-semibold text-dark"><?= esc($m['nama_barang'] ?? $m['id_barang']) ?></div>
                                 <small class="text-muted"><?= esc($m['id_barang']) ?></small>
