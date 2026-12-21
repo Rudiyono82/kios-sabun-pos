@@ -144,19 +144,19 @@
                 <thead class="table-dark small text-uppercase">
                     <tr>
                         <th style="width: 50px;" class="text-center">No</th>
-                        <th>Nama Produk Sabun &amp; Parfum</th>
-                        <th class="text-center" style="width: 140px;">Kategori</th>
-                        <th class="text-center" style="width: 110px;">Satuan</th>
+                        <th style="width: 28%;">Nama Produk Sabun &amp; Parfum</th>
+                        <th class="text-center" style="width: 130px;">Kategori</th>
+                        <th class="text-center" style="width: 90px;">Satuan</th>
                         
                         <!-- Kolom Stok Komputer (Hanya Tampil Jika Mode Owner Diaktifkan) -->
                         <th class="text-center col-stok-sistem d-none" style="width: 140px; background-color: #1e293b;">
                             Stok Sistem (Owner)
                         </th>
                         
-                        <th class="text-center" style="width: 200px; background-color: #0d6efd; color: #ffffff;">
+                        <th class="text-center" style="width: 180px; background-color: #0d6efd; color: #ffffff;">
                             <i class="bi bi-pencil-square me-1"></i> Hitungan Fisik Riil <span class="text-warning">*</span>
                         </th>
-                        <th style="width: 220px;">Catatan Fisik (Kondisi/Bocor)</th>
+                        <th style="width: 30%;">Catatan Fisik (Kondisi/Bocor)</th>
                     </tr>
                 </thead>
                 <tbody id="sto-tbody">
@@ -189,10 +189,10 @@
 
                             <!-- Input Stok Fisik (Default KOSONG, Wajib Dihitung Fisik) -->
                             <td class="text-center p-2" style="background-color: #f0f7ff;">
-                                <div class="input-group input-group-sm">
+                                <div class="input-group input-group-sm mx-auto" style="width: 150px;">
                                     <input type="number" name="stok_fisik[]" class="form-control text-center fw-bold fs-6 input-stok-fisik border-primary" 
-                                        placeholder="Ketik hitungan..." step="any" min="0" autocomplete="off">
-                                    <span class="input-group-text bg-white text-muted small"><?= esc($b['satuan']) ?></span>
+                                        placeholder="Ketik..." step="any" min="0" autocomplete="off">
+                                    <span class="input-group-text bg-white text-muted small px-2"><?= esc($b['satuan']) ?></span>
                                 </div>
                             </td>
                             <td>
