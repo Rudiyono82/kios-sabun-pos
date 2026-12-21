@@ -130,6 +130,7 @@ class StokOpname extends BaseController
         $idBarangList = $this->request->getPost('id_barang');
         $stokFisikList = $this->request->getPost('stok_fisik');
         $catatanList = $this->request->getPost('catatan_item');
+        $nonaktifkanList = $this->request->getPost('nonaktifkan');
 
         if (empty($idBarangList) || !is_array($idBarangList)) {
             return redirect()->back()->with('error', 'Tidak ada data barang yang diaudit.');
@@ -144,15 +145,23 @@ class StokOpname extends BaseController
         $idCabang = (int) (session()->get('id_cabang') ?: 1);
 
         foreach ($idBarangList as $idx => $idBarang) {
+            $barang = $db->table('barang')->where('id_barang', $idBarang)->get()->getRowArray();
+            if (!$barang) continue;
+
+            // Jika checkbox nonaktifkan dicentang pada baris ini, update status barang menjadi Nonaktif
+            if (!empty($nonaktifkanList[$idx])) {
+                $db->table('barang')->where('id_barang', $idBarang)->update([
+                    'status' => 'Nonaktif',
+                    'updated_at' => date('Y-m-d H:i:s')
+                ]);
+            }
+
             // Cek apakah input fisik diisi
             $rawFisik = $stokFisikList[$idx] ?? '';
             if ($rawFisik === '' || $rawFisik === null) {
                 // Lewati item yang tidak dihitung / tidak diinput
                 continue;
             }
-
-            $barang = $db->table('barang')->where('id_barang', $idBarang)->get()->getRowArray();
-            if (!$barang) continue;
 
             // Acuan stok sistem selalu dari stok_cabang milik cabang aktif
             $scRow = $db->table('stok_cabang')

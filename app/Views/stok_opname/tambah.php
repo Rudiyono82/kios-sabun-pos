@@ -156,7 +156,8 @@
                         <th class="text-center" style="width: 180px; background-color: #0d6efd; color: #ffffff;">
                             <i class="bi bi-pencil-square me-1"></i> Hitungan Fisik Riil <span class="text-warning">*</span>
                         </th>
-                        <th style="width: 30%;">Catatan Fisik (Kondisi/Bocor)</th>
+                        <th style="width: 25%;">Catatan Fisik (Kondisi/Bocor)</th>
+                        <th class="text-center" style="width: 100px; background-color: #dc3545; color: #ffffff;">Nonaktifkan</th>
                     </tr>
                 </thead>
                 <tbody id="sto-tbody">
@@ -197,6 +198,11 @@
                             </td>
                             <td>
                                 <input type="text" name="catatan_item[]" class="form-control form-control-sm" placeholder="Contoh: Kemasan rembes, segel utuh...">
+                            </td>
+                            <td class="text-center">
+                                <div class="form-check d-flex justify-content-center">
+                                    <input class="form-check-input" type="checkbox" name="nonaktifkan[<?= $idx ?>]" value="1" title="Centang untuk nonaktifkan produk ini">
+                                </div>
                             </td>
                         </tr>
                     <?php endforeach; ?>
