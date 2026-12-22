@@ -128,12 +128,9 @@ class StokOpname extends BaseController
         }
 
         $idBarangList = $this->request->getPost('id_barang');
-        $stokFisikList = $this->request->getPost('stok_fisik');
-        $catatanList = $this->request->getPost('catatan_item');
-        $nonaktifkanList = $this->request->getPost('nonaktifkan');
-        if (!is_array($nonaktifkanList)) {
-            $nonaktifkanList = [];
-        }
+        $stokFisikMap = $this->request->getPost('stok_fisik') ?? [];
+        $catatanMap = $this->request->getPost('catatan_item') ?? [];
+        $nonaktifkanMap = $this->request->getPost('nonaktifkan') ?? [];
 
         if (empty($idBarangList) || !is_array($idBarangList)) {
             return redirect()->back()->with('error', 'Tidak ada data barang yang diaudit.');
@@ -148,12 +145,12 @@ class StokOpname extends BaseController
 
         $idCabang = (int) (session()->get('id_cabang') ?: 1);
 
-        foreach ($idBarangList as $idx => $idBarang) {
+        foreach ($idBarangList as $idBarang) {
             $barang = $db->table('barang')->where('id_barang', $idBarang)->get()->getRowArray();
             if (!$barang) continue;
 
-            $isNonaktif = isset($nonaktifkanList[$idx]) && !empty($nonaktifkanList[$idx]);
-            $rawFisik = $stokFisikList[$idx] ?? '';
+            $isNonaktif = isset($nonaktifkanMap[$idBarang]) && !empty($nonaktifkanMap[$idBarang]);
+            $rawFisik = $stokFisikMap[$idBarang] ?? '';
             $hasFisik = ($rawFisik !== '' && $rawFisik !== null);
 
             if (!$isNonaktif && !$hasFisik) continue;
@@ -240,7 +237,7 @@ class StokOpname extends BaseController
                 'selisih' => $selisih,
                 'harga_beli' => $hargaBeli,
                 'nilai_selisih' => $nilaiSelisih,
-                'catatan' => $catatanList[$idx] ?? null
+                'catatan' => $catatanMap[$idBarang] ?? null
             ];
         }
 
