@@ -127,155 +127,162 @@ class StokOpname extends BaseController
             return redirect()->to(base_url('stok-opname'))->with('success', 'Hasil audit Stok Opname berhasil disimpan!');
         }
 
-        $idBarangList = $this->request->getPost('id_barang');
-        $stokFisikMap = $this->request->getPost('stok_fisik') ?? [];
-        $catatanMap = $this->request->getPost('catatan_item') ?? [];
-        $nonaktifkanMap = $this->request->getPost('nonaktifkan') ?? [];
+        try {
+            $idBarangList = $this->request->getPost('id_barang');
+            $stokFisikMap = $this->request->getPost('stok_fisik') ?? [];
+            $catatanMap = $this->request->getPost('catatan_item') ?? [];
+            $nonaktifkanMap = $this->request->getPost('nonaktifkan') ?? [];
 
-        if (empty($idBarangList) || !is_array($idBarangList)) {
-            return redirect()->back()->with('error', 'Tidak ada data barang yang diaudit.');
-        }
-
-        $totalItem = 0;
-        $totalPlus = 0;
-        $totalMinus = 0;
-        $totalNilaiSelisih = 0;
-        $detailRecords = [];
-        $hasAction = false;
-
-        $idCabang = (int) (session()->get('id_cabang') ?: 1);
-
-        foreach ($idBarangList as $idBarang) {
-            $barang = $db->table('barang')->where('id_barang', $idBarang)->get()->getRowArray();
-            if (!$barang) continue;
-
-            $isNonaktif = isset($nonaktifkanMap[$idBarang]) && !empty($nonaktifkanMap[$idBarang]);
-            $rawFisik = $stokFisikMap[$idBarang] ?? '';
-            
-            // Cek apakah input fisik diisi (termasuk 0)
-            $hasFisik = ($rawFisik !== '' && $rawFisik !== null);
-
-            if (!$isNonaktif && !$hasFisik) continue;
-            $hasAction = true;
-
-            // Jika checkbox nonaktifkan dicentang pada baris ini, update status barang menjadi Nonaktif
-            if ($isNonaktif) {
-                $db->table('barang')->where('id_barang', $idBarang)->update([
-                    'status' => 'Nonaktif',
-                    'updated_at' => date('Y-m-d H:i:s')
-                ]);
+            if (empty($idBarangList) || !is_array($idBarangList)) {
+                return redirect()->back()->with('error', 'Tidak ada data barang yang diaudit.');
             }
 
-            if (!$hasFisik) continue;
+            $totalItem = 0;
+            $totalPlus = 0;
+            $totalMinus = 0;
+            $totalNilaiSelisih = 0;
+            $detailRecords = [];
+            $hasAction = false;
 
-            // Acuan stok sistem selalu dari stok_cabang milik cabang aktif
-            $scRow = $db->table('stok_cabang')
-                ->where('id_barang', $idBarang)
-                ->where('id_cabang', $idCabang)
-                ->get()->getRowArray();
-            $stokSistem = $scRow !== null ? (float) $scRow['stok'] : (float) $barang['stok'];
-            $stokFisik = (float)$rawFisik;
-            if ($stokFisik < 0) $stokFisik = 0;
+            $idCabang = (int) (session()->get('id_cabang') ?: 1);
 
-            $selisih = $stokFisik - $stokSistem;
-            $hargaBeli = (float)$barang['harga_beli'];
-            $nilaiSelisih = $selisih * $hargaBeli;
+            foreach ($idBarangList as $idBarang) {
+                $barang = $db->table('barang')->where('id_barang', $idBarang)->get()->getRowArray();
+                if (!$barang) continue;
 
-            $totalItem++;
-            if ($selisih > 0) $totalPlus += $selisih;
-            if ($selisih < 0) $totalMinus += abs($selisih);
-            $totalNilaiSelisih += $nilaiSelisih;
+                $isNonaktif = isset($nonaktifkanMap[$idBarang]) && !empty($nonaktifkanMap[$idBarang]);
+                $rawFisik = $stokFisikMap[$idBarang] ?? '';
+                
+                // Cek apakah input fisik diisi (termasuk 0)
+                $hasFisik = ($rawFisik !== '' && $rawFisik !== null);
 
-            // Jika ada selisih, update stok_cabang + konsolidasi barang.stok dan catat kartu stok
-            if ($selisih != 0) {
-                if ($scRow !== null) {
-                    $db->table('stok_cabang')->where('id', $scRow['id'])->update([
-                        'stok'       => $stokFisik,
-                        'updated_at' => date('Y-m-d H:i:s'),
-                    ]);
-                } else {
-                    $db->table('stok_cabang')->insert([
-                        'id_barang'  => $idBarang,
-                        'id_cabang'  => $idCabang,
-                        'stok'       => $stokFisik,
-                        'min_stok'   => (float) ($barang['min_stok'] ?? 5),
-                        'updated_at' => date('Y-m-d H:i:s'),
+                if (!$isNonaktif && !$hasFisik) continue;
+                $hasAction = true;
+
+                // Jika checkbox nonaktifkan dicentang pada baris ini, update status barang menjadi Nonaktif
+                if ($isNonaktif) {
+                    $db->table('barang')->where('id_barang', $idBarang)->update([
+                        'status' => 'Nonaktif',
+                        'updated_at' => date('Y-m-d H:i:s')
                     ]);
                 }
-                $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?), updated_at = ? WHERE id_barang = ?", [$idBarang, date('Y-m-d H:i:s'), $idBarang]);
 
-                if ($selisih > 0) {
-                    $db->table('kartu_stok')->insert([
-                        'tanggal' => date('Y-m-d H:i:s'),
-                        'id_barang' => $idBarang,
-                        'tipe' => 'MASUK',
-                        'no_referensi' => $noSto,
-                        'masuk' => $selisih,
-                        'keluar' => 0,
-                        'sisa' => $stokFisik,
-                        'keterangan' => 'Penyesuaian STO (Fisik Surplus/Lebih) ' . $noSto
-                    ]);
-                } else {
-                    $db->table('kartu_stok')->insert([
-                        'tanggal' => date('Y-m-d H:i:s'),
-                        'id_barang' => $idBarang,
-                        'tipe' => 'KELUAR',
-                        'no_referensi' => $noSto,
-                        'masuk' => 0,
-                        'keluar' => abs($selisih),
-                        'sisa' => $stokFisik,
-                        'keterangan' => 'Penyesuaian STO (Fisik Defisit/Kurang/Hilang) ' . $noSto
-                    ]);
+                if (!$hasFisik) continue;
+
+                // Acuan stok sistem selalu dari stok_cabang milik cabang aktif
+                $scRow = $db->table('stok_cabang')
+                    ->where('id_barang', $idBarang)
+                    ->where('id_cabang', $idCabang)
+                    ->get()->getRowArray();
+                $stokSistem = $scRow !== null ? (float) $scRow['stok'] : (float) $barang['stok'];
+                $stokFisik = (float)$rawFisik;
+                if ($stokFisik < 0) $stokFisik = 0;
+
+                $selisih = $stokFisik - $stokSistem;
+                $hargaBeli = (float)$barang['harga_beli'];
+                $nilaiSelisih = $selisih * $hargaBeli;
+
+                $totalItem++;
+                if ($selisih > 0) $totalPlus += $selisih;
+                if ($selisih < 0) $totalMinus += abs($selisih);
+                $totalNilaiSelisih += $nilaiSelisih;
+
+                // Jika ada selisih, update stok_cabang + konsolidasi barang.stok dan catat kartu stok
+                if ($selisih != 0) {
+                    if ($scRow !== null) {
+                        $db->table('stok_cabang')->where('id', $scRow['id'])->update([
+                            'stok'       => $stokFisik,
+                            'updated_at' => date('Y-m-d H:i:s'),
+                        ]);
+                    } else {
+                        $db->table('stok_cabang')->insert([
+                            'id_barang'  => $idBarang,
+                            'id_cabang'  => $idCabang,
+                            'stok'       => $stokFisik,
+                            'min_stok'   => (float) ($barang['min_stok'] ?? 5),
+                            'updated_at' => date('Y-m-d H:i:s'),
+                        ]);
+                    }
+                    $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?), updated_at = ? WHERE id_barang = ?", [$idBarang, date('Y-m-d H:i:s'), $idBarang]);
+
+                    if ($selisih > 0) {
+                        $db->table('kartu_stok')->insert([
+                            'tanggal' => date('Y-m-d H:i:s'),
+                            'id_barang' => $idBarang,
+                            'tipe' => 'MASUK',
+                            'no_referensi' => $noSto,
+                            'masuk' => $selisih,
+                            'keluar' => 0,
+                            'sisa' => $stokFisik,
+                            'keterangan' => 'Penyesuaian STO (Fisik Surplus/Lebih) ' . $noSto
+                        ]);
+                    } else {
+                        $db->table('kartu_stok')->insert([
+                            'tanggal' => date('Y-m-d H:i:s'),
+                            'id_barang' => $idBarang,
+                            'tipe' => 'KELUAR',
+                            'no_referensi' => $noSto,
+                            'masuk' => 0,
+                            'keluar' => abs($selisih),
+                            'sisa' => $stokFisik,
+                            'keterangan' => 'Penyesuaian STO (Fisik Defisit/Kurang/Hilang) ' . $noSto
+                        ]);
+                    }
                 }
+
+                $detailRecords[] = [
+                    'no_sto' => $noSto,
+                    'id_barang' => $idBarang,
+                    'nama_barang' => $barang['nama_barang'],
+                    'satuan' => $barang['satuan'],
+                    'stok_sistem' => $stokSistem,
+                    'stok_fisik' => $stokFisik,
+                    'selisih' => $selisih,
+                    'harga_beli' => $hargaBeli,
+                    'nilai_selisih' => $nilaiSelisih,
+                    'catatan' => $catatanMap[$idBarang] ?? null
+                ];
             }
 
-            $detailRecords[] = [
+            if (!$hasAction) {
+                return redirect()->back()->with('error', 'Belum ada input fisik atau barang yang dinonaktifkan.');
+            }
+
+            // Simpan Header STO
+            $db->table('stok_opname')->insert([
                 'no_sto' => $noSto,
-                'id_barang' => $idBarang,
-                'nama_barang' => $barang['nama_barang'],
-                'satuan' => $barang['satuan'],
-                'stok_sistem' => $stokSistem,
-                'stok_fisik' => $stokFisik,
-                'selisih' => $selisih,
-                'harga_beli' => $hargaBeli,
-                'nilai_selisih' => $nilaiSelisih,
-                'catatan' => $catatanMap[$idBarang] ?? null
-            ];
+                'tanggal' => date('Y-m-d H:i:s'),
+                'kode_user' => session()->get('kode_user') ?? 'ADMIN',
+                'nama_petugas' => session()->get('nama_user') ?? 'Petugas STO',
+                'total_item_dihitung' => $totalItem,
+                'total_selisih_plus' => $totalPlus,
+                'total_selisih_minus' => $totalMinus,
+                'total_nilai_selisih' => $totalNilaiSelisih,
+                'status' => 'Selesai',
+                'keterangan' => $keterangan,
+                'created_at' => date('Y-m-d H:i:s')
+            ]);
+
+            $stoId = $db->insertID();
+
+            foreach ($detailRecords as &$d) {
+                $d['sto_id'] = $stoId;
+            }
+            $db->table('stok_opname_detail')->insertBatch($detailRecords);
+
+            $db->transComplete();
+
+            if ($db->transStatus() === false) {
+                return redirect()->back()->with('error', 'Gagal memproses sesi stok opname!');
+            }
+
+            return redirect()->to(base_url('stok-opname/detail/' . $stoId))->with('success', "Stok Opname {$noSto} berhasil disimpan! Sebanyak {$totalItem} produk telah dihitung dan stok sistem otomatis disinkronkan.");
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            // Log error untuk debugging (lihat file log PHP)
+            error_log("STO SIM PAN ERROR: " . $e->getMessage() . " di " . $e->getFile() . ":" . $e->getLine());
+            return redirect()->back()->with('error', 'Terjadi kesalahan saat menyimpan STO: ' . $e->getMessage());
         }
-
-        if (!$hasAction) {
-            return redirect()->back()->with('error', 'Belum ada input fisik atau barang yang dinonaktifkan.');
-        }
-
-        // Simpan Header STO
-        $db->table('stok_opname')->insert([
-            'no_sto' => $noSto,
-            'tanggal' => date('Y-m-d H:i:s'),
-            'kode_user' => session()->get('kode_user') ?? 'ADMIN',
-            'nama_petugas' => session()->get('nama_user') ?? 'Petugas STO',
-            'total_item_dihitung' => $totalItem,
-            'total_selisih_plus' => $totalPlus,
-            'total_selisih_minus' => $totalMinus,
-            'total_nilai_selisih' => $totalNilaiSelisih,
-            'status' => 'Selesai',
-            'keterangan' => $keterangan,
-            'created_at' => date('Y-m-d H:i:s')
-        ]);
-
-        $stoId = $db->insertID();
-
-        foreach ($detailRecords as &$d) {
-            $d['sto_id'] = $stoId;
-        }
-        $db->table('stok_opname_detail')->insertBatch($detailRecords);
-
-        $db->transComplete();
-
-        if ($db->transStatus() === false) {
-            return redirect()->back()->with('error', 'Gagal memproses sesi stok opname!');
-        }
-
-        return redirect()->to(base_url('stok-opname/detail/' . $stoId))->with('success', "Stok Opname {$noSto} berhasil disimpan! Sebanyak {$totalItem} produk telah dihitung dan stok sistem otomatis disinkronkan.");
     }
 
     public function detail($id)
