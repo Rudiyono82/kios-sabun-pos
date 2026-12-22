@@ -151,6 +151,8 @@ class StokOpname extends BaseController
 
             $isNonaktif = isset($nonaktifkanMap[$idBarang]) && !empty($nonaktifkanMap[$idBarang]);
             $rawFisik = $stokFisikMap[$idBarang] ?? '';
+            
+            // Cek apakah input fisik diisi (termasuk 0)
             $hasFisik = ($rawFisik !== '' && $rawFisik !== null);
 
             if (!$isNonaktif && !$hasFisik) continue;

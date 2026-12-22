@@ -188,20 +188,20 @@
                                 <?= number_format($b['stok'], 2, ',', '.') ?>
                             </td>
 
-                            <!-- Input Stok Fisik (Default KOSONG, Wajib Dihitung Fisik) -->
+                            <!-- Input Stok Fisik -->
                             <td class="text-center p-2" style="background-color: #f0f7ff;">
                                 <div class="input-group input-group-sm mx-auto" style="width: 150px;">
-                                    <input type="number" name="stok_fisik[]" class="form-control text-center fw-bold fs-6 input-stok-fisik border-primary" 
+                                    <input type="number" name="stok_fisik[<?= esc($b['id_barang']) ?>]" class="form-control text-center fw-bold fs-6 input-stok-fisik border-primary" 
                                         placeholder="Ketik..." step="any" min="0" autocomplete="off">
                                     <span class="input-group-text bg-white text-muted small px-2"><?= esc($b['satuan']) ?></span>
                                 </div>
                             </td>
                             <td>
-                                <input type="text" name="catatan_item[]" class="form-control form-control-sm" placeholder="Contoh: Kemasan rembes, segel utuh...">
+                                <input type="text" name="catatan_item[<?= esc($b['id_barang']) ?>]" class="form-control form-control-sm" placeholder="Contoh: Kemasan rembes, segel utuh...">
                             </td>
                             <td class="text-center">
                                 <div class="form-check d-flex justify-content-center">
-                                    <input class="form-check-input" type="checkbox" name="nonaktifkan[<?= $idx ?>]" value="1" title="Centang untuk nonaktifkan produk ini">
+                                    <input class="form-check-input" type="checkbox" name="nonaktifkan[<?= esc($b['id_barang']) ?>]" value="1" title="Centang untuk nonaktifkan produk ini">
                                 </div>
                             </td>
                         </tr>
