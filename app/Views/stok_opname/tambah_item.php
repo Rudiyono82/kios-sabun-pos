@@ -107,6 +107,7 @@ $(document).ready(function() {
             cancelButtonText: 'Batal'
         }).then((result) => {
             if (result.isConfirmed) {
+                $('#btn-submit-tambah').prop('disabled', true).addClass('disabled');
                 $('#form-tambah-item').submit();
             }
         });

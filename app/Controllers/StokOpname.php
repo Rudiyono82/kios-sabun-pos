@@ -114,21 +114,11 @@ class StokOpname extends BaseController
 
             $keterangan = trim($this->request->getPost('keterangan') ?? '');
 
-            // Cegah Transaksi Duplikat (Double Click / Debounce 3 Detik)
-            $threeSecAgo = date('Y-m-d H:i:s', time() - 3);
             $queryDuplicate = $db->table('stok_opname')
                 ->where('no_sto', $noSto)
-                ->orGroupStart()
-                    ->where('petugas', session()->get('kode_user') ?? 'ADMIN')
-                    ->where('tanggal >=', $threeSecAgo)
-                ->groupEnd()
                 ->get();
 
-            if ($queryDuplicate === false) {
-                throw new \Exception("Gagal menjalankan query pengecekan duplikasi.");
-            }
-            
-            $recentDuplicate = $queryDuplicate->getRowArray();
+            $recentDuplicate = $queryDuplicate ? $queryDuplicate->getRowArray() : null;
 
             if ($recentDuplicate) {
                 $db->transRollback();

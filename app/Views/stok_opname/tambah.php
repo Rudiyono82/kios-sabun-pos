@@ -441,11 +441,12 @@ $(document).ready(function() {
     });
 
     let isSubmittingSto = false;
+    let isSTOConfirmSent = false;
 
     // 9. Submit STO dengan Konfirmasi Aman
     $('#btn-submit-sto').on('click', function(e) {
         e.preventDefault();
-        if (isSubmittingSto) return false;
+        if (isSubmittingSto || isSTOConfirmSent) return false;
         isSubmittingSto = true;
         $('#btn-submit-sto').prop('disabled', true).addClass('disabled');
         
@@ -477,6 +478,9 @@ $(document).ready(function() {
             cancelButtonText: 'Batal'
         }).then((result) => {
             if (result.isConfirmed) {
+                if (isSTOConfirmSent) return false;
+                isSTOConfirmSent = true;
+                
                 // Kumpulkan hanya baris yang diisi atau dicentang nonaktif, nonaktifkan baris lain agar tidak ikut terkirim & tidak melampaui max_input_vars
                 allRows.forEach(row => {
                     const input = row.querySelector('.input-stok-fisik');
@@ -507,6 +511,7 @@ $(document).ready(function() {
                 $('#form-sto').submit();
             } else {
                 isSubmittingSto = false;
+                isSTOConfirmSent = false;
                 $('#btn-submit-sto').prop('disabled', false).removeClass('disabled');
             }
         });
