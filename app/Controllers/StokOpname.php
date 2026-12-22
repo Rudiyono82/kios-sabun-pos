@@ -131,6 +131,9 @@ class StokOpname extends BaseController
         $stokFisikList = $this->request->getPost('stok_fisik');
         $catatanList = $this->request->getPost('catatan_item');
         $nonaktifkanList = $this->request->getPost('nonaktifkan');
+        if (!is_array($nonaktifkanList)) {
+            $nonaktifkanList = [];
+        }
 
         if (empty($idBarangList) || !is_array($idBarangList)) {
             return redirect()->back()->with('error', 'Tidak ada data barang yang diaudit.');
@@ -149,7 +152,7 @@ class StokOpname extends BaseController
             $barang = $db->table('barang')->where('id_barang', $idBarang)->get()->getRowArray();
             if (!$barang) continue;
 
-            $isNonaktif = !empty($nonaktifkanList[$idx]);
+            $isNonaktif = isset($nonaktifkanList[$idx]) && !empty($nonaktifkanList[$idx]);
             $rawFisik = $stokFisikList[$idx] ?? '';
             $hasFisik = ($rawFisik !== '' && $rawFisik !== null);
 
