@@ -446,6 +446,8 @@ $(document).ready(function() {
     $('#btn-submit-sto').on('click', function(e) {
         e.preventDefault();
         if (isSubmittingSto) return false;
+        isSubmittingSto = true;
+        $('#btn-submit-sto').prop('disabled', true).addClass('disabled');
         
         let countFilled = 0;
         allRows.forEach(row => {
@@ -454,6 +456,8 @@ $(document).ready(function() {
         });
 
         if (countFilled === 0) {
+            isSubmittingSto = false;
+            $('#btn-submit-sto').prop('disabled', false).removeClass('disabled');
             Swal.fire({
                 title: 'Data Masih Kosong',
                 text: 'Harap masukkan hasil hitung fisik minimal pada satu barang sebelum menyimpan.',
@@ -473,10 +477,6 @@ $(document).ready(function() {
             cancelButtonText: 'Batal'
         }).then((result) => {
             if (result.isConfirmed) {
-                if (isSubmittingSto) return false;
-                isSubmittingSto = true;
-                $('#btn-submit-sto').prop('disabled', true).addClass('disabled');
-
                 // Kumpulkan hanya baris yang diisi atau dicentang nonaktif, nonaktifkan baris lain agar tidak ikut terkirim & tidak melampaui max_input_vars
                 allRows.forEach(row => {
                     const input = row.querySelector('.input-stok-fisik');
@@ -505,6 +505,9 @@ $(document).ready(function() {
                     }
                 });
                 $('#form-sto').submit();
+            } else {
+                isSubmittingSto = false;
+                $('#btn-submit-sto').prop('disabled', false).removeClass('disabled');
             }
         });
     });
