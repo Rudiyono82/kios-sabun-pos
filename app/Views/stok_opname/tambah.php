@@ -477,6 +477,24 @@ $(document).ready(function() {
                 isSubmittingSto = true;
                 $('#btn-submit-sto').prop('disabled', true).addClass('disabled');
 
+                // Kumpulkan hanya baris yang diisi atau dicentang nonaktif, nonaktifkan baris lain agar tidak ikut terkirim & tidak melampaui max_input_vars
+                allRows.forEach(row => {
+                    const input = row.querySelector('.input-stok-fisik');
+                    const chk = row.querySelector('input[type="checkbox"]');
+                    const isFilled = input && input.value.trim() !== '';
+                    const isChecked = chk && chk.checked;
+                    
+                    if (!isFilled && !isChecked) {
+                        // Kosongkan/disable input agar tidak ikut terkirim ke server via POST
+                        if (input) input.disabled = true;
+                        if (chk) chk.disabled = true;
+                        const cat = row.querySelector('input[name*="catatan_item"]');
+                        if (cat) cat.disabled = true;
+                        const idb = row.querySelector('input[name*="id_barang"]');
+                        if (idb) idb.disabled = true;
+                    }
+                });
+
                 // Tampilkan loading saat submit
                 Swal.fire({
                     title: 'Menyimpan & Menyesuaikan Stok...',
