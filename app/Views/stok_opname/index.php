@@ -107,9 +107,13 @@
                                     <span class="badge bg-danger rounded-pill px-3 py-1">
                                         <i class="bi bi-x-circle me-1"></i> Dibatalkan
                                     </span>
-                                <?php else: ?>
+                                <?php elseif ($s['is_complete']): ?>
                                     <span class="badge bg-success rounded-pill px-3 py-1">
-                                        <i class="bi bi-check2-all me-1"></i> <?= esc($s['status']) ?>
+                                        <i class="bi bi-check2-all me-1"></i> Selesai
+                                    </span>
+                                <?php else: ?>
+                                    <span class="badge bg-warning text-dark rounded-pill px-3 py-1">
+                                        <i class="bi bi-clock me-1"></i> Proses
                                     </span>
                                 <?php endif; ?>
                             </td>

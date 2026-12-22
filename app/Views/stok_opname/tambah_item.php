@@ -41,12 +41,13 @@
                         <th class="text-center" style="width: 90px;">Satuan</th>
                         <th class="text-center" style="width: 150px; background-color: #0d6efd; color: #fff;">Stok Fisik Riil</th>
                         <th>Catatan Item</th>
+                        <th class="text-center" style="width: 100px; background-color: #dc3545; color: #ffffff;">Nonaktifkan</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (empty($barang_list)): ?>
                         <tr>
-                            <td colspan="5" class="text-center py-4 text-muted">Semua barang sudah masuk dalam sesi STO ini!</td>
+                            <td colspan="6" class="text-center py-4 text-muted">Semua barang sudah masuk dalam sesi STO ini!</td>
                         </tr>
                     <?php else: ?>
                         <?php foreach ($barang_list as $idx => $b): ?>
@@ -59,10 +60,15 @@
                                 </td>
                                 <td class="text-center small text-muted"><?= esc($b['satuan'] ?? 'PCS') ?></td>
                                 <td class="text-center">
-                                    <input type="number" step="any" min="0" name="stok_fisik[]" class="form-control form-control-sm text-center fw-bold font-monospace input-fisik" placeholder="0">
+                                    <input type="number" step="any" min="0" name="stok_fisik[<?= esc($b['id_barang']) ?>]" class="form-control form-control-sm text-center fw-bold font-monospace input-fisik" placeholder="0">
                                 </td>
                                 <td>
-                                    <input type="text" name="catatan_item[]" class="form-control form-control-sm" placeholder="Opsional...">
+                                    <input type="text" name="catatan_item[<?= esc($b['id_barang']) ?>]" class="form-control form-control-sm" placeholder="Opsional...">
+                                </td>
+                                <td class="text-center">
+                                    <div class="form-check d-flex justify-content-center">
+                                        <input class="form-check-input" type="checkbox" name="nonaktifkan[<?= esc($b['id_barang']) ?>]" value="1" title="Centang untuk nonaktifkan produk ini">
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -87,18 +93,22 @@ $(document).ready(function() {
 
     $('#btn-submit-tambah').on('click', function() {
         let filled = 0;
+        let checkedNonaktif = 0;
         $('.input-fisik').each(function() {
             if ($(this).val().trim() !== '') filled++;
         });
+        $('input[name*="nonaktifkan"]').each(function() {
+            if ($(this).is(':checked')) checkedNonaktif++;
+        });
 
-        if (filled === 0) {
-            Swal.fire('Belum Ada Input', 'Masukkan hitungan fisik riil minimal pada satu barang.', 'warning');
+        if (filled === 0 && checkedNonaktif === 0) {
+            Swal.fire('Belum Ada Input', 'Masukkan hitungan fisik riil atau centang nonaktif minimal pada satu barang.', 'warning');
             return;
         }
 
         Swal.fire({
             title: 'Simpan Tambahan Barang?',
-            text: `Sebanyak ${filled} barang dengan input fisik akan ditambahkan ke STO ini.`,
+            text: `Sebanyak ${filled} barang dengan input fisik dan ${checkedNonaktif} barang nonaktif akan diproses.`,
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#198754',
@@ -107,6 +117,23 @@ $(document).ready(function() {
             cancelButtonText: 'Batal'
         }).then((result) => {
             if (result.isConfirmed) {
+                // Nonaktifkan baris yang tidak diisi / tidak dicentang agar payload bersih
+                $('#table-barang-tambah tbody tr').each(function() {
+                    const input = $(this).find('.input-fisik')[0];
+                    const chk = $(this).find('input[type="checkbox"]')[0];
+                    const isFilled = input && input.value.trim() !== '';
+                    const isChecked = chk && chk.checked;
+
+                    if (!isFilled && !isChecked) {
+                        if (input) input.disabled = true;
+                        if (chk) chk.disabled = true;
+                        const cat = $(this).find('input[name*="catatan_item"]')[0];
+                        if (cat) cat.disabled = true;
+                        const idb = $(this).find('input[name*="id_barang"]')[0];
+                        if (idb) idb.disabled = true;
+                    }
+                });
+
                 $('#btn-submit-tambah').prop('disabled', true).addClass('disabled');
                 $('#form-tambah-item').submit();
             }

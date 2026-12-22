@@ -55,10 +55,14 @@
                 <input type="text" name="no_sto" class="form-control font-monospace fw-bold bg-light" value="<?= esc($no_sto) ?>" readonly>
             </div>
             <div class="col-md-3">
+                <label class="form-label small fw-bold text-muted">Cabang / Toko Audit</label>
+                <input type="text" class="form-control bg-light fw-bold text-primary" value="<?= esc(session()->get('nama_cabang') ?? 'KSP Pusat') ?>" readonly>
+            </div>
+            <div class="col-md-2">
                 <label class="form-label small fw-bold text-muted">Petugas Audit</label>
                 <input type="text" class="form-control bg-light fw-semibold" value="<?= esc(session()->get('nama_user') ?? 'Petugas STO') ?>" readonly>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label class="form-label small fw-bold text-muted">Keterangan / Tujuan Audit</label>
                 <input type="text" name="keterangan" class="form-control" placeholder="Contoh: Audit fisik berkala rak sabun / cek stok mingguan..." autofocus>
             </div>

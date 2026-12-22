@@ -25,6 +25,13 @@ class StokOpname extends BaseController
 
         $stoList = $builder->orderBy('id', 'DESC')->get(100)->getResultArray();
 
+        // Hitung total master barang aktif (asumsi barang aktif)
+        $totalBarang = $db->table('barang')->where('status !=', 'Nonaktif')->countAllResults();
+
+        foreach ($stoList as &$s) {
+            $s['is_complete'] = ($s['total_item_dihitung'] >= $totalBarang);
+        }
+
         $data = [
             'title' => 'Stok Opname Fisik Toko (STO)',
             'sto_list' => $stoList,
@@ -348,8 +355,9 @@ class StokOpname extends BaseController
         }
 
         $idBarangList = $this->request->getPost('id_barang');
-        $stokFisikList = $this->request->getPost('stok_fisik');
-        $catatanList = $this->request->getPost('catatan_item');
+        $stokFisikMap = $this->request->getPost('stok_fisik') ?? [];
+        $catatanMap = $this->request->getPost('catatan_item') ?? [];
+        $nonaktifkanMap = $this->request->getPost('nonaktifkan') ?? [];
 
         if (empty($idBarangList) || !is_array($idBarangList)) {
             return redirect()->back()->with('error', 'Pilih minimal satu barang.');
@@ -359,12 +367,24 @@ class StokOpname extends BaseController
         $idCabang = (int) (session()->get('id_cabang') ?: 1);
         $addedCount = 0;
 
-        foreach ($idBarangList as $idx => $idBarang) {
-            $rawFisik = $stokFisikList[$idx] ?? '';
-            if ($rawFisik === '' || $rawFisik === null) continue;
+        foreach ($idBarangList as $idBarang) {
+            $isNonaktif = isset($nonaktifkanMap[$idBarang]) && !empty($nonaktifkanMap[$idBarang]);
+            $rawFisik = $stokFisikMap[$idBarang] ?? '';
+            $hasFisik = ($rawFisik !== '' && $rawFisik !== null);
+
+            if (!$isNonaktif && !$hasFisik) continue;
 
             $barang = $db->table('barang')->where('id_barang', $idBarang)->get()->getRowArray();
             if (!$barang) continue;
+
+            if ($isNonaktif) {
+                $db->table('barang')->where('id_barang', $idBarang)->update([
+                    'status' => 'Nonaktif',
+                    'updated_at' => date('Y-m-d H:i:s')
+                ]);
+            }
+
+            if (!$hasFisik) continue;
 
             $scRow = $db->table('stok_cabang')->where('id_barang', $idBarang)->where('id_cabang', $idCabang)->get()->getRowArray();
             $stokSistem = $scRow !== null ? (float)$scRow['stok'] : (float)$barang['stok'];
@@ -408,7 +428,7 @@ class StokOpname extends BaseController
                 'selisih' => $selisih,
                 'harga_beli' => $hargaBeli,
                 'nilai_selisih' => $nilaiSelisih,
-                'catatan' => $catatanList[$idx] ?? null
+                'catatan' => $catatanMap[$idBarang] ?? null
             ]);
             $addedCount++;
         }
