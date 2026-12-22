@@ -141,6 +141,7 @@ class StokOpname extends BaseController
         $totalMinus = 0;
         $totalNilaiSelisih = 0;
         $detailRecords = [];
+        $hasAction = false;
 
         $idCabang = (int) (session()->get('id_cabang') ?: 1);
 
@@ -148,20 +149,22 @@ class StokOpname extends BaseController
             $barang = $db->table('barang')->where('id_barang', $idBarang)->get()->getRowArray();
             if (!$barang) continue;
 
+            $isNonaktif = !empty($nonaktifkanList[$idx]);
+            $rawFisik = $stokFisikList[$idx] ?? '';
+            $hasFisik = ($rawFisik !== '' && $rawFisik !== null);
+
+            if (!$isNonaktif && !$hasFisik) continue;
+            $hasAction = true;
+
             // Jika checkbox nonaktifkan dicentang pada baris ini, update status barang menjadi Nonaktif
-            if (!empty($nonaktifkanList[$idx])) {
+            if ($isNonaktif) {
                 $db->table('barang')->where('id_barang', $idBarang)->update([
                     'status' => 'Nonaktif',
                     'updated_at' => date('Y-m-d H:i:s')
                 ]);
             }
 
-            // Cek apakah input fisik diisi
-            $rawFisik = $stokFisikList[$idx] ?? '';
-            if ($rawFisik === '' || $rawFisik === null) {
-                // Lewati item yang tidak dihitung / tidak diinput
-                continue;
-            }
+            if (!$hasFisik) continue;
 
             // Acuan stok sistem selalu dari stok_cabang milik cabang aktif
             $scRow = $db->table('stok_cabang')
@@ -238,8 +241,8 @@ class StokOpname extends BaseController
             ];
         }
 
-        if ($totalItem === 0) {
-            return redirect()->back()->with('error', 'Belum ada stok fisik barang yang diisi. Masukkan hasil hitungan fisik minimal pada satu barang.');
+        if (!$hasAction) {
+            return redirect()->back()->with('error', 'Belum ada input fisik atau barang yang dinonaktifkan.');
         }
 
         // Simpan Header STO
