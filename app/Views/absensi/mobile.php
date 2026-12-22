@@ -317,6 +317,9 @@
                 <div class="camera-box mb-2" id="camera-container">
                     <video id="video-selfie" autoplay playsinline muted></video>
                     <img id="img-selfie-preview" class="d-none" alt="Preview Selfie">
+                    <button type="button" id="btn-toggle-camera" class="btn btn-sm btn-dark position-absolute top-0 end-0 m-2 rounded-pill" onclick="toggleCamera()">
+                        <i class="bi bi-arrow-repeat"></i> Balik Kamera
+                    </button>
                     <div id="camera-placeholder" class="text-center text-white p-3 d-none">
                         <i class="bi bi-camera-fill fs-2 text-info d-block mb-1"></i>
                         <div class="small fw-semibold mb-2">Kamera live browser belum aktif</div>
@@ -655,6 +658,7 @@ let currentLocationAddress = '';
 let fallbackPhotoDataUrl = null;
 let videoStream = null;
 let isSubmittingClock = false;
+let currentFacingMode = 'user';
 
 // Live Clock
 setInterval(() => {
@@ -815,7 +819,7 @@ function detectGPS(lowAccuracyRetry = false) {
     );
 }
 
-async function startCamera() {
+async function startCamera(mode = 'user') {
     const videoEl = document.getElementById('video-selfie');
     if (!videoEl) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -827,8 +831,10 @@ async function startCamera() {
         if (videoStream) {
             videoStream.getTracks().forEach(t => t.stop());
         }
+        // Gunakan facingMode berdasarkan mode ('user' = depan, 'environment' = belakang)
+        const facingMode = mode === 'environment' ? 'environment' : 'user';
         videoStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+            video: { facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
             audio: false
         });
         videoEl.srcObject = videoStream;
@@ -839,6 +845,15 @@ async function startCamera() {
         $('#video-selfie').addClass('d-none');
         $('#camera-placeholder').removeClass('d-none');
     }
+}
+
+function toggleCamera() {
+    const nextMode = (currentFacingMode === 'user') ? 'environment' : 'user';
+    // Hentikan stream lama dan start kembali dengan mode baru
+    if (videoStream) {
+        videoStream.getTracks().forEach(t => t.stop());
+    }
+    startCamera(nextMode);
 }
 
 function resetFotoSelfie() {
