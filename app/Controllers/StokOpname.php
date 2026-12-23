@@ -26,7 +26,7 @@ class StokOpname extends BaseController
         $stoList = $builder->orderBy('id', 'DESC')->get(100)->getResultArray();
 
         // Hitung total master barang aktif (asumsi barang aktif)
-        $totalBarang = $db->table('barang')->where('status !=', 'Nonaktif')->countAllResults();
+        $totalBarang = $db->table('barang')->where('status', 'Aktif')->countAllResults();
 
         foreach ($stoList as &$s) {
             $s['is_complete'] = ($s['total_item_dihitung'] >= $totalBarang);
@@ -89,7 +89,8 @@ class StokOpname extends BaseController
             LEFT JOIN kategori k ON k.id = b.kategori_id
             LEFT JOIN supplier s1 ON s1.kode_supplier = b.kode_supplier_1
             LEFT JOIN supplier s2 ON s2.kode_supplier = b.kode_supplier_2
-            WHERE b.id_barang NOT IN (
+            WHERE b.status = 'Aktif'
+            AND b.id_barang NOT IN (
                 SELECT DISTINCT sod.id_barang
                 FROM stok_opname_detail sod
                 INNER JOIN stok_opname so ON so.id = sod.sto_id
@@ -335,7 +336,7 @@ class StokOpname extends BaseController
             return redirect()->to(base_url('stok-opname'))->with('error', 'Data STO tidak ditemukan.');
         }
 
-        $sql = "SELECT b.* FROM barang b WHERE b.id_barang NOT IN (SELECT id_barang FROM stok_opname_detail WHERE sto_id = ?)";
+        $sql = "SELECT b.* FROM barang b WHERE b.status = 'Aktif' AND b.id_barang NOT IN (SELECT id_barang FROM stok_opname_detail WHERE sto_id = ?)";
         $barangList = $db->query($sql, [$stoId])->getResultArray();
 
         $data = [
