@@ -270,3 +270,8 @@ $routes->group('laporan-owner', ['filter' => 'admin'], function($routes) {
     $routes->get('cetak', 'LaporanOwner::cetak');
     $routes->get('excel', 'LaporanOwner::excel');
 });
+
+// Alias tambahan untuk /laporan/owner
+$routes->get('laporan/owner', 'LaporanOwner::index', ['filter' => 'admin']);
+$routes->get('laporan/owner/cetak', 'LaporanOwner::cetak', ['filter' => 'admin']);
+$routes->get('laporan/owner/excel', 'LaporanOwner::excel', ['filter' => 'admin']);
