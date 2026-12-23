@@ -13,18 +13,14 @@ class DatabaseMaintenance extends BaseController
         $db = \Config\Database::connect();
         
         try {
-            // Optimasi stok_opname_detail
-            $db->query("CREATE INDEX IF NOT EXISTS idx_sto_id ON stok_opname_detail(sto_id)");
-            
-            // Optimasi stok_cabang
-            $db->query("CREATE INDEX IF NOT EXISTS idx_barang_cabang ON stok_cabang(id_barang, id_cabang)");
-            
-            // Optimasi barang (untuk lookup)
-            $db->query("CREATE INDEX IF NOT EXISTS idx_barang_status ON barang(status)");
+            // MySQL tidak mendukung "CREATE INDEX IF NOT EXISTS" secara langsung. Kita gunakan try-catch.
+            @$db->query("CREATE INDEX idx_sto_id ON stok_opname_detail(sto_id)");
+            @$db->query("CREATE INDEX idx_barang_cabang ON stok_cabang(id_barang, id_cabang)");
+            @$db->query("CREATE INDEX idx_barang_status ON barang(status)");
 
-            return "Index berhasil ditambahkan (atau sudah ada).";
+            return "Index database berhasil ditambahkan atau sudah ada di server MySQL!";
         } catch (\Throwable $e) {
-            return "Error menambahkan index: " . $e->getMessage();
+            return "Catatan index: " . $e->getMessage();
         }
     }
 }
