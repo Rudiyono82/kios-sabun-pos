@@ -18,6 +18,21 @@
         </div>
     </div>
 
+    <!-- Filter Status Barang -->
+    <div class="row g-2 mb-4 align-items-center">
+        <div class="col-auto">
+            <label class="small fw-bold text-muted"><i class="bi bi-funnel me-1"></i> Filter Status:</label>
+        </div>
+        <div class="col-auto">
+            <select id="filter-status-barang" class="form-select form-select-sm fw-semibold text-dark rounded-pill px-3">
+                <option value="">Semua Status</option>
+                <option value="Aktif">Aktif</option>
+                <option value="Pending">Pending</option>
+                <option value="Nonaktif">Nonaktif</option>
+            </select>
+        </div>
+    </div>
+
     <?php if (!empty($pending_count) && $pending_count > 0): ?>
         <div class="alert alert-warning border-0 shadow-sm rounded-4 d-flex flex-wrap align-items-center justify-content-between p-3 mb-4 gap-2">
             <div class="d-flex align-items-center">
@@ -498,6 +513,28 @@
             info: "Menampilkan _START_ - _END_ dari _TOTAL_ barang",
             paginate: { first: "«", last: "»", next: "›", previous: "‹" }
         }
+    });
+
+    // Custom Filter Status Barang DataTables
+    $.fn.dataTable.ext.search.push(
+        function(settings, data, dataIndex) {
+            if (settings.nTable.id !== 'table-barang') {
+                return true;
+            }
+            const selectedStatus = $('#filter-status-barang').val();
+            if (!selectedStatus) {
+                return true;
+            }
+            const statusCell = data[8] || '';
+            if (statusCell.includes(selectedStatus)) {
+                return true;
+            }
+            return false;
+        }
+    );
+
+    $('#filter-status-barang').on('change', function() {
+        $('#table-barang').DataTable().draw();
     });
 
     // Refresh Kode Barang Otomatis
