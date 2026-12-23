@@ -25,15 +25,21 @@ class StokOpname extends BaseController
 
         $stoList = $builder->orderBy('id', 'DESC')->get(100)->getResultArray();
 
-        // Hitung total master barang aktif (asumsi barang aktif)
+        // Hitung total master barang aktif murni (status = 'Aktif')
         $totalBarang = $db->table('barang')->where('status', 'Aktif')->countAllResults();
 
         foreach ($stoList as &$s) {
-            // Cek apakah jumlah item di detail STO sudah sama dengan total barang aktif di master
-            $countDetail = $db->table('stok_opname_detail')->where('sto_id', $s['id'])->countAllResults();
+            // Cek apakah jumlah item UNIK di detail STO sudah sama dengan total barang aktif di master
+            $countDetail = $db->table('stok_opname_detail')
+                ->where('sto_id', $s['id'])
+                ->selectCount('id_barang', 'total')
+                ->get()
+                ->getRowArray();
+            
+            $realCount = (int)($countDetail['total'] ?? 0);
             
             // Jika status header sudah Selesai DAN jumlah detail sudah mencakup semua barang aktif, baru Selesai. Selain itu Proses.
-            $s['is_complete'] = ($s['status'] === 'Selesai' && $countDetail >= $totalBarang && $totalBarang > 0);
+            $s['is_complete'] = ($s['status'] === 'Selesai' && $realCount >= $totalBarang && $totalBarang > 0);
         }
 
         $data = [
