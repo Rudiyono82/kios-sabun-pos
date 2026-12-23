@@ -1086,7 +1086,7 @@
             $isMasterActive = (!str_contains($uri, 'laporan') && (str_contains($uri, 'barang') || str_contains($uri, 'kategori') || str_contains($uri, 'satuan') || str_contains($uri, 'supplier') || str_contains($uri, 'member') || str_contains($uri, 'barcode')));
             $isTransaksiActive = (!str_contains($uri, 'laporan') && (str_contains($uri, 'pos') || str_contains($uri, 'penjualan') || str_contains($uri, 'pembelian') || str_contains($uri, 'pending-stok') || str_contains($uri, 'retur') || str_contains($uri, 'produksi') || str_contains($uri, 'keuangan') || str_contains($uri, 'stok-opname') || str_contains($uri, 'transfer-stok')));
             $isLaporanActive = (str_contains($uri, 'laporan') || str_contains($uri, 'owner'));
-            $isConfigActive = (str_contains($uri, 'karyawan') || str_contains($uri, 'penggajian') || str_contains($uri, 'absensi') || str_contains($uri, 'cabang') || str_contains($uri, 'profile') || str_contains($uri, 'audit-trail') || str_contains($uri, 'system-errors') || str_contains($uri, 'live-kasir') || str_contains($uri, 'monitoring-kasir'));
+            $isConfigActive = (str_contains($uri, 'karyawan') || str_contains($uri, 'penggajian') || str_contains($uri, 'absensi') || str_contains($uri, 'cabang') || str_contains($uri, 'profile') || str_contains($uri, 'audit-trail') || str_contains($uri, 'system-errors') || str_contains($uri, 'live-kasir') || str_contains($uri, 'monitoring-kasir') || str_contains($uri, 'backup-database'));
             $countErrorBaru = 0;
             if (session()->get('role') === 'admin') {
                 $countErrorBaru = (new \App\Models\SystemErrorModel())->countBaru();
@@ -1389,6 +1389,12 @@
                                 </a>
                             </li>
                             <?php endif; ?>
+                            <li class="nav-item">
+                                <a href="<?= base_url('backup-database') ?>" class="nav-link <?= str_contains($uri, 'backup-database') ? 'active' : '' ?>">
+                                    <i class="bi bi-database-fill-gear text-info"></i>
+                                    <span>Backup & Restore Database</span>
+                                </a>
+                            </li>
                             <li class="nav-item">
                                 <a href="<?= base_url('profile') ?>" class="nav-link <?= str_contains($uri, 'profile') ? 'active' : '' ?>">
                                     <i class="bi bi-person-badge"></i>
