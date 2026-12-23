@@ -4,30 +4,17 @@ namespace App\Controllers;
 
 class DbCheck extends BaseController
 {
-    public function checkDetailCount($stoId)
+    public function cekNonAktifBerstok()
     {
         if (session()->get('role') !== 'admin') return "Akses ditolak";
-        
         $db = \Config\Database::connect();
+        $results = $db->query("SELECT id_barang, nama_barang, status, stok FROM barang WHERE status != 'Aktif' AND stok > 0")->getResultArray();
         
-        if (!is_numeric($stoId)) {
-            $sto = $db->table('stok_opname')->where('no_sto', $stoId)->get()->getRowArray();
-            if ($sto) {
-                $stoId = $sto['id'];
-            }
+        $out = "<h3>Barang Nonaktif / Pending tapi Masih Punya Stok (" . count($results) . " item)</h3><ul>";
+        foreach ($results as $r) {
+            $out .= "<li><b>{$r['id_barang']}</b> - {$r['nama_barang']} (Status: <b>{$r['status']}</b>, Stok: <b>{$r['stok']}</b>)</li>";
         }
-        
-        // Cek duplicate items
-        $duplicates = $db->query("
-            SELECT id_barang, COUNT(*) as count 
-            FROM stok_opname_detail 
-            WHERE sto_id = ? 
-            GROUP BY id_barang 
-            HAVING count > 1
-        ", [$stoId])->getResultArray();
-        
-        $totalRows = $db->table('stok_opname_detail')->where('sto_id', $stoId)->countAllResults();
-        
-        return "Total baris di STO $stoId: $totalRows. Jumlah duplikat: " . count($duplicates);
+        $out .= "</ul>";
+        return $out;
     }
 }

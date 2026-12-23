@@ -257,6 +257,7 @@ $routes->get('database-maintenance/sync-sto/(:segment)', 'DatabaseMaintenance::s
 
 $routes->get('db-check/counts', 'DbCheck::counts', ['filter' => 'admin']);
 $routes->get('db-check/detail/(:segment)', 'DbCheck::checkDetailCount/$1', ['filter' => 'admin']);
+$routes->get('db-check/nonaktif-berstok', 'DbCheck::cekNonAktifBerstok', ['filter' => 'admin']);
 
 // Rekap & Valuasi Aset Khusus Owner (Eksklusif Admin / Owner)
 $routes->group('owner', ['filter' => 'admin'], function($routes) {
