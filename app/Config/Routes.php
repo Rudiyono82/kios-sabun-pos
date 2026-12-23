@@ -253,6 +253,9 @@ $routes->get('database-maintenance/add-indexes', 'DatabaseMaintenance::addIndexe
 // Update Status STO Lampau (Selesai bulk)
 $routes->get('database-maintenance/update-status', 'DatabaseMaintenance::updateStatusOldSTO', ['filter' => 'admin']);
 
+$routes->get('db-check/counts', 'DbCheck::counts', ['filter' => 'admin']);
+$routes->get('db-check/detail/(:num)', 'DbCheck::checkDetailCount/$1', ['filter' => 'admin']);
+
 // Rekap & Valuasi Aset Khusus Owner (Eksklusif Admin / Owner)
 $routes->group('owner', ['filter' => 'admin'], function($routes) {
     $routes->get('/', 'LaporanOwner::index');
