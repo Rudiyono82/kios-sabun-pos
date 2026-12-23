@@ -250,7 +250,7 @@ $routes->group('backup-database', ['filter' => 'admin'], function($routes) {
 $routes->get('database-maintenance/add-indexes', 'DatabaseMaintenance::addIndexes', ['filter' => 'admin']);
 
 // Rekap & Valuasi Aset Khusus Owner (Eksklusif Admin / Owner)
-    $routes->get('owner', 'LaporanOwner::index', ['filter' => 'admin']);
+$routes->get('owner', 'LaporanOwner::index', ['filter' => 'admin']);
     $routes->post('owner/simpan-pengeluaran', 'LaporanOwner::simpanPengeluaran', ['filter' => 'admin']);
     $routes->post('owner/simpan-modal-awal', 'LaporanOwner::simpanModalAwal', ['filter' => 'admin']);
     $routes->get('owner/cetak', 'LaporanOwner::cetak', ['filter' => 'admin']);
