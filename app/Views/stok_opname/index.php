@@ -206,13 +206,25 @@ $('#form-batalkan-sto').on('submit', function(e) {
     const form = this;
     const formData = new FormData(form);
 
+    // Tambah feedback visual loading di button
+    const $btn = $(form).find('button[type="submit"]');
+    const originalText = $btn.html();
+    $btn.prop('disabled', true).html('<i class="bi bi-hourglass-split me-1"></i> Memproses...');
+
+    // Abort controller untuk batalkan fetch jika melewati batas waktu
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
+
     fetch(form.action, {
         method: 'POST',
         body: formData,
-        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        signal: controller.signal
     })
     .then(res => res.json())
     .then(data => {
+        clearTimeout(timeoutId);
+        $btn.prop('disabled', false).html(originalText);
         if (data.status === 'success') {
             Swal.fire('Berhasil!', data.message, 'success').then(() => {
                 window.location.reload();
@@ -221,8 +233,14 @@ $('#form-batalkan-sto').on('submit', function(e) {
             Swal.fire('Gagal', data.message || 'Password salah!', 'error');
         }
     })
-    .catch(() => {
-        form.submit();
+    .catch((err) => {
+        clearTimeout(timeoutId);
+        $btn.prop('disabled', false).html(originalText);
+        if (err.name === 'AbortError') {
+            Swal.fire('Waktu Habis', 'Proses pembatalan STO melebihi 30 detik. Ini kemungkinan karena jumlah item dalam sesi STO sangat besar. Silakan coba lagi atau hubungi admin untuk pemeriksaan lebih lanjut.', 'error');
+        } else {
+            Swal.fire('Error', 'Terjadi kesalahan saat menghubungi server', 'error');
+        }
     });
 });
 </script>
