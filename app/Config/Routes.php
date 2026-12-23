@@ -250,6 +250,9 @@ $routes->group('backup-database', ['filter' => 'admin'], function($routes) {
 // Database Maintenance & Optimization (Eksklusif Admin)
 $routes->get('database-maintenance/add-indexes', 'DatabaseMaintenance::addIndexes', ['filter' => 'admin']);
 
+// Update Status STO Lampau (Selesai bulk)
+$routes->get('database-maintenance/update-status', 'DatabaseMaintenance::updateStatusOldSTO', ['filter' => 'admin']);
+
 // Rekap & Valuasi Aset Khusus Owner (Eksklusif Admin / Owner)
 $routes->group('owner', ['filter' => 'admin'], function($routes) {
     $routes->get('/', 'LaporanOwner::index');
