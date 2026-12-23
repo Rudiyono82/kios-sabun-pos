@@ -29,7 +29,9 @@ class StokOpname extends BaseController
         $totalBarang = $db->table('barang')->where('status', 'Aktif')->countAllResults();
 
         foreach ($stoList as &$s) {
-            $s['is_complete'] = ($s['total_item_dihitung'] >= $totalBarang);
+            // Cek jumlah item riil di tabel detail STO, bukan hanya dari kolom rekap header
+            $countDetail = $db->table('stok_opname_detail')->where('sto_id', $s['id'])->countAllResults();
+            $s['is_complete'] = ($countDetail >= $totalBarang && $totalBarang > 0);
         }
 
         $data = [
