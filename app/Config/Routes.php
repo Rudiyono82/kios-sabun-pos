@@ -253,6 +253,7 @@ $routes->get('database-maintenance/add-indexes', 'DatabaseMaintenance::addIndexe
 // Update Status STO Lampau (Selesai bulk)
 $routes->get('database-maintenance/update-status', 'DatabaseMaintenance::updateStatusOldSTO', ['filter' => 'admin']);
 $routes->get('database-maintenance/clean-sto/(:segment)', 'DatabaseMaintenance::cleanDuplicateStoItems/$1', ['filter' => 'admin']);
+$routes->get('database-maintenance/sync-sto/(:segment)', 'DatabaseMaintenance::syncAllActiveItems/$1', ['filter' => 'admin']);
 
 $routes->get('db-check/counts', 'DbCheck::counts', ['filter' => 'admin']);
 $routes->get('db-check/detail/(:segment)', 'DbCheck::checkDetailCount/$1', ['filter' => 'admin']);

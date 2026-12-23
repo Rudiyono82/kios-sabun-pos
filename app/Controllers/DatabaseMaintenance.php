@@ -43,6 +43,68 @@ class DatabaseMaintenance extends BaseController
         }
     }
 
+    public function syncAllActiveItems($stoId)
+    {
+        if (session()->get('role') !== 'admin') return "Akses ditolak";
+        
+        $db = \Config\Database::connect();
+        if (!is_numeric($stoId)) {
+            $sto = $db->table('stok_opname')->where('no_sto', $stoId)->get()->getRowArray();
+            if ($sto) $stoId = $sto['id'];
+        } else {
+            $sto = $db->table('stok_opname')->where('id', $stoId)->get()->getRowArray();
+        }
+
+        if (!$sto) return "Data STO tidak ditemukan.";
+
+        $db->transStart();
+        $idCabang = (int) (session()->get('id_cabang') ?: 1);
+
+        // Ambil semua barang aktif
+        $barangAktif = $db->table('barang')->where('status', 'Aktif')->get()->getResultArray();
+        
+        // Ambil ID barang yang sudah ada di stok_opname_detail
+        $existingDetails = $db->table('stok_opname_detail')->where('sto_id', $stoId)->get()->getResultArray();
+        $existingIds = array_column($existingDetails, 'id_barang');
+
+        $addedCount = 0;
+        foreach ($barangAktif as $b) {
+            $idBarang = $b['id_barang'];
+            if (in_array($idBarang, $existingIds)) continue;
+
+            $scRow = $db->table('stok_cabang')->where('id_barang', $idBarang)->where('id_cabang', $idCabang)->get()->getRowArray();
+            $stokSistem = $scRow !== null ? (float)$scRow['stok'] : (float)$b['stok'];
+            $stokFisik = $stokSistem; // Asumsi sama dengan sistem (selisih 0)
+            $hargaBeli = (float)$b['harga_beli'];
+
+            $db->table('stok_opname_detail')->insert([
+                'sto_id' => $stoId,
+                'no_sto' => $sto['no_sto'],
+                'id_barang' => $idBarang,
+                'nama_barang' => $b['nama_barang'],
+                'satuan' => $b['satuan'],
+                'stok_sistem' => $stokSistem,
+                'stok_fisik' => $stokFisik,
+                'selisih' => 0,
+                'harga_beli' => $hargaBeli,
+                'nilai_selisih' => 0,
+                'catatan' => 'Auto-sync sisa barang aktif'
+            ]);
+            $addedCount++;
+        }
+
+        // Update total_item_dihitung
+        $count = $db->table('stok_opname_detail')->where('sto_id', $stoId)->countAllResults();
+        $db->table('stok_opname')->where('id', $stoId)->update(['total_item_dihitung' => $count]);
+
+        $db->transComplete();
+        if ($db->transStatus() === false) {
+            return "Gagal sinkronisasi sisa barang aktif.";
+        }
+
+        return "Berhasil menambahkan $addedCount sisa barang aktif ke STO {$sto['no_sto']}. Total item kini: $count.";
+    }
+
     public function cleanDuplicateStoItems($stoId)
     {
         if (session()->get('role') !== 'admin') return "Akses ditolak";
