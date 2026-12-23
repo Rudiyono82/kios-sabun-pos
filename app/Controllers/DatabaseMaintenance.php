@@ -13,7 +13,6 @@ class DatabaseMaintenance extends BaseController
         $db = \Config\Database::connect();
         
         try {
-            // MySQL tidak mendukung "CREATE INDEX IF NOT EXISTS" secara langsung. Kita gunakan try-catch.
             @$db->query("CREATE INDEX idx_sto_id ON stok_opname_detail(sto_id)");
             @$db->query("CREATE INDEX idx_barang_cabang ON stok_cabang(id_barang, id_cabang)");
             @$db->query("CREATE INDEX idx_barang_status ON barang(status)");
@@ -23,7 +22,6 @@ class DatabaseMaintenance extends BaseController
             return "Catatan index: " . $e->getMessage();
         }
     }
-}
 
     public function updateStatusOldSTO()
     {
@@ -34,7 +32,6 @@ class DatabaseMaintenance extends BaseController
         $db = \Config\Database::connect();
         
         try {
-            // Update semua STO (kecuali yang Dibatalkan) yang belum 'Selesai' menjadi 'Selesai'
             $db->table('stok_opname')
                ->where('status !=', 'Dibatalkan')
                ->where('status !=', 'Selesai')
