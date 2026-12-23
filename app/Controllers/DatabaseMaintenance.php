@@ -24,3 +24,25 @@ class DatabaseMaintenance extends BaseController
         }
     }
 }
+
+    public function updateStatusOldSTO()
+    {
+        if (session()->get('role') !== 'admin') {
+            return redirect()->to(base_url('dashboard'))->with('error', 'Akses khusus Admin.');
+        }
+
+        $db = \Config\Database::connect();
+        
+        try {
+            // Update semua STO (kecuali yang Dibatalkan) yang belum 'Selesai' menjadi 'Selesai'
+            $db->table('stok_opname')
+               ->where('status !=', 'Dibatalkan')
+               ->where('status !=', 'Selesai')
+               ->update(['status' => 'Selesai']);
+
+            return "Status STO lampau berhasil diperbarui menjadi 'Selesai'.";
+        } catch (\Throwable $e) {
+            return "Catatan error update status: " . $e->getMessage();
+        }
+    }
+}
