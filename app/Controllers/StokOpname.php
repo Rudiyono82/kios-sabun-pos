@@ -29,7 +29,7 @@ class StokOpname extends BaseController
         $totalBarang = $db->table('barang')->where('status', 'Aktif')->countAllResults();
 
         foreach ($stoList as &$s) {
-            // Cek apakah jumlah item UNIK di detail STO sudah sama dengan total barang aktif di master
+            // Ambil jumlah item unik di detail STO
             $countDetail = $db->table('stok_opname_detail')
                 ->where('sto_id', $s['id'])
                 ->selectCount('id_barang', 'total')
@@ -38,7 +38,13 @@ class StokOpname extends BaseController
             
             $realCount = (int)($countDetail['total'] ?? 0);
             
-            // Jika status header sudah Selesai DAN jumlah detail sudah mencakup semua barang aktif, baru Selesai. Selain itu Proses.
+            // Hitung total barang aktif PADA SAAT STO tersebut dibuat (sebagai pembanding rujukan)
+            // Namun karena tidak ada snapshot total_saat_itu, kita gunakan total aktif sekarang sebagai batas minimal.
+            // Tambahkan debugging di title untuk Admin (bisa dihapus nanti)
+            if (session()->get('role') === 'admin') {
+                $s['debug_info'] = "({$realCount}/{$totalBarang})";
+            }
+            
             $s['is_complete'] = ($s['status'] === 'Selesai' && $realCount >= $totalBarang && $totalBarang > 0);
         }
 

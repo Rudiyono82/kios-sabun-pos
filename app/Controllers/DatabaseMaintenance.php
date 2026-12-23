@@ -42,4 +42,49 @@ class DatabaseMaintenance extends BaseController
             return "Catatan error update status: " . $e->getMessage();
         }
     }
+
+    public function cleanDuplicateStoItems($stoId)
+    {
+        if (session()->get('role') !== 'admin') return "Akses ditolak";
+        
+        $db = \Config\Database::connect();
+        
+        if (!is_numeric($stoId)) {
+            $sto = $db->table('stok_opname')->where('no_sto', $stoId)->get()->getRowArray();
+            if ($sto) {
+                $stoId = $sto['id'];
+            }
+        }
+
+        $db->transStart();
+
+        // 1. Hapus item yang status barangnya sudah tidak AKTIF di master
+        $db->query("
+            DELETE sod FROM stok_opname_detail sod
+            LEFT JOIN barang b ON b.id_barang = sod.id_barang
+            WHERE sod.sto_id = ? AND (b.status != 'Aktif' OR b.id_barang IS NULL)
+        ", [$stoId]);
+
+        // 2. Hapus duplikat id_barang (sisakan satu ID terkecil per barang dalam STO tersebut)
+        $db->query("
+            DELETE sod1 FROM stok_opname_detail sod1
+            INNER JOIN stok_opname_detail sod2 
+            WHERE sod1.id > sod2.id 
+            AND sod1.id_barang = sod2.id_barang 
+            AND sod1.sto_id = sod2.sto_id
+            AND sod1.sto_id = ?
+        ", [$stoId]);
+
+        // 3. Update total_item_dihitung di header STO agar sinkron
+        $count = $db->table('stok_opname_detail')->where('sto_id', $stoId)->countAllResults();
+        $db->table('stok_opname')->where('id', $stoId)->update(['total_item_dihitung' => $count]);
+
+        $db->transComplete();
+
+        if ($db->transStatus() === false) {
+            return "Gagal membersihkan data STO $stoId.";
+        }
+
+        return "Pembersihan selesai! STO ID $stoId kini memiliki $count item unik (hanya barang aktif).";
+    }
 }

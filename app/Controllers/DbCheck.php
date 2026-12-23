@@ -10,6 +10,13 @@ class DbCheck extends BaseController
         
         $db = \Config\Database::connect();
         
+        if (!is_numeric($stoId)) {
+            $sto = $db->table('stok_opname')->where('no_sto', $stoId)->get()->getRowArray();
+            if ($sto) {
+                $stoId = $sto['id'];
+            }
+        }
+        
         // Cek duplicate items
         $duplicates = $db->query("
             SELECT id_barang, COUNT(*) as count 
