@@ -512,25 +512,29 @@ class StokOpname extends BaseController
 
         $db->transStart();
 
-        // Ambil rincian STO untuk mengembalikan stok cabang & konsolidasi master ke kondisi sebelum STO
-        $items = $db->table('stok_opname_detail')->where('sto_id', $id)->get()->getResultArray();
+        // Optimasi: Kumpulkan semua barang yang memiliki selisih != 0 untuk batch query / update
+        $items = $db->table('stok_opname_detail')->where('sto_id', $id)->where('selisih !=', 0)->get()->getResultArray();
         $idCabang = (int) (session()->get('id_cabang') ?: 1);
 
-        foreach ($items as $it) {
-            $idBarang = $it['id_barang'];
-            $stokSistemSemula = (float)$it['stok_sistem'];
-            $selisih = (float)$it['selisih'];
+        if (!empty($items)) {
+            $now = date('Y-m-d H:i:s');
+            $batchKartuStok = [];
 
-            // Jika pernah ada penyesuaian (selisih != 0), kembalikan ke stok sistem semula
-            if ($selisih != 0) {
+            foreach ($items as $it) {
+                $idBarang = $it['id_barang'];
+                $stokSistemSemula = (float)$it['stok_sistem'];
+                $selisih = (float)$it['selisih'];
+
+                // Update atau insert stok_cabang
                 $scRow = $db->table('stok_cabang')
                     ->where('id_barang', $idBarang)
                     ->where('id_cabang', $idCabang)
                     ->get()->getRowArray();
+
                 if ($scRow !== null) {
                     $db->table('stok_cabang')->where('id', $scRow['id'])->update([
                         'stok'       => $stokSistemSemula,
-                        'updated_at' => date('Y-m-d H:i:s'),
+                        'updated_at' => $now,
                     ]);
                 } else {
                     $db->table('stok_cabang')->insert([
@@ -538,16 +542,16 @@ class StokOpname extends BaseController
                         'id_cabang'  => $idCabang,
                         'stok'       => $stokSistemSemula,
                         'min_stok'   => 5,
-                        'updated_at' => date('Y-m-d H:i:s'),
+                        'updated_at' => $now,
                     ]);
                 }
-                $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?), updated_at = ? WHERE id_barang = ?", [$idBarang, date('Y-m-d H:i:s'), $idBarang]);
 
-                // Catat mutasi pembatalan di kartu stok
+                $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?), updated_at = ? WHERE id_barang = ?", [$idBarang, $now, $idBarang]);
+
+                // Kumpul mutasi kartu stok
                 if ($selisih > 0) {
-                    // Semula surplus (+), dibatalkan berarti KELUAR
-                    $db->table('kartu_stok')->insert([
-                        'tanggal' => date('Y-m-d H:i:s'),
+                    $batchKartuStok[] = [
+                        'tanggal' => $now,
                         'id_barang' => $idBarang,
                         'tipe' => 'KELUAR',
                         'no_referensi' => 'REVERT-' . $sto['no_sto'],
@@ -555,11 +559,10 @@ class StokOpname extends BaseController
                         'keluar' => $selisih,
                         'sisa' => $stokSistemSemula,
                         'keterangan' => 'Pembatalan STO ' . $sto['no_sto'] . ' (Revert ke Stok Asal)'
-                    ]);
+                    ];
                 } else {
-                    // Semula defisit (-), dibatalkan berarti MASUK
-                    $db->table('kartu_stok')->insert([
-                        'tanggal' => date('Y-m-d H:i:s'),
+                    $batchKartuStok[] = [
+                        'tanggal' => $now,
                         'id_barang' => $idBarang,
                         'tipe' => 'MASUK',
                         'no_referensi' => 'REVERT-' . $sto['no_sto'],
@@ -567,8 +570,12 @@ class StokOpname extends BaseController
                         'keluar' => 0,
                         'sisa' => $stokSistemSemula,
                         'keterangan' => 'Pembatalan STO ' . $sto['no_sto'] . ' (Revert ke Stok Asal)'
-                    ]);
+                    ];
                 }
+            }
+
+            if (!empty($batchKartuStok)) {
+                $db->table('kartu_stok')->insertBatch($batchKartuStok);
             }
         }
 
