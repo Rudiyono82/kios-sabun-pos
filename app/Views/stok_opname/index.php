@@ -221,7 +221,13 @@ $('#form-batalkan-sto').on('submit', function(e) {
         headers: { 'X-Requested-With': 'XMLHttpRequest' },
         signal: controller.signal
     })
-    .then(res => res.json())
+    .then(res => {
+        // Tutup modal pembatalan & loading SweetAlert jika ada
+        const modalEl = document.getElementById('modalBatalkanSTO');
+        const modalInstance = bootstrap.Modal.getInstance(modalEl);
+        if (modalInstance) modalInstance.hide();
+        return res.json();
+    })
     .then(data => {
         clearTimeout(timeoutId);
         $btn.prop('disabled', false).html(originalText);
