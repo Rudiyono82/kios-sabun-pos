@@ -30,48 +30,48 @@ class BackupDatabase extends BaseController
         $db = \Config\Database::connect();
         $tables = $db->listTables();
 
-        $sql = "-- ========================================================\n";
-        $sql .= "-- KIOS SABUN POS - DATABASE BACKUP\n";
-        $sql .= "-- Date: " . date('Y-m-d H:i:s') . "\n";
-        $sql .= "-- ========================================================\n\n";
-        $sql .= "SET FOREIGN_KEY_CHECKS = 0;\n\n";
+        // Tulis bertahap ke file sementara agar memori PHP tidak habis pada database besar
+        $path = tempnam(sys_get_temp_dir(), 'backup_');
+        $out  = fopen($path, 'w');
+
+        fwrite($out, "-- ========================================================\n");
+        fwrite($out, "-- KIOS SABUN POS - DATABASE BACKUP\n");
+        fwrite($out, "-- Date: " . date('Y-m-d H:i:s') . "\n");
+        fwrite($out, "-- ========================================================\n\n");
+        fwrite($out, "SET FOREIGN_KEY_CHECKS = 0;\nSET autocommit = 0;\n\n");
 
         foreach ($tables as $table) {
             // Get create table
             $query = $db->query("SHOW CREATE TABLE `{$table}`");
             $row = $query->getRowArray();
             if (isset($row['Create Table'])) {
-                $sql .= "DROP TABLE IF EXISTS `{$table}`;\n";
-                $sql .= $row['Create Table'] . ";\n\n";
+                fwrite($out, "DROP TABLE IF EXISTS `{$table}`;\n");
+                fwrite($out, $row['Create Table'] . ";\n\n");
             }
 
-            // Get table data
-            $rows = $db->table($table)->get()->getResultArray();
-            if (!empty($rows)) {
-                foreach ($rows as $r) {
-                    $keys = array_keys($r);
-                    $values = array_values($r);
+            // Get table data, satu baris per baris (unbuffered)
+            $result = $db->connID->query("SELECT * FROM `{$table}`", MYSQLI_USE_RESULT);
+            while ($r = $result->fetch_assoc()) {
+                $keys = array_map(static function ($k) { return "`" . $k . "`"; }, array_keys($r));
+                $values = array_map(static function ($v) use ($db) {
+                    return $v === null ? "NULL" : $db->escape($v);
+                }, array_values($r));
 
-                    $escapedKeys = array_map(function($k) { return "`" . $k . "`"; }, $keys);
-                    $escapedValues = array_map(function($v) use ($db) {
-                        if ($v === null) return "NULL";
-                        return $db->escape($v);
-                    }, $values);
-
-                    $sql .= "INSERT INTO `{$table}` (" . implode(', ', $escapedKeys) . ") VALUES (" . implode(', ', $escapedValues) . ");\n";
-                }
-                $sql .= "\n";
+                fwrite($out, "INSERT INTO `{$table}` (" . implode(', ', $keys) . ") VALUES (" . implode(', ', $values) . ");\n");
             }
+            $result->free();
+            fwrite($out, "\n");
         }
 
-        $sql .= "SET FOREIGN_KEY_CHECKS = 1;\n";
+        fwrite($out, "COMMIT;\nSET autocommit = 1;\nSET FOREIGN_KEY_CHECKS = 1;\n");
+        fclose($out);
+
+        // Hapus file sementara setelah respons terkirim
+        register_shutdown_function(static function () use ($path) { @unlink($path); });
 
         $filename = "pos_backup_" . date('Y-m-d_H-i-s') . ".sql";
 
-        return $this->response
-            ->setHeader('Content-Type', 'application/sql')
-            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
-            ->setBody($sql);
+        return $this->response->download($path, null)->setFileName($filename);
     }
 
     public function restore()
