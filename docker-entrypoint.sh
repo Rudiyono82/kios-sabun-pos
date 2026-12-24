@@ -25,6 +25,11 @@ if [ -n "$DB_HOST" ] || [ -n "$MYSQLHOST" ]; then
     echo "MySQL database detected. Running automated migration..."
     echo "=========================================================="
     php /var/www/html/scripts/migrate_sqlite_to_mysql.php || true
+    
+    echo "=========================================================="
+    echo "Importing STO Header & Detail from TXT files..."
+    echo "=========================================================="
+    php /var/www/html/scripts/import_sto_txt.php || true
 fi
 
 exec apache2-foreground

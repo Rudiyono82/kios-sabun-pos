@@ -4,6 +4,8 @@ writable/*
 !writable/index.html
 !writable/database.db
 !writable/database.sqlite
+!writable/STOK_OPNAME_HDR.txt
+!writable/STOK_OPNAME_DTL.txt
 tests/
 phpunit.xml.dist
 .env
