@@ -482,7 +482,7 @@ class StokOpname extends BaseController
         $db = \Config\Database::connect();
         $password = trim($this->request->getPost('password') ?? '');
 
-        // Verifikasi Password Super Admin (ADMIN / ADMIN01 / admin123)
+        // Verifikasi Password Super Admin
         $adminUser = $db->table('users')->where('role', 'admin')->get()->getResultArray();
         $authOk = false;
         foreach ($adminUser as $adm) {
@@ -490,9 +490,6 @@ class StokOpname extends BaseController
                 $authOk = true;
                 break;
             }
-        }
-        if (!$authOk && ($password === 'admin123' || $password === 'Admin01')) {
-            $authOk = true;
         }
 
         if (!$authOk) {
@@ -639,9 +636,6 @@ class StokOpname extends BaseController
                 $authOk = true;
                 break;
             }
-        }
-        if (!$authOk && ($password === 'admin123' || $password === 'Admin01')) {
-            $authOk = true;
         }
 
         if (!$authOk) {
