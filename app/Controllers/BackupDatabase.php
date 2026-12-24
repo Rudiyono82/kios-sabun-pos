@@ -33,6 +33,9 @@ class BackupDatabase extends BaseController
             return redirect()->to(base_url('dashboard'))->with('error', 'Akses khusus Admin/Owner.');
         }
 
+        ini_set('memory_limit', '512M');
+        set_time_limit(300);
+
         $db = \Config\Database::connect();
         
         $dbDriver = $db->DBDriver;
@@ -61,22 +64,15 @@ class BackupDatabase extends BaseController
                 fwrite($out, $row['Create Table'] . ";\n\n");
             }
 
-            // Get table data, satu baris per baris (unbuffered)
-            if (method_exists($db, 'mysqli') && $db->mysqli()) {
-                $result = $db->mysqli()->query("SELECT * FROM `{$table}`", MYSQLI_USE_RESULT);
-                if ($result) {
-                    while ($r = $result->fetch_assoc()) {
-                        $keys = array_map(static function ($k) { return "`" . $k . "`"; }, array_keys($r));
-                        $values = array_map(static function ($v) use ($db) {
-                            return $v === null ? "NULL" : $db->escape($v);
-                        }, array_values($r));
-
-                        fwrite($out, "INSERT INTO `{$table}` (" . implode(', ', $keys) . ") VALUES (" . implode(', ', $values) . ");\n");
-                    }
-                    $result->free();
+            // Get table data using chunking to prevent memory exhaustion
+            $limit = 500;
+            $offset = 0;
+            do {
+                $rows = $db->table($table)->limit($limit, $offset)->get()->getResultArray();
+                if (empty($rows)) {
+                    break;
                 }
-            } else {
-                $rows = $db->table($table)->get()->getResultArray();
+
                 foreach ($rows as $r) {
                     $keys = array_map(static function ($k) { return "`" . $k . "`"; }, array_keys($r));
                     $values = array_map(static function ($v) use ($db) {
@@ -85,7 +81,10 @@ class BackupDatabase extends BaseController
 
                     fwrite($out, "INSERT INTO `{$table}` (" . implode(', ', $keys) . ") VALUES (" . implode(', ', $values) . ");\n");
                 }
-            }
+
+                $offset += $limit;
+            } while (count($rows) === $limit);
+
             fwrite($out, "\n");
         }
 
