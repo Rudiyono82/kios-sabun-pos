@@ -10,6 +10,7 @@ rm -f /etc/apache2/mods-enabled/mpm_event.load /etc/apache2/mods-enabled/mpm_eve
 a2enmod mpm_prefork 2>/dev/null || true
 
 # Ensure permissions for writable
+mkdir -p /var/www/html/writable/cache /var/www/html/writable/session /var/www/html/writable/logs
 chown -R www-data:www-data /var/www/html/writable
 chmod -R 775 /var/www/html/writable
 
