@@ -171,6 +171,7 @@ $routes->group('stok-opname', ['filter' => 'auth'], function($routes) {
     $routes->get('tambah-item/(:num)', 'StokOpname::tambahItemForm/$1');
     $routes->post('simpan-item-tambahan/(:num)', 'StokOpname::simpanItemTambahan/$1');
     $routes->post('batalkan/(:num)', 'StokOpname::batalkan/$1', ['filter' => 'admin']);
+    $routes->post('hapusItem', 'StokOpname::hapusItem', ['filter' => 'auth']);
 });
 
 // Manajemen Karyawan & User Monitoring (Khusus Admin)

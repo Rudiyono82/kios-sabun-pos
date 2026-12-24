@@ -735,6 +735,25 @@ class StokOpname extends BaseController
         // Hapus item dari detail STO
         $db->table('stok_opname_detail')->where('id', $item['id'])->delete();
 
+        // Rekomputasi total header STO setelah item dihapus
+        $allDetails = $db->table('stok_opname_detail')->where('sto_id', $stoId)->get()->getResultArray();
+        $totalItem = count($allDetails);
+        $totalPlus = 0;
+        $totalMinus = 0;
+        $totalNilai = 0;
+        foreach ($allDetails as $d) {
+            $diff = (float)$d['selisih'];
+            if ($diff > 0) $totalPlus += $diff;
+            if ($diff < 0) $totalMinus += abs($diff);
+            $totalNilai += (float)$d['nilai_selisih'];
+        }
+        $db->table('stok_opname')->where('id', $stoId)->update([
+            'total_item_dihitung' => $totalItem,
+            'total_selisih_plus' => $totalPlus,
+            'total_selisih_minus' => $totalMinus,
+            'total_nilai_selisih' => $totalNilai,
+        ]);
+
         $db->transComplete();
 
         if ($db->transStatus() === false) {
