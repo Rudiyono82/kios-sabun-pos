@@ -1,6 +1,0 @@
-.env
-.env.*
-writable/
-vendor/
-*.sqlite
-*.db
