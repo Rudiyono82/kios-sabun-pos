@@ -11,6 +11,12 @@ class BackupDatabase extends BaseController
         }
 
         $db = \Config\Database::connect();
+        
+        $dbDriver = $db->DBDriver;
+        if ($dbDriver !== 'MySQLi') {
+            return redirect()->back()->with('error', 'Fitur backup SQL saat ini dioptimalkan untuk database MySQLi (Railway).');
+        }
+
         $tables = $db->listTables();
 
         $data = [
@@ -28,6 +34,12 @@ class BackupDatabase extends BaseController
         }
 
         $db = \Config\Database::connect();
+        
+        $dbDriver = $db->DBDriver;
+        if ($dbDriver !== 'MySQLi') {
+            return redirect()->back()->with('error', 'Fitur backup SQL saat ini dioptimalkan untuk database MySQLi (Railway).');
+        }
+
         $tables = $db->listTables();
 
         // Tulis bertahap ke file sementara agar memori PHP tidak habis pada database besar
@@ -50,16 +62,30 @@ class BackupDatabase extends BaseController
             }
 
             // Get table data, satu baris per baris (unbuffered)
-            $result = $db->connID->query("SELECT * FROM `{$table}`", MYSQLI_USE_RESULT);
-            while ($r = $result->fetch_assoc()) {
-                $keys = array_map(static function ($k) { return "`" . $k . "`"; }, array_keys($r));
-                $values = array_map(static function ($v) use ($db) {
-                    return $v === null ? "NULL" : $db->escape($v);
-                }, array_values($r));
+            if (method_exists($db, 'mysqli') && $db->mysqli()) {
+                $result = $db->mysqli()->query("SELECT * FROM `{$table}`", MYSQLI_USE_RESULT);
+                if ($result) {
+                    while ($r = $result->fetch_assoc()) {
+                        $keys = array_map(static function ($k) { return "`" . $k . "`"; }, array_keys($r));
+                        $values = array_map(static function ($v) use ($db) {
+                            return $v === null ? "NULL" : $db->escape($v);
+                        }, array_values($r));
 
-                fwrite($out, "INSERT INTO `{$table}` (" . implode(', ', $keys) . ") VALUES (" . implode(', ', $values) . ");\n");
+                        fwrite($out, "INSERT INTO `{$table}` (" . implode(', ', $keys) . ") VALUES (" . implode(', ', $values) . ");\n");
+                    }
+                    $result->free();
+                }
+            } else {
+                $rows = $db->table($table)->get()->getResultArray();
+                foreach ($rows as $r) {
+                    $keys = array_map(static function ($k) { return "`" . $k . "`"; }, array_keys($r));
+                    $values = array_map(static function ($v) use ($db) {
+                        return $v === null ? "NULL" : $db->escape($v);
+                    }, array_values($r));
+
+                    fwrite($out, "INSERT INTO `{$table}` (" . implode(', ', $keys) . ") VALUES (" . implode(', ', $values) . ");\n");
+                }
             }
-            $result->free();
             fwrite($out, "\n");
         }
 
@@ -103,7 +129,7 @@ class BackupDatabase extends BaseController
             $db->query("SET FOREIGN_KEY_CHECKS = 0;");
 
             // Split statements or execute via multi_query if available
-            $mysqli = $db->mysqli();
+            $mysqli = method_exists($db, 'mysqli') ? $db->mysqli() : null;
             if ($mysqli) {
                 // Use multi_query
                 if ($mysqli->multi_query($sqlContent)) {
