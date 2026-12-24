@@ -2,6 +2,8 @@ vendor/
 writable/*
 !writable/.htaccess
 !writable/index.html
+!writable/database.db
+!writable/database.sqlite
 tests/
 phpunit.xml.dist
 .env
