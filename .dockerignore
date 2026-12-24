@@ -1,0 +1,14 @@
+vendor/
+writable/*
+!writable/.htaccess
+!writable/index.html
+tests/
+phpunit.xml.dist
+.env
+.git
+.github
+.vscode
+.clineignore
+GEMINI.md
+JALANKAN_POS.bat
+export_filtered_barang.vbs

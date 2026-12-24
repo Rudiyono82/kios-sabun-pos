@@ -1,0 +1,20 @@
+﻿[
+    {
+        "ID":  10388,
+        "ID_BELI":  "NOTA2609",
+        "ID_BARANG":  "B2019206",
+        "HRG_BELI":  1844,
+        "JUMLAH":  48,
+        "ID_MASTERBELI":  5166,
+        "KETERANGAN":  ""
+    },
+    {
+        "ID":  10392,
+        "ID_BELI":  "NOTA2610",
+        "ID_BARANG":  "B2026077",
+        "HRG_BELI":  7560,
+        "JUMLAH":  25,
+        "ID_MASTERBELI":  5170,
+        "KETERANGAN":  ""
+    }
+]

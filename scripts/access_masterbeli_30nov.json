@@ -1,0 +1,22 @@
+﻿[
+    {
+        "ID":  5166,
+        "ID_BELI":  "NOTA2609",
+        "TGL_BELI":  "2026-11-30 13:15:05",
+        "TIPE_TRN":  "1",
+        "KETERANGAN":  "\r\nPembelian dari Supplier ONLINE SHOP",
+        "TOT_BIAYA":  89000,
+        "KODE_USER":  "KASIR07",
+        "KODE_SUPPLIER":  "SP200323009"
+    },
+    {
+        "ID":  5170,
+        "ID_BELI":  "NOTA2610",
+        "TGL_BELI":  "2026-11-30 20:42:08",
+        "TIPE_TRN":  "1",
+        "KETERANGAN":  "\r\nPembelian dari Supplier ONLINE SHOP\r\n | Pembelian dari Supplier ONLINE SHOP",
+        "TOT_BIAYA":  189000,
+        "KODE_USER":  "KASIR07",
+        "KODE_SUPPLIER":  "SP200323009"
+    }
+]

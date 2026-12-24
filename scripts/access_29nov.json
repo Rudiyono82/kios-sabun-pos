@@ -1,0 +1,842 @@
+[
+    {
+        "NoFaktur":  "J00141011",
+        "Tanggal":  "2026-11-29 07:48:46",
+        "Total":  20000,
+        "Bayar":  50000,
+        "Kembalian":  30000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141012",
+        "Tanggal":  "2026-11-29 07:51:16",
+        "Total":  70000,
+        "Bayar":  70000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141013",
+        "Tanggal":  "2026-11-29 07:53:06",
+        "Total":  47000,
+        "Bayar":  47000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141014",
+        "Tanggal":  "2026-11-29 08:00:59",
+        "Total":  34000,
+        "Bayar":  34000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141015",
+        "Tanggal":  "2026-11-29 08:11:07",
+        "Total":  18000,
+        "Bayar":  20000,
+        "Kembalian":  2000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141016",
+        "Tanggal":  "2026-11-29 08:16:25",
+        "Total":  43000,
+        "Bayar":  100000,
+        "Kembalian":  57000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141017",
+        "Tanggal":  "2026-11-29 08:18:07",
+        "Total":  77000,
+        "Bayar":  100000,
+        "Kembalian":  23000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141018",
+        "Tanggal":  "2026-11-29 08:24:31",
+        "Total":  13000,
+        "Bayar":  15000,
+        "Kembalian":  2000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141019",
+        "Tanggal":  "2026-11-29 08:27:25",
+        "Total":  34000,
+        "Bayar":  34000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141020",
+        "Tanggal":  "2026-11-29 08:37:05",
+        "Total":  9000,
+        "Bayar":  20000,
+        "Kembalian":  11000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141021",
+        "Tanggal":  "2026-11-29 08:38:52",
+        "Total":  26000,
+        "Bayar":  27000,
+        "Kembalian":  1000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141022",
+        "Tanggal":  "2026-11-29 08:44:28",
+        "Total":  23000,
+        "Bayar":  100000,
+        "Kembalian":  77000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141023",
+        "Tanggal":  "2026-11-29 08:47:19",
+        "Total":  181000,
+        "Bayar":  181000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141024",
+        "Tanggal":  "2026-11-29 08:50:39",
+        "Total":  96000,
+        "Bayar":  100000,
+        "Kembalian":  4000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141025",
+        "Tanggal":  "2026-11-29 08:52:29",
+        "Total":  17000,
+        "Bayar":  20000,
+        "Kembalian":  3000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141026",
+        "Tanggal":  "2026-11-29 09:00:14",
+        "Total":  20000,
+        "Bayar":  20000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141027",
+        "Tanggal":  "2026-11-29 09:03:59",
+        "Total":  25000,
+        "Bayar":  50000,
+        "Kembalian":  25000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141028",
+        "Tanggal":  "2026-11-29 09:13:25",
+        "Total":  136000,
+        "Bayar":  150000,
+        "Kembalian":  14000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141029",
+        "Tanggal":  "2026-11-29 09:24:43",
+        "Total":  99000,
+        "Bayar":  99000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141030",
+        "Tanggal":  "2026-11-29 09:25:06",
+        "Total":  316000,
+        "Bayar":  316000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141031",
+        "Tanggal":  "2026-11-29 09:26:28",
+        "Total":  69000,
+        "Bayar":  69000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141032",
+        "Tanggal":  "2026-11-29 09:37:14",
+        "Total":  20000,
+        "Bayar":  20000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141033",
+        "Tanggal":  "2026-11-29 09:37:39",
+        "Total":  37000,
+        "Bayar":  50000,
+        "Kembalian":  13000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141034",
+        "Tanggal":  "2026-11-29 09:42:18",
+        "Total":  25000,
+        "Bayar":  100000,
+        "Kembalian":  75000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141035",
+        "Tanggal":  "2026-11-29 10:11:56",
+        "Total":  17000,
+        "Bayar":  20000,
+        "Kembalian":  3000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141036",
+        "Tanggal":  "2026-11-29 10:13:55",
+        "Total":  39000,
+        "Bayar":  109000,
+        "Kembalian":  70000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141037",
+        "Tanggal":  "2026-11-29 10:20:21",
+        "Total":  18000,
+        "Bayar":  50000,
+        "Kembalian":  32000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141038",
+        "Tanggal":  "2026-11-29 10:26:34",
+        "Total":  76000,
+        "Bayar":  100000,
+        "Kembalian":  24000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141039",
+        "Tanggal":  "2026-11-29 10:41:12",
+        "Total":  42000,
+        "Bayar":  42000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141040",
+        "Tanggal":  "2026-11-29 10:43:16",
+        "Total":  23000,
+        "Bayar":  50000,
+        "Kembalian":  27000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141041",
+        "Tanggal":  "2026-11-29 10:44:01",
+        "Total":  12000,
+        "Bayar":  12000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141042",
+        "Tanggal":  "2026-11-29 10:56:48",
+        "Total":  87000,
+        "Bayar":  87000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141043",
+        "Tanggal":  "2026-11-29 10:58:56",
+        "Total":  36000,
+        "Bayar":  36000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141044",
+        "Tanggal":  "2026-11-29 11:02:26",
+        "Total":  25000,
+        "Bayar":  50000,
+        "Kembalian":  25000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141045",
+        "Tanggal":  "2026-11-29 11:04:04",
+        "Total":  37000,
+        "Bayar":  40000,
+        "Kembalian":  3000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141046",
+        "Tanggal":  "2026-11-29 11:05:51",
+        "Total":  54000,
+        "Bayar":  100000,
+        "Kembalian":  46000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141047",
+        "Tanggal":  "2026-11-29 11:13:21",
+        "Total":  35000,
+        "Bayar":  50000,
+        "Kembalian":  15000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141048",
+        "Tanggal":  "2026-11-29 11:15:28",
+        "Total":  68000,
+        "Bayar":  100000,
+        "Kembalian":  32000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141049",
+        "Tanggal":  "2026-11-29 11:17:14",
+        "Total":  23000,
+        "Bayar":  23000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141050",
+        "Tanggal":  "2026-11-29 11:20:26",
+        "Total":  50000,
+        "Bayar":  50000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141051",
+        "Tanggal":  "2026-11-29 12:07:41",
+        "Total":  18000,
+        "Bayar":  50000,
+        "Kembalian":  32000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141052",
+        "Tanggal":  "2026-11-29 12:31:39",
+        "Total":  68000,
+        "Bayar":  100000,
+        "Kembalian":  32000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141053",
+        "Tanggal":  "2026-11-29 12:36:17",
+        "Total":  23000,
+        "Bayar":  23000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141054",
+        "Tanggal":  "2026-11-29 12:38:14",
+        "Total":  152000,
+        "Bayar":  152000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141055",
+        "Tanggal":  "2026-11-29 12:42:01",
+        "Total":  20000,
+        "Bayar":  20000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141056",
+        "Tanggal":  "2026-11-29 12:42:21",
+        "Total":  37000,
+        "Bayar":  50000,
+        "Kembalian":  13000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141057",
+        "Tanggal":  "2026-11-29 12:52:34",
+        "Total":  140000,
+        "Bayar":  140000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141058",
+        "Tanggal":  "2026-11-29 13:02:10",
+        "Total":  37000,
+        "Bayar":  37000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141059",
+        "Tanggal":  "2026-11-29 13:02:21",
+        "Total":  23000,
+        "Bayar":  23000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141060",
+        "Tanggal":  "2026-11-29 13:38:48",
+        "Total":  120000,
+        "Bayar":  120000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141061",
+        "Tanggal":  "2026-11-29 14:13:24",
+        "Total":  18000,
+        "Bayar":  20000,
+        "Kembalian":  2000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141062",
+        "Tanggal":  "2026-11-29 14:14:27",
+        "Total":  25000,
+        "Bayar":  50000,
+        "Kembalian":  25000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141063",
+        "Tanggal":  "2026-11-29 14:15:34",
+        "Total":  25000,
+        "Bayar":  100000,
+        "Kembalian":  75000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141064",
+        "Tanggal":  "2026-11-29 14:16:11",
+        "Total":  266000,
+        "Bayar":  266000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "3",
+        "Keterangan":  "Transfer BANK"
+    },
+    {
+        "NoFaktur":  "J00141065",
+        "Tanggal":  "2026-11-29 15:01:04",
+        "Total":  25000,
+        "Bayar":  25000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141066",
+        "Tanggal":  "2026-11-29 15:02:19",
+        "Total":  15000,
+        "Bayar":  50000,
+        "Kembalian":  35000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141067",
+        "Tanggal":  "2026-11-29 15:03:35",
+        "Total":  33000,
+        "Bayar":  34000,
+        "Kembalian":  1000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141068",
+        "Tanggal":  "2026-11-29 15:13:38",
+        "Total":  118000,
+        "Bayar":  200000,
+        "Kembalian":  82000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141069",
+        "Tanggal":  "2026-11-29 15:18:04",
+        "Total":  25000,
+        "Bayar":  50000,
+        "Kembalian":  25000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141070",
+        "Tanggal":  "2026-11-29 15:44:59",
+        "Total":  72000,
+        "Bayar":  72000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141071",
+        "Tanggal":  "2026-11-29 15:54:55",
+        "Total":  71000,
+        "Bayar":  100000,
+        "Kembalian":  29000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141072",
+        "Tanggal":  "2026-11-29 16:04:53",
+        "Total":  105000,
+        "Bayar":  105000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141073",
+        "Tanggal":  "2026-11-29 16:22:13",
+        "Total":  25000,
+        "Bayar":  100000,
+        "Kembalian":  75000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141074",
+        "Tanggal":  "2026-11-29 16:31:41",
+        "Total":  48000,
+        "Bayar":  50000,
+        "Kembalian":  2000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141075",
+        "Tanggal":  "2026-11-29 16:35:24",
+        "Total":  49000,
+        "Bayar":  50000,
+        "Kembalian":  1000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141076",
+        "Tanggal":  "2026-11-29 17:01:31",
+        "Total":  48000,
+        "Bayar":  100000,
+        "Kembalian":  52000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141077",
+        "Tanggal":  "2026-11-29 17:27:31",
+        "Total":  50000,
+        "Bayar":  50000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141078",
+        "Tanggal":  "2026-11-29 17:30:48",
+        "Total":  17000,
+        "Bayar":  17000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141079",
+        "Tanggal":  "2026-11-29 17:33:39",
+        "Total":  25000,
+        "Bayar":  25000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141080",
+        "Tanggal":  "2026-11-29 17:33:51",
+        "Total":  20000,
+        "Bayar":  20000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141081",
+        "Tanggal":  "2026-11-29 17:35:06",
+        "Total":  34000,
+        "Bayar":  40000,
+        "Kembalian":  6000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141082",
+        "Tanggal":  "2026-11-29 17:35:21",
+        "Total":  3000,
+        "Bayar":  6000,
+        "Kembalian":  3000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141083",
+        "Tanggal":  "2026-11-29 17:50:23",
+        "Total":  75000,
+        "Bayar":  100000,
+        "Kembalian":  25000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141084",
+        "Tanggal":  "2026-11-29 18:05:54",
+        "Total":  38000,
+        "Bayar":  38000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141085",
+        "Tanggal":  "2026-11-29 18:07:44",
+        "Total":  8000,
+        "Bayar":  8000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141086",
+        "Tanggal":  "2026-11-29 18:40:07",
+        "Total":  40000,
+        "Bayar":  100000,
+        "Kembalian":  60000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141087",
+        "Tanggal":  "2026-11-29 18:41:39",
+        "Total":  25000,
+        "Bayar":  25000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141088",
+        "Tanggal":  "2026-11-29 19:04:48",
+        "Total":  23000,
+        "Bayar":  23000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141089",
+        "Tanggal":  "2026-11-29 19:20:50",
+        "Total":  100500,
+        "Bayar":  101000,
+        "Kembalian":  500,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141090",
+        "Tanggal":  "2026-11-29 20:16:36",
+        "Total":  79000,
+        "Bayar":  79000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141091",
+        "Tanggal":  "2026-11-29 20:17:43",
+        "Total":  100000,
+        "Bayar":  100000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141092",
+        "Tanggal":  "2026-11-29 20:22:21",
+        "Total":  80500,
+        "Bayar":  80500,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "4",
+        "Keterangan":  "QRIS"
+    },
+    {
+        "NoFaktur":  "J00141093",
+        "Tanggal":  "2026-11-29 20:34:02",
+        "Total":  97000,
+        "Bayar":  100000,
+        "Kembalian":  3000,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    },
+    {
+        "NoFaktur":  "J00141094",
+        "Tanggal":  "2026-11-29 20:36:58",
+        "Total":  38000,
+        "Bayar":  38000,
+        "Kembalian":  0,
+        "User":  "KASIR07",
+        "CaraBayar":  "1",
+        "Keterangan":  ""
+    }
+]

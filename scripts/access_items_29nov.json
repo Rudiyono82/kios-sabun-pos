@@ -1,0 +1,1271 @@
+[
+    {
+        "ID_JUAL":  "J00141011",
+        "ID_BARANG":  "B2019289",
+        "HARGA_JUAL":  20000,
+        "JUMLAH":  1,
+        "HRG_BELI":  14000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141012",
+        "ID_BARANG":  "B2019256",
+        "HARGA_JUAL":  18000,
+        "JUMLAH":  2,
+        "HRG_BELI":  14000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141012",
+        "ID_BARANG":  "B2019237",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  21000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141012",
+        "ID_BARANG":  "B2023934",
+        "HARGA_JUAL":  9000,
+        "JUMLAH":  1,
+        "HRG_BELI":  5300,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141013",
+        "ID_BARANG":  "B2026022",
+        "HARGA_JUAL":  37000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141013",
+        "ID_BARANG":  "B2020404",
+        "HARGA_JUAL":  5000,
+        "JUMLAH":  1,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141013",
+        "ID_BARANG":  "B2019106",
+        "HARGA_JUAL":  5000,
+        "JUMLAH":  1,
+        "HRG_BELI":  2300,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141014",
+        "ID_BARANG":  "B2025010",
+        "HARGA_JUAL":  34000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30357,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141015",
+        "ID_BARANG":  "B2019256",
+        "HARGA_JUAL":  18000,
+        "JUMLAH":  1,
+        "HRG_BELI":  14000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141016",
+        "ID_BARANG":  "B2020400",
+        "HARGA_JUAL":  4333,
+        "JUMLAH":  6,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141016",
+        "ID_BARANG":  "B2022808",
+        "HARGA_JUAL":  17000,
+        "JUMLAH":  1,
+        "HRG_BELI":  12000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141017",
+        "ID_BARANG":  "B2019289",
+        "HARGA_JUAL":  20000,
+        "JUMLAH":  2,
+        "HRG_BELI":  14000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141017",
+        "ID_BARANG":  "B2026022",
+        "HARGA_JUAL":  37000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141018",
+        "ID_BARANG":  "B2019051",
+        "HARGA_JUAL":  13000,
+        "JUMLAH":  1,
+        "HRG_BELI":  9200,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141019",
+        "ID_BARANG":  "B2025010",
+        "HARGA_JUAL":  34000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30357,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141020",
+        "ID_BARANG":  "B2026016",
+        "HARGA_JUAL":  3000,
+        "JUMLAH":  3,
+        "HRG_BELI":  1231,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141021",
+        "ID_BARANG":  "B2026005",
+        "HARGA_JUAL":  13000,
+        "JUMLAH":  2,
+        "HRG_BELI":  9275,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141022",
+        "ID_BARANG":  "B2019002",
+        "HARGA_JUAL":  23000,
+        "JUMLAH":  1,
+        "HRG_BELI":  19000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141023",
+        "ID_BARANG":  "B2020482",
+        "HARGA_JUAL":  18000,
+        "JUMLAH":  2,
+        "HRG_BELI":  13000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141023",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141023",
+        "ID_BARANG":  "B2021797",
+        "HARGA_JUAL":  40000,
+        "JUMLAH":  1,
+        "HRG_BELI":  33000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141023",
+        "ID_BARANG":  "B2023996",
+        "HARGA_JUAL":  40000,
+        "JUMLAH":  2,
+        "HRG_BELI":  27000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141024",
+        "ID_BARANG":  "B2019245",
+        "HARGA_JUAL":  48000,
+        "JUMLAH":  2,
+        "HRG_BELI":  40000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141025",
+        "ID_BARANG":  "B2024023",
+        "HARGA_JUAL":  17000,
+        "JUMLAH":  1,
+        "HRG_BELI":  10357,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141026",
+        "ID_BARANG":  "B2019289",
+        "HARGA_JUAL":  20000,
+        "JUMLAH":  1,
+        "HRG_BELI":  14000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141027",
+        "ID_BARANG":  "B2019237",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  21000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141028",
+        "ID_BARANG":  "B2026064",
+        "HARGA_JUAL":  38000,
+        "JUMLAH":  2,
+        "HRG_BELI":  23000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141028",
+        "ID_BARANG":  "B2024035",
+        "HARGA_JUAL":  35000,
+        "JUMLAH":  1,
+        "HRG_BELI":  23300,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141028",
+        "ID_BARANG":  "B2020438",
+        "HARGA_JUAL":  10000,
+        "JUMLAH":  1,
+        "HRG_BELI":  6500,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141028",
+        "ID_BARANG":  "B2026073",
+        "HARGA_JUAL":  15000,
+        "JUMLAH":  1,
+        "HRG_BELI":  8000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141029",
+        "ID_BARANG":  "B2026062",
+        "HARGA_JUAL":  38000,
+        "JUMLAH":  1,
+        "HRG_BELI":  23000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141029",
+        "ID_BARANG":  "B2019245",
+        "HARGA_JUAL":  48000,
+        "JUMLAH":  1,
+        "HRG_BELI":  40000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141029",
+        "ID_BARANG":  "B2022838",
+        "HARGA_JUAL":  13000,
+        "JUMLAH":  1,
+        "HRG_BELI":  6250,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141030",
+        "ID_BARANG":  "B2020590",
+        "HARGA_JUAL":  75000,
+        "JUMLAH":  1,
+        "HRG_BELI":  60000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141030",
+        "ID_BARANG":  "B2022879",
+        "HARGA_JUAL":  21000,
+        "JUMLAH":  2,
+        "HRG_BELI":  16423,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141030",
+        "ID_BARANG":  "B2021789",
+        "HARGA_JUAL":  170000,
+        "JUMLAH":  1,
+        "HRG_BELI":  140000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141030",
+        "ID_BARANG":  "B2020389",
+        "HARGA_JUAL":  14000,
+        "JUMLAH":  1,
+        "HRG_BELI":  8284,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141030",
+        "ID_BARANG":  "B2020392",
+        "HARGA_JUAL":  15000,
+        "JUMLAH":  1,
+        "HRG_BELI":  13333,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141031",
+        "ID_BARANG":  "B2026062",
+        "HARGA_JUAL":  38000,
+        "JUMLAH":  1,
+        "HRG_BELI":  23000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141031",
+        "ID_BARANG":  "B2019002",
+        "HARGA_JUAL":  23000,
+        "JUMLAH":  1,
+        "HRG_BELI":  19000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141031",
+        "ID_BARANG":  "B2022917",
+        "HARGA_JUAL":  8000,
+        "JUMLAH":  1,
+        "HRG_BELI":  2635,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141032",
+        "ID_BARANG":  "B2019289",
+        "HARGA_JUAL":  20000,
+        "JUMLAH":  1,
+        "HRG_BELI":  14000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141033",
+        "ID_BARANG":  "B2026022",
+        "HARGA_JUAL":  37000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141034",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141035",
+        "ID_BARANG":  "B2024023",
+        "HARGA_JUAL":  17000,
+        "JUMLAH":  1,
+        "HRG_BELI":  10357,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141036",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141036",
+        "ID_BARANG":  "B2026030",
+        "HARGA_JUAL":  14000,
+        "JUMLAH":  1,
+        "HRG_BELI":  9000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141037",
+        "ID_BARANG":  "B2020482",
+        "HARGA_JUAL":  18000,
+        "JUMLAH":  1,
+        "HRG_BELI":  13000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141038",
+        "ID_BARANG":  "B2026062",
+        "HARGA_JUAL":  38000,
+        "JUMLAH":  2,
+        "HRG_BELI":  23000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141039",
+        "ID_BARANG":  "B2020400",
+        "HARGA_JUAL":  4333,
+        "JUMLAH":  6,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141039",
+        "ID_BARANG":  "B2022810",
+        "HARGA_JUAL":  16000,
+        "JUMLAH":  1,
+        "HRG_BELI":  13000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141040",
+        "ID_BARANG":  "B2020400",
+        "HARGA_JUAL":  4333,
+        "JUMLAH":  3,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141040",
+        "ID_BARANG":  "B2020401",
+        "HARGA_JUAL":  5000,
+        "JUMLAH":  2,
+        "HRG_BELI":  2916,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141041",
+        "ID_BARANG":  "B2025016",
+        "HARGA_JUAL":  12000,
+        "JUMLAH":  1,
+        "HRG_BELI":  7000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141042",
+        "ID_BARANG":  "B2019237",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  3,
+        "HRG_BELI":  21000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141042",
+        "ID_BARANG":  "B2019206",
+        "HARGA_JUAL":  4000,
+        "JUMLAH":  3,
+        "HRG_BELI":  1844,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141043",
+        "ID_BARANG":  "B2020482",
+        "HARGA_JUAL":  18000,
+        "JUMLAH":  2,
+        "HRG_BELI":  13000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141044",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141045",
+        "ID_BARANG":  "B2026022",
+        "HARGA_JUAL":  37000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141046",
+        "ID_BARANG":  "B2020482",
+        "HARGA_JUAL":  18000,
+        "JUMLAH":  3,
+        "HRG_BELI":  13000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141047",
+        "ID_BARANG":  "B2020400",
+        "HARGA_JUAL":  5000,
+        "JUMLAH":  1,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141047",
+        "ID_BARANG":  "B2026010",
+        "HARGA_JUAL":  5000,
+        "JUMLAH":  1,
+        "HRG_BELI":  3958,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141047",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141048",
+        "ID_BARANG":  "B2025010",
+        "HARGA_JUAL":  34000,
+        "JUMLAH":  2,
+        "HRG_BELI":  30357,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141049",
+        "ID_BARANG":  "B2019002",
+        "HARGA_JUAL":  23000,
+        "JUMLAH":  1,
+        "HRG_BELI":  19000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141050",
+        "ID_BARANG":  "B2019237",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  2,
+        "HRG_BELI":  21000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141051",
+        "ID_BARANG":  "B2020482",
+        "HARGA_JUAL":  18000,
+        "JUMLAH":  1,
+        "HRG_BELI":  13000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141052",
+        "ID_BARANG":  "B2025010",
+        "HARGA_JUAL":  34000,
+        "JUMLAH":  2,
+        "HRG_BELI":  30357,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141053",
+        "ID_BARANG":  "B2019256",
+        "HARGA_JUAL":  18000,
+        "JUMLAH":  1,
+        "HRG_BELI":  14000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141053",
+        "ID_BARANG":  "B2020400",
+        "HARGA_JUAL":  5000,
+        "JUMLAH":  1,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141054",
+        "ID_BARANG":  "B2026062",
+        "HARGA_JUAL":  38000,
+        "JUMLAH":  4,
+        "HRG_BELI":  23000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141055",
+        "ID_BARANG":  "B2019289",
+        "HARGA_JUAL":  20000,
+        "JUMLAH":  1,
+        "HRG_BELI":  14000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141056",
+        "ID_BARANG":  "B2026022",
+        "HARGA_JUAL":  37000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141057",
+        "ID_BARANG":  "B2021798",
+        "HARGA_JUAL":  45000,
+        "JUMLAH":  2,
+        "HRG_BELI":  35000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141057",
+        "ID_BARANG":  "B2019153",
+        "HARGA_JUAL":  35000,
+        "JUMLAH":  1,
+        "HRG_BELI":  25663,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141057",
+        "ID_BARANG":  "B2026014",
+        "HARGA_JUAL":  15000,
+        "JUMLAH":  1,
+        "HRG_BELI":  10000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141058",
+        "ID_BARANG":  "B2026022",
+        "HARGA_JUAL":  37000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141059",
+        "ID_BARANG":  "B2019002",
+        "HARGA_JUAL":  23000,
+        "JUMLAH":  1,
+        "HRG_BELI":  19000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141060",
+        "ID_BARANG":  "B2019245",
+        "HARGA_JUAL":  48000,
+        "JUMLAH":  1,
+        "HRG_BELI":  40000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141060",
+        "ID_BARANG":  "B2026062",
+        "HARGA_JUAL":  38000,
+        "JUMLAH":  1,
+        "HRG_BELI":  23000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141060",
+        "ID_BARANG":  "B2025010",
+        "HARGA_JUAL":  34000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30357,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141061",
+        "ID_BARANG":  "B2020482",
+        "HARGA_JUAL":  18000,
+        "JUMLAH":  1,
+        "HRG_BELI":  13000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141062",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141063",
+        "ID_BARANG":  "B2019237",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  21000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141064",
+        "ID_BARANG":  "B2021789",
+        "HARGA_JUAL":  170000,
+        "JUMLAH":  1,
+        "HRG_BELI":  140000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141064",
+        "ID_BARANG":  "B2019245",
+        "HARGA_JUAL":  48000,
+        "JUMLAH":  2,
+        "HRG_BELI":  40000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141065",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141066",
+        "ID_BARANG":  "B2026002",
+        "HARGA_JUAL":  15000,
+        "JUMLAH":  1,
+        "HRG_BELI":  12000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141067",
+        "ID_BARANG":  "B2019128",
+        "HARGA_JUAL":  15000,
+        "JUMLAH":  1,
+        "HRG_BELI":  10000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141067",
+        "ID_BARANG":  "B2020404",
+        "HARGA_JUAL":  5000,
+        "JUMLAH":  1,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141067",
+        "ID_BARANG":  "B2022875",
+        "HARGA_JUAL":  3000,
+        "JUMLAH":  1,
+        "HRG_BELI":  1180,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141067",
+        "ID_BARANG":  "B2019094",
+        "HARGA_JUAL":  10000,
+        "JUMLAH":  1,
+        "HRG_BELI":  6393,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141068",
+        "ID_BARANG":  "B2019002",
+        "HARGA_JUAL":  23000,
+        "JUMLAH":  2,
+        "HRG_BELI":  19000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141068",
+        "ID_BARANG":  "B2019237",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  2,
+        "HRG_BELI":  21000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141068",
+        "ID_BARANG":  "B2026005",
+        "HARGA_JUAL":  13000,
+        "JUMLAH":  1,
+        "HRG_BELI":  9275,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141068",
+        "ID_BARANG":  "B2023934",
+        "HARGA_JUAL":  9000,
+        "JUMLAH":  1,
+        "HRG_BELI":  5300,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141069",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141070",
+        "ID_BARANG":  "B2020482",
+        "HARGA_JUAL":  18000,
+        "JUMLAH":  4,
+        "HRG_BELI":  13000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141071",
+        "ID_BARANG":  "B2026022",
+        "HARGA_JUAL":  37000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141071",
+        "ID_BARANG":  "B2025010",
+        "HARGA_JUAL":  34000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30357,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141072",
+        "ID_BARANG":  "B2026022",
+        "HARGA_JUAL":  37000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141072",
+        "ID_BARANG":  "B2025010",
+        "HARGA_JUAL":  34000,
+        "JUMLAH":  2,
+        "HRG_BELI":  30357,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141073",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141074",
+        "ID_BARANG":  "B2019245",
+        "HARGA_JUAL":  48000,
+        "JUMLAH":  1,
+        "HRG_BELI":  40000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141075",
+        "ID_BARANG":  "B2023996",
+        "HARGA_JUAL":  40000,
+        "JUMLAH":  1,
+        "HRG_BELI":  27000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141075",
+        "ID_BARANG":  "B2026016",
+        "HARGA_JUAL":  3000,
+        "JUMLAH":  3,
+        "HRG_BELI":  1231,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141076",
+        "ID_BARANG":  "B2019245",
+        "HARGA_JUAL":  48000,
+        "JUMLAH":  1,
+        "HRG_BELI":  40000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141077",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  2,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141078",
+        "ID_BARANG":  "B2024023",
+        "HARGA_JUAL":  17000,
+        "JUMLAH":  1,
+        "HRG_BELI":  10357,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141079",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141080",
+        "ID_BARANG":  "B2019289",
+        "HARGA_JUAL":  20000,
+        "JUMLAH":  1,
+        "HRG_BELI":  14000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141081",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141081",
+        "ID_BARANG":  "B2023934",
+        "HARGA_JUAL":  9000,
+        "JUMLAH":  1,
+        "HRG_BELI":  5300,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141082",
+        "ID_BARANG":  "B2026016",
+        "HARGA_JUAL":  3000,
+        "JUMLAH":  1,
+        "HRG_BELI":  1231,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141083",
+        "ID_BARANG":  "B2020590",
+        "HARGA_JUAL":  75000,
+        "JUMLAH":  1,
+        "HRG_BELI":  60000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141084",
+        "ID_BARANG":  "B2026055",
+        "HARGA_JUAL":  38000,
+        "JUMLAH":  1,
+        "HRG_BELI":  24000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141085",
+        "ID_BARANG":  "B2020442",
+        "HARGA_JUAL":  8000,
+        "JUMLAH":  1,
+        "HRG_BELI":  3830,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141086",
+        "ID_BARANG":  "B2023996",
+        "HARGA_JUAL":  40000,
+        "JUMLAH":  1,
+        "HRG_BELI":  27000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141087",
+        "ID_BARANG":  "B2020532",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  1,
+        "HRG_BELI":  20700,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141088",
+        "ID_BARANG":  "B2019002",
+        "HARGA_JUAL":  23000,
+        "JUMLAH":  1,
+        "HRG_BELI":  19000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141089",
+        "ID_BARANG":  "B2020401",
+        "HARGA_JUAL":  4166,
+        "JUMLAH":  2,
+        "HRG_BELI":  2916,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141089",
+        "ID_BARANG":  "B2020404",
+        "HARGA_JUAL":  4166,
+        "JUMLAH":  4,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141089",
+        "ID_BARANG":  "B2020401",
+        "HARGA_JUAL":  4166,
+        "JUMLAH":  3,
+        "HRG_BELI":  2916,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141089",
+        "ID_BARANG":  "B2020402",
+        "HARGA_JUAL":  4166,
+        "JUMLAH":  6,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141089",
+        "ID_BARANG":  "B2020404",
+        "HARGA_JUAL":  4166,
+        "JUMLAH":  1,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141089",
+        "ID_BARANG":  "B2020400",
+        "HARGA_JUAL":  4166,
+        "JUMLAH":  8,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141090",
+        "ID_BARANG":  "B2025010",
+        "HARGA_JUAL":  34000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30357,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141090",
+        "ID_BARANG":  "B2020478",
+        "HARGA_JUAL":  45000,
+        "JUMLAH":  1,
+        "HRG_BELI":  39000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141091",
+        "ID_BARANG":  "B2019237",
+        "HARGA_JUAL":  25000,
+        "JUMLAH":  4,
+        "HRG_BELI":  21000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141092",
+        "ID_BARANG":  "B2026022",
+        "HARGA_JUAL":  37000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141092",
+        "ID_BARANG":  "B2020400",
+        "HARGA_JUAL":  5000,
+        "JUMLAH":  1,
+        "HRG_BELI":  2833,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141092",
+        "ID_BARANG":  "B2019067",
+        "HARGA_JUAL":  13500,
+        "JUMLAH":  1,
+        "HRG_BELI":  11500,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141092",
+        "ID_BARANG":  "B2022877",
+        "HARGA_JUAL":  10000,
+        "JUMLAH":  1,
+        "HRG_BELI":  8000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141092",
+        "ID_BARANG":  "B2022875",
+        "HARGA_JUAL":  3000,
+        "JUMLAH":  1,
+        "HRG_BELI":  1180,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141092",
+        "ID_BARANG":  "B2025016",
+        "HARGA_JUAL":  12000,
+        "JUMLAH":  1,
+        "HRG_BELI":  7000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141093",
+        "ID_BARANG":  "B2020482",
+        "HARGA_JUAL":  18000,
+        "JUMLAH":  2,
+        "HRG_BELI":  13000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141093",
+        "ID_BARANG":  "B2022875",
+        "HARGA_JUAL":  3000,
+        "JUMLAH":  1,
+        "HRG_BELI":  1180,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141093",
+        "ID_BARANG":  "B2019206",
+        "HARGA_JUAL":  4000,
+        "JUMLAH":  2,
+        "HRG_BELI":  1844,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141093",
+        "ID_BARANG":  "B2026022",
+        "HARGA_JUAL":  37000,
+        "JUMLAH":  1,
+        "HRG_BELI":  30000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141093",
+        "ID_BARANG":  "B2019051",
+        "HARGA_JUAL":  13000,
+        "JUMLAH":  1,
+        "HRG_BELI":  9200,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    },
+    {
+        "ID_JUAL":  "J00141094",
+        "ID_BARANG":  "B2025004",
+        "HARGA_JUAL":  38000,
+        "JUMLAH":  1,
+        "HRG_BELI":  28000,
+        "KETERANGAN":  "",
+        "PAKAI_VOUCHER":  false
+    }
+]

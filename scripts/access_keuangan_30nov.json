@@ -1,0 +1,65 @@
+﻿[
+    {
+        "ID":  12953,
+        "Tanggal":  "2026-11-30 07:15:38",
+        "JenisKeuangan":  "Pemasukan",
+        "KodeKeuangan":  "MK0001",
+        "NamaKeuangan":  "Uang Kas Awal",
+        "Total":  422000,
+        "IsSettle":  false
+    },
+    {
+        "ID":  12954,
+        "Tanggal":  "2026-11-30 21:16:42",
+        "JenisKeuangan":  "Pemasukan",
+        "KodeKeuangan":  "MK0002",
+        "NamaKeuangan":  "Total Omzet",
+        "Total":  6395000,
+        "IsSettle":  true
+    },
+    {
+        "ID":  12955,
+        "Tanggal":  "2026-11-30 21:16:52",
+        "JenisKeuangan":  "Pemasukan",
+        "KodeKeuangan":  "MK0003",
+        "NamaKeuangan":  "Total Profit",
+        "Total":  1610189,
+        "IsSettle":  false
+    },
+    {
+        "ID":  12956,
+        "Tanggal":  "2026-11-30 07:36:29",
+        "JenisKeuangan":  "Pengeluaran",
+        "KodeKeuangan":  "MK0015",
+        "NamaKeuangan":  "QRIS",
+        "Total":  2111500,
+        "IsSettle":  false
+    },
+    {
+        "ID":  12957,
+        "Tanggal":  "2026-11-30 13:44:51",
+        "JenisKeuangan":  "Pengeluaran",
+        "KodeKeuangan":  "MK0179",
+        "NamaKeuangan":  "bayar paket ibu",
+        "Total":  32000,
+        "IsSettle":  false
+    },
+    {
+        "ID":  12958,
+        "Tanggal":  "2026-11-30 13:45:30",
+        "JenisKeuangan":  "Pengeluaran",
+        "KodeKeuangan":  "MK0144",
+        "NamaKeuangan":  "BAYAR PAKET TOKO",
+        "Total":  80500,
+        "IsSettle":  false
+    },
+    {
+        "ID":  12959,
+        "Tanggal":  "2026-11-30 20:37:41",
+        "JenisKeuangan":  "Pengeluaran",
+        "KodeKeuangan":  "MK0144",
+        "NamaKeuangan":  "BAYAR PAKET TOKO",
+        "Total":  189000,
+        "IsSettle":  false
+    }
+]

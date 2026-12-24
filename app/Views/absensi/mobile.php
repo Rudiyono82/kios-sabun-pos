@@ -1013,6 +1013,7 @@ $(document).ready(function () {
         detectGPS();
         startCamera();
     }
+
     const isAndroid = /Android/i.test(navigator.userAgent);
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
     if (isAndroid && !isStandalone) {
