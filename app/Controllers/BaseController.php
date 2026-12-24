@@ -87,11 +87,6 @@ abstract class BaseController extends Controller
             }
         }
 
-        // Fallback default password untuk dev/test
-        if ($password === 'admin123' || $password === 'Admin01' || $password === '123456') {
-            return true;
-        }
-
         return false;
     }
 }
