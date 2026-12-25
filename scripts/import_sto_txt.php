@@ -1,5 +1,5 @@
 <?php
-// Skrip Impor STO dari file TXT (Word Plain Text) ke MySQL Railway
+// Skrip Impor STO yang disempurnakan dari file TXT Access ke MySQL Railway
 
 $host = getenv('DB_HOST') ?: (getenv('MYSQLHOST') ?: '127.0.0.1');
 $port = (int)(getenv('DB_PORT') ?: (getenv('MYSQLPORT') ?: 3306));
@@ -19,29 +19,46 @@ try {
 // 1. Impor STOK_OPNAME_HDR
 $hdrPath = __DIR__ . '/../writable/STOK_OPNAME_HDR.txt';
 if (file_exists($hdrPath)) {
-    $lines = file($hdrPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    $content = file_get_contents($hdrPath);
+    $lines = explode("\n", str_replace("\r", "", $content));
     echo "[IMPORT] Processing STOK_OPNAME_HDR.txt (" . count($lines) . " lines)...\n";
     
     $pdo->exec("TRUNCATE TABLE `stok_opname`");
-    $stmt = $pdo->prepare("INSERT IGNORE INTO `stok_opname` (id, no_sto, tanggal, status, total_item_dihitung, keterangan, created_at) VALUES (?, ?, ?, ?, ?, ?, NOW())");
+    $stmt = $pdo->prepare("INSERT INTO `stok_opname` (id, no_sto, tanggal, status, total_item_dihitung, keterangan, created_at) VALUES (?, ?, ?, ?, ?, ?, NOW())");
     
-    // Asumsi baris data per record atau format delimited. Mari kita baca dan parse per baris.
     $inserted = 0;
     foreach ($lines as $line) {
-        // Parse teks atau tab-separated jika diekspor dari tabel Word
         $cols = preg_split('/[\t]+/', trim($line));
-        if (count($cols) >= 3) {
-            // Sesuaikan pemetaan kolom dari teks Word RTF yang diexport
-            $id = $cols[0] ?? null;
-            $noSto = $cols[1] ?? null;
-            $tanggal = $cols[2] ?? date('Y-m-d H:i:s');
-            $status = $cols[5] ?? 'Selesai';
-            $totalItem = (int)($cols[4] ?? 0);
-            $keterangan = $cols[4] ?? '';
+        if (count($cols) >= 2) {
+            // Cari kolom yang mirip nomor STO (misal berawalan STO atau NO)
+            $id = ctype_digit($cols[0]) ? $cols[0] : null;
+            $noSto = null;
+            $tanggal = date('Y-m-d H:i:s');
+            $status = 'Selesai';
+            $keterangan = '';
+
+            foreach ($cols as $c) {
+                if (preg_match('/^(STO|NO)/i', $c)) {
+                    $noSto = trim($c);
+                }
+                if (preg_match('/^\d{2}\/\d{2}\/\d{4}/', $c)) {
+                    $dtParts = explode('/', substr($c, 0, 10));
+                    if (count($dtParts) === 3) {
+                        $tanggal = "{$dtParts[2]}-{$dtParts[1]}-{$dtParts[0]} 00:00:00";
+                    }
+                }
+                if (in_array(strtolower($c), ['selesai', 'dibatalkan', 'proses'])) {
+                    $status = ucfirst(strtolower($c));
+                }
+            }
+
+            if (!$noSto && isset($cols[1]) && strlen(trim($cols[1])) > 2) {
+                $noSto = trim($cols[1]);
+            }
 
             if ($noSto && $noSto !== 'NO_STO') {
                 try {
-                    $stmt->execute([$id, $noSto, $tanggal, $status, $totalItem, $keterangan]);
+                    $stmt->execute([$id, $noSto, $tanggal, $status, 0, $keterangan]);
                     $inserted++;
                 } catch (\Throwable $e) {}
             }
@@ -53,27 +70,47 @@ if (file_exists($hdrPath)) {
 // 2. Impor STOK_OPNAME_DTL
 $dtlPath = __DIR__ . '/../writable/STOK_OPNAME_DTL.txt';
 if (file_exists($dtlPath)) {
-    $lines = file($dtlPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    $content = file_get_contents($dtlPath);
+    $lines = explode("\n", str_replace("\r", "", $content));
     echo "[IMPORT] Processing STOK_OPNAME_DTL.txt (" . count($lines) . " lines)...\n";
     
     $pdo->exec("TRUNCATE TABLE `stok_opname_detail`");
-    $stmt = $pdo->prepare("INSERT IGNORE INTO `stok_opname_detail` (id, sto_id, no_sto, id_barang, nama_barang, stok_sistem, stok_fisik, selisih) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt = $pdo->prepare("INSERT INTO `stok_opname_detail` (id, sto_id, no_sto, id_barang, nama_barang, stok_sistem, stok_fisik, selisih) VALUES (?, 1, ?, ?, ?, ?, ?, ?)");
     
     $inserted = 0;
     foreach ($lines as $line) {
         $cols = preg_split('/[\t]+/', trim($line));
-        if (count($cols) >= 4) {
-            $id = $cols[0] ?? null;
-            $noSto = $cols[1] ?? null;
-            $idBarang = $cols[2] ?? null;
-            $namaBarang = $cols[3] ?? '';
-            $stokSistem = (float)($cols[5] ?? 0);
-            $stokFisik = (float)($cols[6] ?? 0);
+        if (count($cols) >= 3) {
+            $id = ctype_digit($cols[0]) ? $cols[0] : null;
+            $noSto = null;
+            $idBarang = null;
+            $namaBarang = '';
+            $stokSistem = 0;
+            $stokFisik = 0;
+
+            foreach ($cols as $idx => $c) {
+                $c = trim($c);
+                if (preg_match('/^(STO|NO)/i', $c)) {
+                    $noSto = $c;
+                } elseif (preg_match('/^B\d+/', $c)) {
+                    $idBarang = $c;
+                } elseif (is_numeric($c) && $stokSistem == 0) {
+                    $stokSistem = (float)$c;
+                } elseif (is_numeric($c)) {
+                    $stokFisik = (float)$c;
+                } elseif (strlen($c) > 3 && !preg_match('/^\d/', $c) && empty($namaBarang)) {
+                    $namaBarang = $c;
+                }
+            }
+
+            if (!$noSto && isset($cols[1])) $noSto = trim($cols[1]);
+            if (!$idBarang && isset($cols[2])) $idBarang = trim($cols[2]);
+
             $selisih = $stokFisik - $stokSistem;
 
             if ($noSto && $idBarang && $noSto !== 'NO_STO') {
                 try {
-                    $stmt->execute([$id, 1, $noSto, $idBarang, $namaBarang, $stokSistem, $stokFisik, $selisih]);
+                    $stmt->execute([$id, $noSto, $idBarang, $namaBarang ?: 'Barang STO', $stokSistem, $stokFisik, $selisih]);
                     $inserted++;
                 } catch (\Throwable $e) {}
             }
@@ -81,4 +118,4 @@ if (file_exists($dtlPath)) {
     }
     echo "[IMPORT] STOK_OPNAME_DTL done: {$inserted} rows inserted.\n";
 }
-echo "[IMPORT] All STO data imported successfully!\n";
+echo "[IMPORT] Improved STO import script completed successfully!\n";
