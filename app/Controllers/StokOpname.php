@@ -25,6 +25,13 @@ class StokOpname extends BaseController
 
         $stoList = $builder->orderBy('id', 'DESC')->get(100)->getResultArray();
 
+        // Cek apakah sudah ada STO di bulan berjalan
+        $thisMonthPrefix = 'STO' . date('ym');
+        $existingCurrentMonth = $db->table('stok_opname')
+            ->like('no_sto', $thisMonthPrefix, 'after')
+            ->countAllResults();
+        $blokirTambah = $existingCurrentMonth > 0;
+
         // Hitung total master barang aktif murni (status = 'Aktif')
         $totalBarang = $db->table('barang')->where('status', 'Aktif')->countAllResults();
 
@@ -52,6 +59,7 @@ class StokOpname extends BaseController
             'title' => 'Stok Opname Fisik Toko (STO)',
             'sto_list' => $stoList,
             'filter_bulan' => $filterBulan,
+            'blokirTambah' => $blokirTambah,
         ];
 
         return view('stok_opname/index', $data);
@@ -60,6 +68,16 @@ class StokOpname extends BaseController
     public function tambah()
     {
         $db = \Config\Database::connect();
+
+        // Blokir jika sudah ada STO di bulan berjalan
+        $thisMonthPrefix = 'STO' . date('ym');
+        $exists = $db->table('stok_opname')
+            ->like('no_sto', $thisMonthPrefix, 'after')
+            ->countAllResults();
+        if ($exists > 0) {
+            return redirect()->to(base_url('stok-opname'))->with('error', 'Sesi STO untuk bulan ini sudah ada.');
+        }
+
         $barangModel = new BarangModel();
 
         // Generate No STO: STO + YYMM + Urutan 3 digit

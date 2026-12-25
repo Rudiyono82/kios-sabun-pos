@@ -11,9 +11,15 @@
         <a href="<?= base_url('laporan/stok-opname') ?>" class="btn btn-outline-primary rounded-pill px-3 shadow-sm fw-bold">
             <i class="bi bi-box-seam-fill me-1"></i> Laporan Aset &amp; STO
         </a>
-        <a href="<?= base_url('stok-opname/tambah') ?>" class="btn btn-success rounded-pill px-4 shadow-sm fw-bold">
-            <i class="bi bi-plus-circle-fill me-1"></i> Mulai Sesi STO Baru (Blind Count)
-        </a>
+        <?php if (!empty($blokirTambah)): ?>
+            <span class="btn btn-secondary rounded-pill px-4 shadow-sm fw-bold" title="Sesi STO untuk bulan ini sudah ada. Tersedia kembali pada bulan berikutnya.">
+                <i class="bi bi-plus-circle-fill me-1"></i> Mulai Sesi STO Baru (Blind Count)
+            </span>
+        <?php else: ?>
+            <a href="<?= base_url('stok-opname/tambah') ?>" class="btn btn-success rounded-pill px-4 shadow-sm fw-bold">
+                <i class="bi bi-plus-circle-fill me-1"></i> Mulai Sesi STO Baru (Blind Count)
+            </a>
+        <?php endif; ?>
     </div>
 </div>
 
