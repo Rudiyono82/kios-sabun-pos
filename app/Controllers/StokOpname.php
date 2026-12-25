@@ -62,11 +62,11 @@ class StokOpname extends BaseController
         $db = \Config\Database::connect();
         $barangModel = new BarangModel();
 
-        // Generate No STO: STO + YYMMDD + Urutan 3 digit
-        $todayPrefix = 'STO' . date('ymd');
+        // Generate No STO: STO + YYMM + Urutan 3 digit
+        $todayPrefix = 'STO' . date('ym');
         $lastSto = $db->table('stok_opname')
             ->like('no_sto', $todayPrefix, 'after')
-            ->orderBy('id', 'DESC')
+            ->orderBy('no_sto', 'DESC')
             ->get(1)->getRowArray();
 
         if ($lastSto) {

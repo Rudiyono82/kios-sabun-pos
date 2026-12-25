@@ -30,6 +30,11 @@ if [ -n "$DB_HOST" ] || [ -n "$MYSQLHOST" ]; then
     echo "Importing STO Header & Detail from CSV files..."
     echo "=========================================================="
     php /var/www/html/scripts/import_book1_dtl.csv.php || true
+
+    echo "=========================================================="
+    echo "Updating STO Number Format to STO + YYMM + Sequence..."
+    echo "=========================================================="
+    php /var/www/html/scripts/update_sto_format.php || true
 fi
 
 exec apache2-foreground
