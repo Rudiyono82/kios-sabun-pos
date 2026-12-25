@@ -28,7 +28,7 @@ if (file_exists($hdrPath)) {
     $handle = fopen($hdrPath, "r");
     $pdo->exec("SET FOREIGN_KEY_CHECKS = 0");
     $pdo->exec("TRUNCATE TABLE `stok_opname`");
-    $stmt = $pdo->prepare("INSERT INTO `stok_opname` (id, no_sto, tanggal, status, keterangan, created_at) VALUES (?, ?, ?, ?, ?, NOW())");
+    $stmt = $pdo->prepare("INSERT INTO `stok_opname` (id, no_sto, tanggal, status, total_item_dihitung, keterangan, created_at) VALUES (?, ?, ?, ?, 0, ?, NOW())");
     
     $inserted = 0;
     $headerParsed = false;
@@ -41,7 +41,9 @@ if (file_exists($hdrPath)) {
             $ket = $cols[4];
             $status = $cols[5] ?: 'Selesai';
             
-            $tanggal = date('Y-m-d H:i:s', strtotime(str_replace('/', '-', $tgl)));
+            // Parse date dd-M-y (e.g., 25-Jan-19) to Y-m-d H:i:s
+            $dt = DateTime::createFromFormat('d-M-y', $tgl);
+            $tanggal = $dt ? $dt->format('Y-m-d H:i:s') : date('Y-m-d H:i:s');
             
             try {
                 $stmt->execute([$id, $noSto, $tanggal, $status, $ket]);
@@ -80,6 +82,10 @@ if (file_exists($dtlPath)) {
             $stokFisik = (float)$cols[6];  // STOK
             $stoIdHdr = (int)$cols[10];   // ID_STO_HDR
             $selisih = $stokFisik - $stokSistem;
+
+            // Parse date d/M/Y H:i (e.g., 14/02/2021 19:41) to Y-m-d H:i:s
+            $tglSto = DateTime::createFromFormat('d/m/Y H:i', trim($cols[4]));
+            $tanggal = $tglSto ? $tglSto->format('Y-m-d H:i:s') : date('Y-m-d H:i:s');
 
             try {
                 $stmt->execute([$id, $stoIdHdr, $noSto, $idBarang, $namaBarang, $stokSistem, $stokFisik, $selisih]);
