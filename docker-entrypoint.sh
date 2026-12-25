@@ -27,9 +27,9 @@ if [ -n "$DB_HOST" ] || [ -n "$MYSQLHOST" ]; then
     php /var/www/html/scripts/migrate_sqlite_to_mysql.php || true
     
     echo "=========================================================="
-    echo "Importing STO Header & Detail from TXT files..."
+    echo "Importing STO Header & Detail from CSV files..."
     echo "=========================================================="
-    php /var/www/html/scripts/import_sto_txt.php || true
+    php /var/www/html/scripts/import_book1_dtl.csv.php || true
 fi
 
 exec apache2-foreground

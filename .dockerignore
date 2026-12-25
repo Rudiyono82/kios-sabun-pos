@@ -6,6 +6,8 @@ writable/*
 !writable/database.sqlite
 !writable/STOK_OPNAME_HDR.txt
 !writable/STOK_OPNAME_DTL.txt
+!writable/Book1.csv
+!writable/Book1Dtl.csv
 tests/
 phpunit.xml.dist
 .env
