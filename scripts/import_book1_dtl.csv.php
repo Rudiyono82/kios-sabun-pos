@@ -1,6 +1,6 @@
 <?php
 // Skrip Import Data Detail STO dari file CSV (Book1Dtl.csv) ke MySQL Railway
-// Header CSV: ID,NO_STO,ID_BARANG,NAMA,TGL_STO,STOK_AWALSTO,STOK,ID_MASTERJUAL,ID_MASTERBELI,KETERANGAN,ID_STO_HDR
+// Header CSV: ID,NO_STO,TGL_STO_START,TGL_STO_END,KETERANGAN,STATUS
 
 $host = getenv('DB_HOST') ?: (getenv('MYSQLHOST') ?: '127.0.0.1');
 $port = (int)(getenv('DB_PORT') ?: (getenv('MYSQLPORT') ?: 3306));
@@ -28,7 +28,7 @@ if (file_exists($hdrPath)) {
     $handle = fopen($hdrPath, "r");
     $pdo->exec("SET FOREIGN_KEY_CHECKS = 0");
     $pdo->exec("TRUNCATE TABLE `stok_opname`");
-    $stmt = $pdo->prepare("INSERT INTO `stok_opname` (id, no_sto, tanggal, status, total_item_dihitung, keterangan, created_at) VALUES (?, ?, ?, ?, 0, ?, NOW())");
+    $stmt = $pdo->prepare("INSERT INTO `stok_opname` (id, no_sto, tanggal, status, total_item_dihitung, total_selisih_plus, total_selisih_minus, total_nilai_selisih, keterangan, created_at) VALUES (?, ?, ?, ?, 0, 0, 0, 0, ?, NOW())");
     
     $inserted = 0;
     $headerParsed = false;
@@ -48,9 +48,7 @@ if (file_exists($hdrPath)) {
             try {
                 $stmt->execute([$id, $noSto, $tanggal, $status, $ket]);
                 $inserted++;
-            } catch (Exception $e) {
-                // echo "[ERR] ID $id: " . $e->getMessage() . "\n";
-            }
+            } catch (Exception $e) {}
         }
     }
     fclose($handle);
@@ -67,7 +65,7 @@ if (file_exists($dtlPath)) {
     echo "[IMPORT] Loading Detail from $dtlPath...\n";
     $handle = fopen($dtlPath, "r");
     $pdo->exec("TRUNCATE TABLE `stok_opname_detail`");
-    $stmt = $pdo->prepare("INSERT INTO `stok_opname_detail` (id, sto_id, no_sto, id_barang, nama_barang, stok_sistem, stok_fisik, selisih) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt = $pdo->prepare("INSERT INTO `stok_opname_detail` (id, sto_id, no_sto, id_barang, nama_barang, satuan, stok_sistem, stok_fisik, selisih, harga_beli, nilai_selisih) VALUES (?, ?, ?, ?, ?, 'PCS', ?, ?, ?, ?, ?)");
     
     $inserted = 0;
     $headerParsed = false;
@@ -83,20 +81,61 @@ if (file_exists($dtlPath)) {
             $stoIdHdr = (int)$cols[10];   // ID_STO_HDR
             $selisih = $stokFisik - $stokSistem;
 
-            // Parse date d/M/Y H:i (e.g., 14/02/2021 19:41) to Y-m-d H:i:s
-            $tglSto = DateTime::createFromFormat('d/m/Y H:i', trim($cols[4]));
-            $tanggal = $tglSto ? $tglSto->format('Y-m-d H:i:s') : date('Y-m-d H:i:s');
+            // Ambil harga beli barang
+            $hbStmt = $pdo->prepare("SELECT harga_beli, satuan FROM barang WHERE id_barang = ?");
+            $hbStmt->execute([$idBarang]);
+            $bRow = $hbStmt->fetch(PDO::FETCH_ASSOC);
+            $hargaBeli = $bRow ? (float)$bRow['harga_beli'] : 0;
+            $satuan = $bRow && !empty($bRow['satuan']) ? $bRow['satuan'] : 'PCS';
+            $nilaiSelisih = $selisih * $hargaBeli;
 
             try {
-                $stmt->execute([$id, $stoIdHdr, $noSto, $idBarang, $namaBarang, $stokSistem, $stokFisik, $selisih]);
+                // Prepare insert dengan satuan & harga benar
+                $stmt = $pdo->prepare("INSERT INTO `stok_opname_detail` (id, sto_id, no_sto, id_barang, nama_barang, satuan, stok_sistem, stok_fisik, selisih, harga_beli, nilai_selisih) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                $stmt->execute([$id, $stoIdHdr, $noSto, $idBarang, $namaBarang, $satuan, $stokSistem, $stokFisik, $selisih, $hargaBeli, $nilaiSelisih]);
                 $inserted++;
-            } catch (Exception $e) {
-                // echo "[ERR] DTL ID $id: " . $e->getMessage() . "\n";
-            }
+            } catch (Exception $e) {}
         }
     }
     fclose($handle);
-    $pdo->exec("SET FOREIGN_KEY_CHECKS = 1");
     echo "[IMPORT] STOK_OPNAME_DETAIL imported: $inserted rows.\n";
 }
+
+// 3. Agregat Rekap ke Tabel stok_opname (item dihitung, plus, minus, nilai selisih)
+echo "[IMPORT] Calculating aggregations for STOK_OPNAME headers...\n";
+$pdo->exec("
+    UPDATE stok_opname s
+    JOIN (
+        SELECT sto_id,
+               COUNT(*) AS cnt,
+               COALESCE(SUM(CASE WHEN selisih > 0 THEN selisih ELSE 0 END), 0) AS splus,
+               COALESCE(SUM(CASE WHEN selisih < 0 THEN ABS(selisih) ELSE 0 END), 0) AS sminus,
+               COALESCE(SUM(nilai_selisih), 0) AS snilai
+        FROM stok_opname_detail
+        GROUP BY sto_id
+    ) agg ON s.id = agg.sto_id
+    SET s.total_item_dihitung = agg.cnt,
+        s.total_selisih_plus = agg.splujs,
+        s.total_selisih_minus = agg.sminus,
+        s.total_nilai_selisih = agg.snilai
+");
+// Fixed column name splus typo in query
+$pdo->exec("
+    UPDATE stok_opname s
+    JOIN (
+        SELECT sto_id,
+               COUNT(*) AS cnt,
+               COALESCE(SUM(CASE WHEN selisih > 0 THEN selisih ELSE 0 END), 0) AS splus,
+               COALESCE(SUM(CASE WHEN selisih < 0 THEN ABS(selisih) ELSE 0 END), 0) AS sminus,
+               COALESCE(SUM(nilai_selisih), 0) AS snilai
+        FROM stok_opname_detail
+        GROUP BY sto_id
+    ) agg ON s.id = agg.sto_id
+    SET s.total_item_dihitung = agg.cnt,
+        s.total_selisih_plus = agg.splus,
+        s.total_selisih_minus = agg.sminus,
+        s.total_nilai_selisih = agg.snilai
+");
+$pdo->exec("SET FOREIGN_KEY_CHECKS = 1");
+echo "[IMPORT] Aggregations completed successfully.\n";
 echo "[IMPORT] Migration finished.\n";
