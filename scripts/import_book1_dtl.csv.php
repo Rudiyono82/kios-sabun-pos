@@ -115,7 +115,7 @@ $pdo->exec("
         GROUP BY sto_id
     ) agg ON s.id = agg.sto_id
     SET s.total_item_dihitung = agg.cnt,
-        s.total_selisih_plus = agg.splujs,
+        s.total_selisih_plus = agg.splus,
         s.total_selisih_minus = agg.sminus,
         s.total_nilai_selisih = agg.snilai
 ");
