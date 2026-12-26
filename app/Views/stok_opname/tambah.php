@@ -169,6 +169,7 @@
                         <tr class="row-sto-item" 
                             data-nama="<?= strtolower(esc($b['nama_barang'] . ' ' . $b['id_barang'] . ' ' . ($b['barcode'] ?? ''))) ?>" 
                             data-kategori="<?= esc($b['nama_kategori'] ?? '') ?>"
+                            data-stok="<?= (float)$b['stok'] ?>"
                             data-filled="0"
                             style="display: none;">
                             <td class="text-center text-muted small fw-semibold cell-row-number"><?= $idx + 1 ?></td>
@@ -245,6 +246,25 @@ $(document).ready(function() {
     let pageSize = 25;
     let currentStatusFilter = 'semua'; // 'semua', 'diisi', 'belum'
     let isOwnerMode = false;
+
+    // Validasi checkbox Nonaktifkan: tolak jika stok > 0
+    $(document).on('change', 'input[name*="nonaktifkan"]', function() {
+        if ($(this).is(':checked')) {
+            let row = $(this).closest('tr');
+            let stok = parseFloat(row.data('stok') || 0);
+            let nama = row.find('.fw-bold').text().trim();
+
+            if (stok > 0) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Gagal Menonaktifkan!',
+                    html: `Barang <strong>"${nama}"</strong> masih memiliki sisa stok <strong>${stok}</strong>.<br>Barang dengan stok > 0 tidak boleh dinonaktifkan.`,
+                    confirmButtonColor: '#dc3545'
+                });
+                $(this).prop('checked', false);
+            }
+        }
+    });
 
     // 1. Fungsi Utama Render Halaman (Ringan & Cepat < 5ms)
     function renderPage() {
