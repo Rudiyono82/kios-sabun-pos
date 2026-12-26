@@ -196,6 +196,10 @@ class StokOpname extends BaseController
                 $hasFisik = ($rawFisik !== '' && $rawFisik !== null);
 
                 if (!$isNonaktif && !$hasFisik) continue;
+                if ($isNonaktif && (float)$barang['stok'] > 0) {
+                    // Barang masih memiliki sisa stok (>0), tidak boleh dinonaktifkan.
+                    continue;
+                }
                 $hasAction = true;
 
                 // Jika checkbox nonaktifkan dicentang pada baris ini, update status barang menjadi Nonaktif
