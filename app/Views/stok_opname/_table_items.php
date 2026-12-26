@@ -12,10 +12,10 @@
                 <?php endif; ?>
                 <th class="text-center" style="width: 140px; background-color: #0d6efd; color: #fff;">Stok Fisik Riil</th>
                 <th class="text-center" style="width: 120px;">Selisih QTY</th>
-                <?php if ($is_admin ?? false): ?>
-                    <th class="text-end" style="width: 150px;">Nilai Selisih (Rp)</th>
-                <?php endif; ?>
+                <th class="text-end" style="width: 150px;">Nilai Selisih (Rp)</th>
                 <th style="width: 180px;">Catatan Kondisi</th>
+                <th class="text-center" style="width: 130px;">Selisih Qty Bulan Lalu</th>
+                <th class="text-end" style="width: 155px;">Nilai Selisih (Rp) Bulan Lalu</th>
                 <?php if (($sto_status ?? '') !== 'Dibatalkan'): ?>
                     <th style="width: 80px;" class="text-center">Aksi</th>
                 <?php endif; ?>
@@ -66,12 +66,38 @@
                             <span class="badge bg-light text-muted border">0 (Cocok)</span>
                         <?php endif; ?>
                     </td>
-                    <?php if ($is_admin ?? false): ?>
-                        <td class="text-end fw-bold font-monospace <?= (float)$it['nilai_selisih'] < 0 ? 'text-danger' : ((float)$it['nilai_selisih'] > 0 ? 'text-success' : 'text-muted') ?>">
-                            Rp <?= number_format($it['nilai_selisih'], 0, ',', '.') ?>
-                        </td>
-                    <?php endif; ?>
+                    <td class="text-end fw-bold font-monospace <?= (float)$it['nilai_selisih'] < 0 ? 'text-danger' : ((float)$it['nilai_selisih'] > 0 ? 'text-success' : 'text-muted') ?>">
+                        Rp <?= number_format($it['nilai_selisih'], 0, ',', '.') ?>
+                    </td>
                     <td class="small text-muted"><?= esc($it['catatan'] ?: '-') ?></td>
+                    <td class="text-center fw-bold">
+                        <?php if (!isset($it['selisih_bulan_lalu']) || $it['selisih_bulan_lalu'] === null): ?>
+                            <span class="text-muted small">-</span>
+                        <?php elseif ((float)$it['selisih_bulan_lalu'] > 0): ?>
+                            <span class="badge bg-success fs-6">+<?= number_format((float)$it['selisih_bulan_lalu'], 2, ',', '.') ?></span>
+                        <?php elseif ((float)$it['selisih_bulan_lalu'] < 0): ?>
+                            <span class="badge bg-danger fs-6"><?= number_format((float)$it['selisih_bulan_lalu'], 2, ',', '.') ?></span>
+                        <?php else: ?>
+                            <span class="badge bg-light text-muted border">0 (Cocok)</span>
+                        <?php endif; ?>
+                    </td>
+                    <td class="text-end fw-bold font-monospace <?php
+                        if (!isset($it['nilai_selisih_bulan_lalu']) || $it['nilai_selisih_bulan_lalu'] === null) {
+                            echo 'text-muted';
+                        } elseif ((float)$it['nilai_selisih_bulan_lalu'] < 0) {
+                            echo 'text-danger';
+                        } elseif ((float)$it['nilai_selisih_bulan_lalu'] > 0) {
+                            echo 'text-success';
+                        } else {
+                            echo 'text-muted';
+                        }
+                    ?>">
+                        <?php if (!isset($it['nilai_selisih_bulan_lalu']) || $it['nilai_selisih_bulan_lalu'] === null): ?>
+                            -
+                        <?php else: ?>
+                            Rp <?= number_format((float)$it['nilai_selisih_bulan_lalu'], 0, ',', '.') ?>
+                        <?php endif; ?>
+                    </td>
                     <?php if (($sto_status ?? '') !== 'Dibatalkan'): ?>
                         <td class="text-center">
                             <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-2" 

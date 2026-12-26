@@ -338,6 +338,46 @@ class StokOpname extends BaseController
 
         $items = $db->table('stok_opname_detail')->where('sto_id', $id)->get()->getResultArray();
 
+        // Cari data STO bulan lalu (1 bulan sebelum tanggal STO ini, status != 'Dibatalkan')
+        $stoTime = strtotime($sto['tanggal']);
+        $prevMonthTime = strtotime('first day of -1 month', $stoTime);
+        $prevStart = date('Y-m-01 00:00:00', $prevMonthTime);
+        $prevEnd = date('Y-m-t 23:59:59', $prevMonthTime);
+
+        $prevSto = $db->table('stok_opname')
+            ->where('id !=', $id)
+            ->where('status !=', 'Dibatalkan')
+            ->where('tanggal >=', $prevStart)
+            ->where('tanggal <=', $prevEnd)
+            ->orderBy('tanggal', 'DESC')
+            ->get(1)
+            ->getRowArray();
+
+        $prevItemsMap = [];
+        if ($prevSto) {
+            $prevDetails = $db->table('stok_opname_detail')
+                ->where('sto_id', $prevSto['id'])
+                ->get()
+                ->getResultArray();
+            foreach ($prevDetails as $pd) {
+                $prevItemsMap[$pd['id_barang']] = [
+                    'selisih' => (float) $pd['selisih'],
+                    'nilai_selisih' => (float) $pd['nilai_selisih'],
+                ];
+            }
+        }
+
+        foreach ($items as &$it) {
+            if (isset($prevItemsMap[$it['id_barang']])) {
+                $it['selisih_bulan_lalu'] = $prevItemsMap[$it['id_barang']]['selisih'];
+                $it['nilai_selisih_bulan_lalu'] = $prevItemsMap[$it['id_barang']]['nilai_selisih'];
+            } else {
+                $it['selisih_bulan_lalu'] = null;
+                $it['nilai_selisih_bulan_lalu'] = null;
+            }
+        }
+        unset($it);
+
         $itemsKurang = [];
         $itemsLebih = [];
         $itemsCocok = [];
