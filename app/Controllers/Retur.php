@@ -51,12 +51,18 @@ class Retur extends BaseController
 
         // Cegah Transaksi Duplikat (Double Click / Debounce 3 Detik)
         $threeSecAgo = date('Y-m-d H:i:s', time() - 3);
-        $recentDuplicate = $db->table('retur')
-            ->where('kode_supplier', $kodeSupplier)
-            ->where('kode_user', session()->get('kode_user') ?? 'ADMIN')
-            ->where('created_at >=', $threeSecAgo)
-            ->orderBy('id', 'DESC')
-            ->get()->getRowArray();
+        $recentDuplicate = null;
+        if ($db->tableExists('retur') && $db->fieldExists('created_at', 'retur')) {
+            $dupQuery = $db->table('retur')
+                ->where('kode_supplier', $kodeSupplier)
+                ->where('kode_user', session()->get('kode_user') ?? 'ADMIN')
+                ->where('created_at >=', $threeSecAgo)
+                ->orderBy('id', 'DESC')
+                ->get();
+            if ($dupQuery) {
+                $recentDuplicate = $dupQuery->getRowArray();
+            }
+        }
 
         if ($recentDuplicate) {
             $db->transRollback();
