@@ -396,25 +396,104 @@ class Laporan extends BaseController
         }
 
         $db = \Config\Database::connect();
-        $idBarang = $this->request->getGet('id_barang') ?? '';
+        $idBarang = trim((string)($this->request->getGet('id_barang') ?? ''));
+        $bulan = (int)($this->request->getGet('bulan') ?: date('n'));
+        $tahun = (int)($this->request->getGet('tahun') ?: date('Y'));
 
-        $barangs = $db->table('barang')->select('id_barang, nama_barang')->orderBy('nama_barang', 'ASC')->get()->getResultArray();
-
-        $builder = $db->table('kartu_stok ks')
-            ->select('ks.*, b.nama_barang')
-            ->join('barang b', 'b.id_barang = ks.id_barang', 'left');
-
-        if ($idBarang) {
-            $builder->where('ks.id_barang', $idBarang);
+        if ($bulan < 1 || $bulan > 12) {
+            $bulan = (int)date('n');
+        }
+        if ($tahun < 2000 || $tahun > ((int)date('Y') + 2)) {
+            $tahun = (int)date('Y');
         }
 
-        $mutasi = $builder->orderBy('ks.id', 'DESC')->limit(100)->get()->getResultArray();
+        // Jika belum memilih barang, tampilkan daftar seperti Master Barang
+        if ($idBarang === '') {
+            $barangList = $db->table('barang b')
+                ->select('b.*, k.nama_kategori, s1.nama_supplier as nama_supplier_1, s2.nama_supplier as nama_supplier_2')
+                ->join('kategori k', 'k.id = b.kategori_id', 'left')
+                ->join('supplier s1', 's1.kode_supplier = b.kode_supplier_1', 'left')
+                ->join('supplier s2', 's2.kode_supplier = b.kode_supplier_2', 'left')
+                ->orderBy('b.nama_barang', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            return view('laporan/kartu_stok', [
+                'title'          => 'Kartu Stok & Audit Mutasi',
+                'mode'           => 'list',
+                'barangList'     => $barangList,
+                'selectedBarang' => '',
+                'bulan'          => $bulan,
+                'tahun'          => $tahun,
+            ]);
+        }
+
+        // Mode detail kartu stok per barang & per bulan/tahun
+        $barangs = $db->table('barang')
+            ->select('id_barang, nama_barang')
+            ->orderBy('nama_barang', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $barangInfo = $db->table('barang b')
+            ->select('b.*, k.nama_kategori')
+            ->join('kategori k', 'k.id = b.kategori_id', 'left')
+            ->where('b.id_barang', $idBarang)
+            ->get()
+            ->getRowArray();
+
+        $startDate = sprintf('%04d-%02d-01 00:00:00', $tahun, $bulan);
+        $endDate   = date('Y-m-t 23:59:59', strtotime($startDate));
+        $prevMonthEnd = date('Y-m-d', strtotime('-1 day', strtotime($startDate)));
+
+        // Ambil sisa stok terakhir sebelum awal bulan yang dipilih (saldo bulan kemarin)
+        $prevRow = $db->table('kartu_stok')
+            ->select('sisa, tanggal')
+            ->where('id_barang', $idBarang)
+            ->where('tanggal <', $startDate)
+            ->orderBy('tanggal', 'DESC')
+            ->orderBy('id', 'DESC')
+            ->limit(1)
+            ->get()
+            ->getRowArray();
+
+        $saldoAwal = $prevRow ? (float)$prevRow['sisa'] : 0.0;
+
+        // Ambil mutasi selama bulan & tahun yang dipilih (kronologis ASC)
+        $mutasi = $db->table('kartu_stok ks')
+            ->select('ks.*, b.nama_barang')
+            ->join('barang b', 'b.id_barang = ks.id_barang', 'left')
+            ->where('ks.id_barang', $idBarang)
+            ->where('ks.tanggal >=', $startDate)
+            ->where('ks.tanggal <=', $endDate)
+            ->orderBy('ks.tanggal', 'ASC')
+            ->orderBy('ks.id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $totalMasuk = 0.0;
+        $totalKeluar = 0.0;
+        $sisaAkhir = $saldoAwal;
+        foreach ($mutasi as $m) {
+            $totalMasuk  += (float)($m['masuk'] ?? 0);
+            $totalKeluar += (float)($m['keluar'] ?? 0);
+            $sisaAkhir    = (float)($m['sisa'] ?? $sisaAkhir);
+        }
 
         $data = [
-            'title' => 'Kartu Stok & Audit Mutasi',
-            'barangs' => $barangs,
+            'title'          => 'Kartu Stok: ' . ($barangInfo['nama_barang'] ?? $idBarang),
+            'mode'           => 'detail',
+            'barangs'        => $barangs,
+            'barangInfo'     => $barangInfo,
             'selectedBarang' => $idBarang,
-            'mutasi' => $mutasi,
+            'mutasi'         => $mutasi,
+            'bulan'          => $bulan,
+            'tahun'          => $tahun,
+            'saldoAwal'      => $saldoAwal,
+            'prevMonthEnd'   => $prevMonthEnd,
+            'totalMasuk'     => $totalMasuk,
+            'totalKeluar'    => $totalKeluar,
+            'sisaAkhir'      => $sisaAkhir,
         ];
 
         return view('laporan/kartu_stok', $data);
