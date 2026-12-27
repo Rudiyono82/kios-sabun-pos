@@ -32,7 +32,7 @@
             <input type="text" id="search-barang-tambah" class="form-control" placeholder="Cari nama barang / barcode...">
         </div>
 
-        <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
+        <div class="table-responsive" style="max-height: calc(100vh - 220px); min-height: 500px; overflow-y: auto;">
             <table class="table table-hover align-middle mb-0" id="table-barang-tambah">
                 <thead class="table-dark small text-uppercase sticky-top">
                     <tr>
