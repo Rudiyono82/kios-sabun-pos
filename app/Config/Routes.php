@@ -287,5 +287,7 @@ $routes->group('laporan-owner', ['filter' => 'admin'], function($routes) {
 
 // Alias tambahan untuk /laporan/owner
 $routes->get('laporan/owner', 'LaporanOwner::index', ['filter' => 'admin']);
+$routes->post('laporan/owner/simpan-pengeluaran', 'LaporanOwner::simpanPengeluaran', ['filter' => 'admin']);
+$routes->post('laporan/owner/simpan-modal-awal', 'LaporanOwner::simpanModalAwal', ['filter' => 'admin']);
 $routes->get('laporan/owner/cetak', 'LaporanOwner::cetak', ['filter' => 'admin']);
 $routes->get('laporan/owner/excel', 'LaporanOwner::excel', ['filter' => 'admin']);
