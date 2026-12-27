@@ -3,7 +3,7 @@
         <thead class="table-dark small text-uppercase">
             <tr>
                 <th style="width: 45px;" class="text-center">No</th>
-                <th>Nama Produk Sabun &amp; Parfum</th>
+                <th>Nama Produk</th>
                 <th class="text-center" style="width: 90px;">Satuan</th>
                 <?php if ($is_admin ?? false): ?>
                     <th class="text-center" style="width: 140px;">Stok Sistem (Awal)</th>

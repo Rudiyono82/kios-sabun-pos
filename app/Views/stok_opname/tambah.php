@@ -148,7 +148,7 @@
                 <thead class="table-dark small text-uppercase">
                     <tr>
                         <th style="width: 50px;" class="text-center">No</th>
-                        <th style="width: 28%;">Nama Produk Sabun &amp; Parfum</th>
+                        <th style="width: 28%;">Nama Produk</th>
                         <th class="text-center" style="width: 130px;">Kategori</th>
                         <th class="text-center" style="width: 90px;">Satuan</th>
                         
