@@ -239,6 +239,7 @@ $routes->group('laporan', ['filter' => 'auth'], function($routes) {
     $routes->get('arus-kas/excel', 'Laporan::excelArusKas', ['filter' => 'admin']);
     $routes->get('kartu-stok', 'Laporan::kartuStok', ['filter' => 'admin']);
     $routes->get('stok-opname', 'Laporan::stokOpname', ['filter' => 'admin']);
+    $routes->get('auto-backup-closing', 'BackupDatabase::downloadClosing');
 });
 
 // Backup & Restore Database Routes (Eksklusif Admin)

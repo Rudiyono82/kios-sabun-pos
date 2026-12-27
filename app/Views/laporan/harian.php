@@ -29,7 +29,7 @@
                     <i class="bi bi-lock-fill me-1"></i> Struk Kasir (Ada <?= count($unmoved_past_drafts) ?> Draft!)
                 </button>
             <?php else: ?>
-                <a href="<?= base_url('laporan/cetak-struk-harian?tanggal=' . $tanggal . (!empty($filter_cabang) ? '&id_cabang=' . $filter_cabang : '')) ?>" target="_blank" onclick="window.open(this.href, 'StrukHarian', 'width=440,height=700'); return false;" class="btn btn-sm btn-dark fw-bold text-nowrap shadow-sm">
+                <a href="<?= base_url('laporan/cetak-struk-harian?tanggal=' . $tanggal . (!empty($filter_cabang) ? '&id_cabang=' . $filter_cabang : '')) ?>" target="_blank" onclick="triggerAutoBackupClosing(); window.open(this.href, 'StrukHarian', 'width=440,height=700'); return false;" class="btn btn-sm btn-dark fw-bold text-nowrap shadow-sm">
                     <i class="bi bi-receipt me-1 text-warning"></i> Struk Kasir (Thermal)
                 </a>
             <?php endif; ?>
@@ -488,6 +488,19 @@
             });
         }
     });
+    function triggerAutoBackupClosing() {
+        var iframeId = 'auto-backup-closing-frame';
+        var existing = document.getElementById(iframeId);
+        if (existing) {
+            existing.remove();
+        }
+        var iframe = document.createElement('iframe');
+        iframe.id = iframeId;
+        iframe.style.display = 'none';
+        iframe.src = '<?= base_url('laporan/auto-backup-closing') ?>?t=' + Date.now();
+        document.body.appendChild(iframe);
+    }
+
     function alertBlockedDailyPrint(draftCount) {
         Swal.fire({
             icon: 'warning',

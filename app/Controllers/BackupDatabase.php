@@ -33,14 +33,39 @@ class BackupDatabase extends BaseController
             return redirect()->to(base_url('dashboard'))->with('error', 'Akses khusus Admin/Owner.');
         }
 
+        return $this->streamBackup('pos_backup_');
+    }
+
+    /**
+     * Auto-backup database saat closing kasir (cetak struk laporan harian).
+     * Dapat diakses oleh kasir maupun admin yang sudah login.
+     */
+    public function downloadClosing()
+    {
+        if (!session()->get('logged_in') && !session()->get('kode_user')) {
+            return $this->response->setStatusCode(401)->setBody('Unauthorized');
+        }
+
+        $prefix = 'pos_closing_backup_' . date('Y-m-d') . '_';
+        return $this->streamBackup($prefix);
+    }
+
+    private function streamBackup(string $prefix)
+    {
         ini_set('memory_limit', '512M');
         set_time_limit(300);
 
         $db = \Config\Database::connect();
-        
         $dbDriver = $db->DBDriver;
+
         if ($dbDriver !== 'MySQLi') {
-            return redirect()->back()->with('error', 'Fitur backup SQL saat ini dioptimalkan untuk database MySQLi (Railway).');
+            // Mode lokal SQLite: langsung kirim file database.db
+            $sqlitePath = WRITEPATH . 'database.db';
+            if (is_file($sqlitePath)) {
+                $filename = $prefix . date('H-i-s') . '.db';
+                return $this->response->download($sqlitePath, null)->setFileName($filename);
+            }
+            return redirect()->back()->with('error', 'File database lokal tidak ditemukan.');
         }
 
         $tables = $db->listTables();
@@ -94,7 +119,7 @@ class BackupDatabase extends BaseController
         // Hapus file sementara setelah respons terkirim
         register_shutdown_function(static function () use ($path) { @unlink($path); });
 
-        $filename = "pos_backup_" . date('Y-m-d_H-i-s') . ".sql";
+        $filename = $prefix . date('H-i-s') . ".sql";
 
         return $this->response->download($path, null)->setFileName($filename);
     }
