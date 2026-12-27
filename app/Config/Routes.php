@@ -237,7 +237,7 @@ $routes->group('laporan', ['filter' => 'auth'], function($routes) {
     $routes->get('arus-kas', 'Laporan::arusKas', ['filter' => 'admin']);
     $routes->get('arus-kas/cetak', 'Laporan::cetakArusKas', ['filter' => 'admin']);
     $routes->get('arus-kas/excel', 'Laporan::excelArusKas', ['filter' => 'admin']);
-    $routes->get('kartu-stok', 'Laporan::kartuStok', ['filter' => 'admin']);
+    $routes->get('kartu-stok', 'Laporan::kartuStok');
     $routes->get('stok-opname', 'Laporan::stokOpname', ['filter' => 'admin']);
     $routes->get('auto-backup-closing', 'BackupDatabase::downloadClosing');
 });
@@ -247,6 +247,12 @@ $routes->group('backup-database', ['filter' => 'admin'], function($routes) {
     $routes->get('/', 'BackupDatabase::index');
     $routes->get('download', 'BackupDatabase::download');
     $routes->post('restore', 'BackupDatabase::restore');
+});
+
+// Hak Akses Menu & Ikon Kasir (Eksklusif Admin)
+$routes->group('hak-akses-kasir', ['filter' => 'admin'], function($routes) {
+    $routes->get('/', 'HakAkses::index');
+    $routes->post('simpan', 'HakAkses::simpan');
 });
 
 // Database Maintenance & Optimization (Eksklusif Admin)

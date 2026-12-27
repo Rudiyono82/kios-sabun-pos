@@ -391,8 +391,8 @@ class Laporan extends BaseController
 
     public function kartuStok()
     {
-        if (session()->get('role') !== 'admin') {
-            return redirect()->to('/dashboard')->with('error', 'Akses ditolak: Kartu stok & mutasi barang hanya dapat diakses oleh Admin.');
+        if (!\App\Libraries\KasirAccess::can('menu_kartu_stok')) {
+            return redirect()->to('/dashboard')->with('error', 'Akses ditolak: Anda tidak memiliki izin untuk membuka Kartu Stok & Mutasi Barang.');
         }
 
         $db = \Config\Database::connect();

@@ -1086,7 +1086,7 @@
             $isMasterActive = (!str_contains($uri, 'laporan') && (str_contains($uri, 'barang') || str_contains($uri, 'kategori') || str_contains($uri, 'satuan') || str_contains($uri, 'supplier') || str_contains($uri, 'member') || str_contains($uri, 'barcode')));
             $isTransaksiActive = (!str_contains($uri, 'laporan') && (str_contains($uri, 'pos') || str_contains($uri, 'penjualan') || str_contains($uri, 'pembelian') || str_contains($uri, 'pending-stok') || str_contains($uri, 'retur') || str_contains($uri, 'produksi') || str_contains($uri, 'keuangan') || str_contains($uri, 'stok-opname') || str_contains($uri, 'transfer-stok')));
             $isLaporanActive = (str_contains($uri, 'laporan') || str_contains($uri, 'owner'));
-            $isConfigActive = (str_contains($uri, 'karyawan') || str_contains($uri, 'penggajian') || str_contains($uri, 'absensi') || str_contains($uri, 'cabang') || str_contains($uri, 'profile') || str_contains($uri, 'audit-trail') || str_contains($uri, 'system-errors') || str_contains($uri, 'live-kasir') || str_contains($uri, 'monitoring-kasir') || str_contains($uri, 'backup-database'));
+            $isConfigActive = (str_contains($uri, 'karyawan') || str_contains($uri, 'penggajian') || str_contains($uri, 'absensi') || str_contains($uri, 'cabang') || str_contains($uri, 'profile') || str_contains($uri, 'audit-trail') || str_contains($uri, 'system-errors') || str_contains($uri, 'live-kasir') || str_contains($uri, 'monitoring-kasir') || str_contains($uri, 'backup-database') || str_contains($uri, 'hak-akses-kasir'));
             $countErrorBaru = 0;
             if (session()->get('role') === 'admin') {
                 $countErrorBaru = (new \App\Models\SystemErrorModel())->countBaru();
@@ -1096,18 +1096,22 @@
         <div class="sidebar-menu-wrapper">
             <ul class="nav flex-column">
                 <!-- 1. DASHBOARD UTAMA -->
+                <?php if (\App\Libraries\KasirAccess::can('menu_dashboard')): ?>
                 <li class="nav-item">
                     <a href="<?= base_url('dashboard') ?>" class="nav-link <?= uri_string() == 'dashboard' || uri_string() == '' ? 'active' : '' ?>">
                         <i class="bi bi-grid-1x2-fill text-primary"></i>
                         <span>Dashboard</span>
                     </a>
                 </li>
+                <?php endif; ?>
+                <?php if (\App\Libraries\KasirAccess::can('menu_absensi')): ?>
                 <li class="nav-item">
                     <a href="<?= base_url('absensi') ?>" class="nav-link <?= $uri === 'absensi' ? 'active' : '' ?>">
                         <i class="bi bi-phone-fill text-success"></i>
                         <span>Absensi Karyawan (HP)</span>
                     </a>
                 </li>
+                <?php endif; ?>
 
                 <!-- ======================================================== -->
                 <!-- PARENT 1: MASTER DATA                                    -->
@@ -1123,42 +1127,54 @@
                     </a>
                     <div class="collapse <?= $isMasterActive ? 'show' : '' ?>" id="collapseMasterData">
                         <ul class="nav flex-column sub-menu">
+                            <?php if (\App\Libraries\KasirAccess::can('menu_barang')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('barang') ?>" class="nav-link <?= ($uri === 'barang' || (str_contains($uri, 'barang') && !str_contains($uri, 'laporan'))) ? 'active' : '' ?>">
                                     <i class="bi bi-boxes"></i>
                                     <span>Master Barang & Stok</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_kategori')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('kategori') ?>" class="nav-link <?= str_contains($uri, 'kategori') ? 'active' : '' ?>">
                                     <i class="bi bi-tag-fill text-info"></i>
                                     <span>Master Kategori Produk</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_satuan')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('satuan') ?>" class="nav-link <?= str_contains($uri, 'satuan') ? 'active' : '' ?>">
                                     <i class="bi bi-rulers text-warning"></i>
                                     <span>Master Satuan Barang</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_supplier')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('supplier') ?>" class="nav-link <?= str_contains($uri, 'supplier') ? 'active' : '' ?>">
                                     <i class="bi bi-truck text-primary"></i>
                                     <span>Master Data Supplier</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_member')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('member') ?>" class="nav-link <?= str_contains($uri, 'member') ? 'active' : '' ?>">
                                     <i class="bi bi-people-fill text-success"></i>
                                     <span>Pelanggan & Member</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_barcode')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('barcode') ?>" class="nav-link <?= str_contains($uri, 'barcode') ? 'active' : '' ?>">
                                     <i class="bi bi-upc-scan text-primary"></i>
                                     <span>Cetak Barcode & Label</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
                         </ul>
                     </div>
                 </li>
@@ -1177,30 +1193,39 @@
                     </a>
                     <div class="collapse <?= $isTransaksiActive ? 'show' : '' ?>" id="collapseTransaksi">
                         <ul class="nav flex-column sub-menu">
+                            <?php if (\App\Libraries\KasirAccess::can('menu_pos')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('pos') ?>" class="nav-link <?= $uri == 'pos' ? 'active' : '' ?>">
                                     <i class="bi bi-cart-plus-fill text-success"></i>
                                     <span>Kasir POS Kasir</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_penjualan')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('penjualan') ?>" class="nav-link <?= ($uri === 'penjualan' || (str_contains($uri, 'penjualan') && !str_contains($uri, 'laporan'))) ? 'active' : '' ?>">
                                     <i class="bi bi-receipt-cutoff text-info"></i>
                                     <span>Faktur Penjualan</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_transfer_stok')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('transfer-stok') ?>" class="nav-link <?= str_contains($uri, 'transfer-stok') ? 'active' : '' ?>">
                                     <i class="bi bi-arrow-left-right text-info"></i>
                                     <span>Mutasi / Transfer Stok</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_pembelian')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('pembelian') ?>" class="nav-link <?= ($uri === 'pembelian' || (str_contains($uri, 'pembelian') && !str_contains($uri, 'laporan'))) ? 'active' : '' ?>">
                                     <i class="bi bi-truck text-primary"></i>
                                     <span>Pembelian / Restock</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_pending_stok')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('pending-stok') ?>" class="nav-link <?= str_contains($uri, 'pending-stok') ? 'active' : '' ?>">
                                     <i class="bi bi-hourglass-split text-warning"></i>
@@ -1220,30 +1245,39 @@
                                     <?php endif; ?>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_retur')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('retur') ?>" class="nav-link <?= str_contains($uri, 'retur') ? 'active' : '' ?>">
                                     <i class="bi bi-arrow-left-right text-warning"></i>
                                     <span>Retur Supplier (Rijek)</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_produksi')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('produksi') ?>" class="nav-link <?= str_contains($uri, 'produksi') ? 'active' : '' ?>">
                                     <i class="bi bi-gear-wide-connected text-info"></i>
                                     <span>Produksi Sabun</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_keuangan')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('keuangan') ?>" class="nav-link <?= str_contains($uri, 'keuangan') ? 'active' : '' ?>">
                                     <i class="bi bi-wallet2 text-success"></i>
                                     <span>Buku Kas & Operasional</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_stok_opname')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('stok-opname') ?>" class="nav-link <?= (str_contains($uri, 'stok-opname') && !str_contains($uri, 'laporan')) ? 'active' : '' ?>">
                                     <i class="bi bi-clipboard2-check text-warning"></i>
                                     <span>Stok Opname (STO)</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
                         </ul>
                     </div>
                 </li>
@@ -1262,36 +1296,46 @@
                     </a>
                     <div class="collapse <?= $isLaporanActive ? 'show' : '' ?>" id="collapseLaporan">
                         <ul class="nav flex-column sub-menu">
+                            <?php if (\App\Libraries\KasirAccess::can('menu_laporan_barang')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('laporan/barang') ?>" class="nav-link <?= str_contains($uri, 'laporan/barang') ? 'active' : '' ?>">
                                     <i class="bi bi-file-earmark-spreadsheet-fill text-success"></i>
                                     <span>Katalog &amp; Daftar Harga</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_laporan_penjualan')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('laporan/penjualan') ?>" class="nav-link <?= str_contains($uri, 'laporan/penjualan') ? 'active' : '' ?>">
                                     <i class="bi bi-cart-check-fill text-info"></i>
                                     <span>Laporan Penjualan (Periode)</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_laporan_pembelian')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('laporan/pembelian') ?>" class="nav-link <?= str_contains($uri, 'laporan/pembelian') ? 'active' : '' ?>">
                                     <i class="bi bi-bag-plus-fill text-primary"></i>
                                     <span>Laporan Pembelian (Periode)</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_laporan_harian')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('laporan/harian') ?>" class="nav-link <?= str_contains($uri, 'laporan/harian') ? 'active' : '' ?>">
                                     <i class="bi bi-graph-up-arrow text-warning"></i>
                                     <span>Laporan Toko Harian</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_struk_harian')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('laporan/cetak-struk-harian') ?>" target="_blank" onclick="window.open(this.href, 'StrukHarian', 'width=440,height=700'); return false;" class="nav-link">
                                     <i class="bi bi-receipt text-warning"></i>
                                     <span>Struk Rekap Kasir (Thermal)</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
                             <?php if (session()->get('role') === 'admin'): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('laporan/arus-kas') ?>" class="nav-link <?= str_contains($uri, 'laporan/arus-kas') ? 'active' : '' ?>">
@@ -1312,6 +1356,8 @@
                                     <span>Laporan Aset &amp; STO</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_kartu_stok')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('laporan/kartu-stok') ?>" class="nav-link <?= str_contains($uri, 'kartu-stok') ? 'active' : '' ?>">
                                     <i class="bi bi-journal-text text-info"></i>
@@ -1388,6 +1434,12 @@
                                     <?php endif; ?>
                                 </a>
                             </li>
+                            <li class="nav-item">
+                                <a href="<?= base_url('hak-akses-kasir') ?>" class="nav-link <?= str_contains($uri, 'hak-akses-kasir') ? 'active' : '' ?>">
+                                    <i class="bi bi-shield-lock-fill text-warning"></i>
+                                    <span>Hak Akses Menu &amp; Ikon Kasir</span>
+                                </a>
+                            </li>
                             <?php endif; ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('backup-database') ?>" class="nav-link <?= str_contains($uri, 'backup-database') ? 'active' : '' ?>">
@@ -1395,12 +1447,14 @@
                                     <span>Backup & Restore Database</span>
                                 </a>
                             </li>
+                            <?php if (\App\Libraries\KasirAccess::can('menu_profile')): ?>
                             <li class="nav-item">
                                 <a href="<?= base_url('profile') ?>" class="nav-link <?= str_contains($uri, 'profile') ? 'active' : '' ?>">
                                     <i class="bi bi-person-badge"></i>
                                     <span>Profil Akun Pengguna</span>
                                 </a>
                             </li>
+                            <?php endif; ?>
                         </ul>
                     </div>
                 </li>
