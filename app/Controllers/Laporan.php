@@ -407,33 +407,34 @@ class Laporan extends BaseController
             $tahun = (int)date('Y');
         }
 
-        // Jika belum memilih barang, tampilkan daftar seperti Master Barang
-        if ($idBarang === '') {
-            $barangList = $db->table('barang b')
-                ->select('b.*, k.nama_kategori, s1.nama_supplier as nama_supplier_1, s2.nama_supplier as nama_supplier_2')
-                ->join('kategori k', 'k.id = b.kategori_id', 'left')
-                ->join('supplier s1', 's1.kode_supplier = b.kode_supplier_1', 'left')
-                ->join('supplier s2', 's2.kode_supplier = b.kode_supplier_2', 'left')
-                ->orderBy('b.nama_barang', 'ASC')
-                ->get()
-                ->getResultArray();
-
-            return view('laporan/kartu_stok', [
-                'title'          => 'Kartu Stok & Audit Mutasi',
-                'mode'           => 'list',
-                'barangList'     => $barangList,
-                'selectedBarang' => '',
-                'bulan'          => $bulan,
-                'tahun'          => $tahun,
-            ]);
-        }
-
-        // Mode detail kartu stok per barang & per bulan/tahun
-        $barangs = $db->table('barang')
-            ->select('id_barang, nama_barang')
-            ->orderBy('nama_barang', 'ASC')
+        // Daftar barang lengkap untuk popup lookup barang (seperti POS)
+        $barangs = $db->table('barang b')
+            ->select('b.id_barang, b.barcode, b.nama_barang, b.satuan, b.stok, b.min_stok, b.status, b.gambar, k.nama_kategori')
+            ->join('kategori k', 'k.id = b.kategori_id', 'left')
+            ->orderBy('b.nama_barang', 'ASC')
             ->get()
             ->getResultArray();
+
+        $startDate = sprintf('%04d-%02d-01 00:00:00', $tahun, $bulan);
+        $endDate   = date('Y-m-t 23:59:59', strtotime($startDate));
+        $prevMonthEnd = date('Y-m-d', strtotime('-1 day', strtotime($startDate)));
+
+        if ($idBarang === '') {
+            return view('laporan/kartu_stok', [
+                'title'          => 'Kartu Stok & Audit Mutasi',
+                'barangs'        => $barangs,
+                'barangInfo'     => null,
+                'selectedBarang' => '',
+                'mutasi'         => [],
+                'bulan'          => $bulan,
+                'tahun'          => $tahun,
+                'saldoAwal'      => 0.0,
+                'prevMonthEnd'   => $prevMonthEnd,
+                'totalMasuk'     => 0.0,
+                'totalKeluar'    => 0.0,
+                'sisaAkhir'      => 0.0,
+            ]);
+        }
 
         $barangInfo = $db->table('barang b')
             ->select('b.*, k.nama_kategori')
@@ -442,43 +443,127 @@ class Laporan extends BaseController
             ->get()
             ->getRowArray();
 
-        $startDate = sprintf('%04d-%02d-01 00:00:00', $tahun, $bulan);
-        $endDate   = date('Y-m-t 23:59:59', strtotime($startDate));
-        $prevMonthEnd = date('Y-m-d', strtotime('-1 day', strtotime($startDate)));
+        // Kumpulkan semua mutasi asli dari pembelian, penjualan, dan penyesuaian non-duplikat di kartu_stok
+        $allMovements = [];
+        $seenRefs = [];
 
-        // Ambil sisa stok terakhir sebelum awal bulan yang dipilih (saldo bulan kemarin)
-        $prevRow = $db->table('kartu_stok')
-            ->select('sisa, tanggal')
-            ->where('id_barang', $idBarang)
-            ->where('tanggal <', $startDate)
-            ->orderBy('tanggal', 'DESC')
-            ->orderBy('id', 'DESC')
-            ->limit(1)
-            ->get()
-            ->getRowArray();
-
-        $saldoAwal = $prevRow ? (float)$prevRow['sisa'] : 0.0;
-
-        // Ambil mutasi selama bulan & tahun yang dipilih (kronologis ASC)
-        $mutasi = $db->table('kartu_stok ks')
-            ->select('ks.*, b.nama_barang')
-            ->join('barang b', 'b.id_barang = ks.id_barang', 'left')
-            ->where('ks.id_barang', $idBarang)
-            ->where('ks.tanggal >=', $startDate)
-            ->where('ks.tanggal <=', $endDate)
-            ->orderBy('ks.tanggal', 'ASC')
-            ->orderBy('ks.id', 'ASC')
+        // 1. Pembelian (MASUK)
+        $pembelianRows = $db->table('pembelian_detail pd')
+            ->select('p.tanggal, pd.no_beli, pd.qty, p.nama_supplier, p.catatan')
+            ->join('pembelian p', 'p.no_beli = pd.no_beli', 'inner')
+            ->where('pd.id_barang', $idBarang)
             ->get()
             ->getResultArray();
 
+        foreach ($pembelianRows as $pr) {
+            $ref = (string)($pr['no_beli'] ?? '');
+            $seenRefs[$ref] = true;
+            $ket = 'Pembelian dari Supplier ' . ($pr['nama_supplier'] ?: '-');
+            if (!empty($pr['catatan'])) {
+                $ket .= ' | ' . $pr['catatan'];
+            }
+            $allMovements[] = [
+                'tanggal'      => $pr['tanggal'],
+                'tipe'         => 'MASUK',
+                'no_referensi' => $ref,
+                'masuk'        => (float)$pr['qty'],
+                'keluar'       => 0.0,
+                'keterangan'   => $ket,
+                'sort_order'   => 1,
+            ];
+        }
+
+        // 2. Penjualan (KELUAR)
+        $penjualanRows = $db->table('penjualan_detail pjd')
+            ->select('pj.tanggal, pjd.no_faktur, pjd.qty, pj.metode_bayar, pj.kode_member, pj.catatan')
+            ->join('penjualan pj', 'pj.no_faktur = pjd.no_faktur', 'inner')
+            ->where('pjd.id_barang', $idBarang)
+            ->get()
+            ->getResultArray();
+
+        foreach ($penjualanRows as $jr) {
+            $ref = (string)($jr['no_faktur'] ?? '');
+            $seenRefs[$ref] = true;
+            $ketParts = [];
+            if (!empty($jr['metode_bayar'])) {
+                $ketParts[] = $jr['metode_bayar'];
+            }
+            if (!empty($jr['kode_member'])) {
+                $ketParts[] = 'Kode Member: ' . $jr['kode_member'];
+            }
+            if (!empty($jr['catatan']) && strcasecmp(trim((string)$jr['catatan']), trim((string)($jr['metode_bayar'] ?? ''))) !== 0) {
+                $ketParts[] = $jr['catatan'];
+            }
+            $allMovements[] = [
+                'tanggal'      => $jr['tanggal'],
+                'tipe'         => 'KELUAR',
+                'no_referensi' => $ref,
+                'masuk'        => 0.0,
+                'keluar'       => (float)$jr['qty'],
+                'keterangan'   => !empty($ketParts) ? implode(' | ', $ketParts) : 'Penjualan',
+                'sort_order'   => 2,
+            ];
+        }
+
+        // 3. Penyesuaian / STO / Retur / Transfer / Produksi dari tabel kartu_stok (tanpa menduplikasi pembelian/penjualan)
+        $ksRows = $db->table('kartu_stok')
+            ->select('id, tanggal, tipe, no_referensi, masuk, keluar, keterangan')
+            ->where('id_barang', $idBarang)
+            ->get()
+            ->getResultArray();
+
+        foreach ($ksRows as $kr) {
+            $ref = (string)($kr['no_referensi'] ?? '');
+            if ($ref !== '' && isset($seenRefs[$ref])) {
+                continue;
+            }
+            $allMovements[] = [
+                'tanggal'      => $kr['tanggal'],
+                'tipe'         => $kr['tipe'] ?: 'PENYESUAIAN',
+                'no_referensi' => $ref,
+                'masuk'        => (float)($kr['masuk'] ?? 0),
+                'keluar'       => (float)($kr['keluar'] ?? 0),
+                'keterangan'   => $kr['keterangan'] ?: '-',
+                'sort_order'   => 3,
+            ];
+        }
+
+        // Urutkan kronologis dari transaksi paling awal
+        usort($allMovements, static function (array $a, array $b): int {
+            $cmp = strcmp((string)$a['tanggal'], (string)$b['tanggal']);
+            if ($cmp !== 0) {
+                return $cmp;
+            }
+            if ($a['sort_order'] !== $b['sort_order']) {
+                return $a['sort_order'] <=> $b['sort_order'];
+            }
+            return strcmp((string)$a['no_referensi'], (string)$b['no_referensi']);
+        });
+
+        // Hitung saldo berjalan: saldo awal sebelum bulan terpilih + mutasi dalam bulan terpilih
+        $runningBalance = 0.0;
+        $saldoAwal = 0.0;
         $totalMasuk = 0.0;
         $totalKeluar = 0.0;
-        $sisaAkhir = $saldoAwal;
-        foreach ($mutasi as $m) {
-            $totalMasuk  += (float)($m['masuk'] ?? 0);
-            $totalKeluar += (float)($m['keluar'] ?? 0);
-            $sisaAkhir    = (float)($m['sisa'] ?? $sisaAkhir);
+        $mutasi = [];
+
+        foreach ($allMovements as $mv) {
+            if ($mv['tanggal'] < $startDate) {
+                $runningBalance += ($mv['masuk'] - $mv['keluar']);
+                $saldoAwal = $runningBalance;
+                continue;
+            }
+            if ($mv['tanggal'] > $endDate) {
+                break;
+            }
+            $runningBalance += ($mv['masuk'] - $mv['keluar']);
+            $totalMasuk += $mv['masuk'];
+            $totalKeluar += $mv['keluar'];
+            $mv['sisa'] = $runningBalance;
+            $mutasi[] = $mv;
         }
+
+        $sisaAkhir = $runningBalance;
 
         $data = [
             'title'          => 'Kartu Stok: ' . ($barangInfo['nama_barang'] ?? $idBarang),
