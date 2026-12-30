@@ -489,16 +489,124 @@
         }
     });
     function triggerAutoBackupClosing() {
-        var iframeId = 'auto-backup-closing-frame';
-        var existing = document.getElementById(iframeId);
-        if (existing) {
-            existing.remove();
+        var backupUrl = '<?= base_url('laporan/auto-backup-closing') ?>?t=' + Date.now();
+        var startTime = Date.now();
+        var timerInterval = null;
+
+        function formatElapsed(ms) {
+            var totalSec = Math.floor(ms / 1000);
+            var min = String(Math.floor(totalSec / 60)).padStart(2, '0');
+            var sec = String(totalSec % 60).padStart(2, '0');
+            return min + ':' + sec;
         }
-        var iframe = document.createElement('iframe');
-        iframe.id = iframeId;
-        iframe.style.display = 'none';
-        iframe.src = '<?= base_url('laporan/auto-backup-closing') ?>?t=' + Date.now();
-        document.body.appendChild(iframe);
+
+        function formatSize(bytes) {
+            if (!bytes) return '0 MB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        Swal.fire({
+            title: 'Backup Database Closing...',
+            html: '<div class="text-muted small mb-2">Menyiapkan &amp; mengunduh file backup ke komputer lokal kasir. Mohon tunggu...</div>' +
+                  '<div class="progress mb-2" style="height: 18px;">' +
+                  '  <div id="backup-progress-bar" class="progress-bar progress-bar-striped progress-bar-animated bg-primary fw-bold" role="progressbar" style="width: 100%;">Memproses...</div>' +
+                  '</div>' +
+                  '<div class="d-flex justify-content-between small text-secondary fw-semibold">' +
+                  '  <span id="backup-size-info">Menghubungi server...</span>' +
+                  '  <span id="backup-timer-info"><i class="bi bi-clock me-1"></i>00:00</span>' +
+                  '</div>',
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            showConfirmButton: false,
+            didOpen: function() {
+                timerInterval = setInterval(function() {
+                    var el = document.getElementById('backup-timer-info');
+                    if (el) {
+                        el.innerHTML = '<i class="bi bi-clock me-1"></i>' + formatElapsed(Date.now() - startTime);
+                    }
+                }, 500);
+            }
+        });
+
+        fetch(backupUrl, { credentials: 'same-origin' })
+            .then(function(response) {
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status);
+                }
+
+                var disposition = response.headers.get('Content-Disposition') || '';
+                var filenameMatch = disposition.match(/filename="?([^";]+)"?/i);
+                var filename = filenameMatch ? filenameMatch[1] : ('pos_closing_backup_' + new Date().toISOString().slice(0, 10) + '.sql');
+
+                var total = parseInt(response.headers.get('Content-Length') || '0', 10);
+                var bar = document.getElementById('backup-progress-bar');
+                var sizeEl = document.getElementById('backup-size-info');
+
+                if (!response.body || !response.body.getReader) {
+                    return response.blob().then(function(blob) {
+                        return { blob: blob, filename: filename };
+                    });
+                }
+
+                var reader = response.body.getReader();
+                var chunks = [];
+                var received = 0;
+
+                function read() {
+                    return reader.read().then(function(result) {
+                        if (result.done) {
+                            return { blob: new Blob(chunks), filename: filename };
+                        }
+                        chunks.push(result.value);
+                        received += result.value.length;
+
+                        if (sizeEl) {
+                            sizeEl.textContent = total > 0
+                                ? (formatSize(received) + ' / ' + formatSize(total))
+                                : ('Terunduh: ' + formatSize(received));
+                        }
+                        if (bar && total > 0) {
+                            var pct = Math.min(100, Math.round((received / total) * 100));
+                            bar.style.width = pct + '%';
+                            bar.textContent = pct + '%';
+                        }
+                        return read();
+                    });
+                }
+
+                return read();
+            })
+            .then(function(data) {
+                if (timerInterval) clearInterval(timerInterval);
+                var elapsed = formatElapsed(Date.now() - startTime);
+
+                var url = URL.createObjectURL(data.blob);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = data.filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Backup Closing Selesai!',
+                    html: '<div class="small text-muted">File <strong>' + data.filename + '</strong><br>Ukuran: <strong>' + formatSize(data.blob.size) + '</strong> &bull; Waktu: <strong>' + elapsed + '</strong></div>',
+                    timer: 4000,
+                    showConfirmButton: true,
+                    confirmButtonText: 'OK'
+                });
+            })
+            .catch(function(err) {
+                if (timerInterval) clearInterval(timerInterval);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Backup Gagal',
+                    text: 'Gagal mengunduh file backup (' + err.message + '). Silakan coba ulang.',
+                    confirmButtonText: 'Tutup'
+                });
+            });
     }
 
     function alertBlockedDailyPrint(draftCount) {
