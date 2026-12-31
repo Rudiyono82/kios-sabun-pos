@@ -777,8 +777,14 @@ class StokOpname extends BaseController
         $stokSistemSemula = (float) $item['stok_sistem'];
         $selisih = (float) $item['selisih'];
 
-        // Revert stok jika ada penyesuaian
+        // Revert stok jika ada penyesuaian (Koreksi relatif terhadap selisih tanpa menimpa transaksi penjualan berjalan)
         if ($selisih != 0) {
+            $currentStock = (float)($db->table('barang')->where('id_barang', $idBarang)->get()->getRow('stok') ?? 0);
+            // Jika selisih minus (stok sistem dikurang saat opname), saat dihapus stok dikembalikan (ditambah abs($selisih))
+            // Jika selisih plus (stok sistem ditambah saat opname), saat dihapus stok ditarik kembali (dikurangi $selisih)
+            $newStock = ($selisih < 0) ? ($currentStock + abs($selisih)) : ($currentStock - $selisih);
+            if ($newStock < 0) $newStock = 0;
+
             $scRow = $db->table('stok_cabang')
                 ->where('id_barang', $idBarang)
                 ->where('id_cabang', $idCabang)
@@ -786,14 +792,14 @@ class StokOpname extends BaseController
 
             if ($scRow !== null) {
                 $db->table('stok_cabang')->where('id', $scRow['id'])->update([
-                    'stok' => $stokSistemSemula,
+                    'stok' => $newStock,
                     'updated_at' => date('Y-m-d H:i:s'),
                 ]);
             } else {
                 $db->table('stok_cabang')->insert([
                     'id_barang' => $idBarang,
                     'id_cabang' => $idCabang,
-                    'stok' => $stokSistemSemula,
+                    'stok' => $newStock,
                     'min_stok' => 5,
                     'updated_at' => date('Y-m-d H:i:s'),
                 ]);
@@ -803,7 +809,7 @@ class StokOpname extends BaseController
             $db->query("UPDATE barang SET stok = (SELECT COALESCE(SUM(stok), 0) FROM stok_cabang WHERE id_barang = ?), updated_at = ? WHERE id_barang = ?", 
                 [$idBarang, date('Y-m-d H:i:s'), $idBarang]);
 
-            // Catat mutasi pembatalan di kartu stok
+            // Catat mutasi pembatalan di kartu stok dengan sisa stok berjalan
             if ($selisih > 0) {
                 $db->table('kartu_stok')->insert([
                     'tanggal' => date('Y-m-d H:i:s'),
@@ -812,8 +818,8 @@ class StokOpname extends BaseController
                     'no_referensi' => 'DEL-' . $sto['no_sto'],
                     'masuk' => 0,
                     'keluar' => $selisih,
-                    'sisa' => $stokSistemSemula,
-                    'keterangan' => 'Hapus item dari STO ' . $sto['no_sto'] . ' untuk koreksi'
+                    'sisa' => $newStock,
+                    'keterangan' => 'Hapus item dari STO ' . $sto['no_sto'] . ' untuk koreksi (Relative Revert)'
                 ]);
             } else {
                 $db->table('kartu_stok')->insert([
@@ -823,8 +829,8 @@ class StokOpname extends BaseController
                     'no_referensi' => 'DEL-' . $sto['no_sto'],
                     'masuk' => abs($selisih),
                     'keluar' => 0,
-                    'sisa' => $stokSistemSemula,
-                    'keterangan' => 'Hapus item dari STO ' . $sto['no_sto'] . ' untuk koreksi'
+                    'sisa' => $newStock,
+                    'keterangan' => 'Hapus item dari STO ' . $sto['no_sto'] . ' untuk koreksi (Relative Revert)'
                 ]);
             }
         }

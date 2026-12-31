@@ -1,5 +1,7 @@
 <?= $this->extend('layout/main') ?>
 
+
+
 <?= $this->section('content') ?>
 
 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
@@ -30,12 +32,7 @@
     </div>
 <?php endif; ?>
 
-<?php if (session()->getFlashdata('error')): ?>
-    <div class="alert alert-danger alert-dismissible fade show rounded-3 small py-2 px-3 border-0 shadow-sm mb-3" role="alert">
-        <i class="bi bi-exclamation-triangle me-2"></i><?= session()->getFlashdata('error') ?>
-        <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
-    </div>
-<?php endif; ?>
+
 
 <!-- Metrik Riwayat Sesi STO -->
 <div class="row g-3 mb-4">
@@ -210,33 +207,27 @@ function confirmBatalkanSTO(id, noSto) {
 $('#form-batalkan-sto').on('submit', function(e) {
     e.preventDefault();
     const form = this;
+    const actionUrl = form.action;
     const formData = new FormData(form);
 
-    // Tambah feedback visual loading di button
-    const $btn = $(form).find('button[type="submit"]');
-    const originalText = $btn.html();
-    $btn.prop('disabled', true).html('<i class="bi bi-hourglass-split me-1"></i> Memproses...');
+    const modalEl = document.getElementById('modalBatalkanSTO');
+    const modalInstance = bootstrap.Modal.getInstance(modalEl);
+    if (modalInstance) modalInstance.hide();
 
-    // Abort controller untuk batalkan fetch jika melewati batas waktu
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 30000);
+    if (typeof window.showSaveLoading === 'function') {
+        window.showSaveLoading('Proses', 'Mohon tunggu sebentar...');
+    }
 
-    fetch(form.action, {
+    fetch(actionUrl, {
         method: 'POST',
         body: formData,
-        headers: { 'X-Requested-With': 'XMLHttpRequest' },
-        signal: controller.signal
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
     })
-    .then(res => {
-        // Tutup modal pembatalan & loading SweetAlert jika ada
-        const modalEl = document.getElementById('modalBatalkanSTO');
-        const modalInstance = bootstrap.Modal.getInstance(modalEl);
-        if (modalInstance) modalInstance.hide();
-        return res.json();
-    })
+    .then(res => res.json())
     .then(data => {
-        clearTimeout(timeoutId);
-        $btn.prop('disabled', false).html(originalText);
+        if (typeof window.hideSaveLoading === 'function') {
+            window.hideSaveLoading();
+        }
         if (data.status === 'success') {
             Swal.fire('Berhasil!', data.message, 'success').then(() => {
                 window.location.reload();
@@ -246,13 +237,10 @@ $('#form-batalkan-sto').on('submit', function(e) {
         }
     })
     .catch((err) => {
-        clearTimeout(timeoutId);
-        $btn.prop('disabled', false).html(originalText);
-        if (err.name === 'AbortError') {
-            Swal.fire('Waktu Habis', 'Proses pembatalan STO melebihi 30 detik. Ini kemungkinan karena jumlah item dalam sesi STO sangat besar. Silakan coba lagi atau hubungi admin untuk pemeriksaan lebih lanjut.', 'error');
-        } else {
-            Swal.fire('Error', 'Terjadi kesalahan saat menghubungi server', 'error');
+        if (typeof window.hideSaveLoading === 'function') {
+            window.hideSaveLoading();
         }
+        Swal.fire('Error', 'Terjadi kesalahan saat menghubungi server', 'error');
     });
 });
 </script>
